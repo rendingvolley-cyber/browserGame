@@ -1,3 +1,14 @@
+# MOSSVALE — 風を運ぶ道
+
+PCブラウザ専用のオリジナル・ソロMMORPG風RPG。
+
+## 現行の基本設計
+[統合設計 v1.0](docs/v1/PRODUCT_VISION.md) / [開発ロードマップ](docs/v1/DEVELOPMENT_ROADMAP.md) / [品質ゲート](docs/v1/QUALITY_GATE.md)
+
+統合Phase 0A（立体フィールド・描画方式比較）から開始。以下は旧版の説明であり、現在の新設計の完成を意味しません。
+
+---
+
 # MOSSVALE — 風の野原
 
 PCブラウザ向けソロ・クォータービューRPG。Phase 1の戦闘基盤は動作確認済み。現在はPhase 2の画面品質と戦闘演出を改善する段階です。
