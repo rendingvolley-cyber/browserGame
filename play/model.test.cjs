@@ -12,4 +12,5 @@ s=fresh();close(s,[[1,0]]);s.enemies[0].wind={x:0,y:0,end:.02};M.step(s,.05);ass
 s=fresh();close(s,[[-1,0],[1,0]]);s.target=0;assert(M.attack(s));assert(s.enemies[0].hp<95);assert.equal(s.enemies[1].hp,95);
 s=fresh();let x=s.player.x;for(let i=0;i<20;i++)M.step(s,.05,{move:{x:1,y:0}});assert(Math.abs(s.player.x-x-4)<1e-9);for(let i=0;i<200;i++)M.step(s,.05,{move:{x:1,y:0}});assert(s.player.x<=8);
 s=fresh();close(s,[[1,0]]);assert(M.attack(s,'mark'));s.time=.61;M.step(s,.01,{normal:true,auto:true});assert.equal(s.followups,1);
-console.log('PASS: damage, multi-hit cap, cadence, third-hit marks, one followup, victory, dodge, incoming damage, target lock, movement, auto-release');
+s=fresh();for(let i=0;i<600;i++)M.step(s,.05);assert.equal(s.player.hp,120);assert.equal(s.engaged,false);
+console.log('PASS: idle safety, damage, multi-hit cap, cadence, third-hit marks, one followup, victory, dodge, incoming damage, target lock, movement, auto-release');
