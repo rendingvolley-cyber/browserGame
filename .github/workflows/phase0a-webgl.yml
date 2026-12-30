@@ -8,6 +8,7 @@ on:
       - 'phase0a/index.html'
       - 'phase0a/style.css'
       - 'phase0a/art-assets.js'
+      - 'phase0a/environment-art.js'
       - 'phase0a/assets/**'
       - 'phase0a/qa/ci-webgl.cjs'
 permissions:
@@ -18,7 +19,13 @@ concurrency:
 jobs:
   chromium:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [1280, 1920]
+    env:
+      QA_WIDTH: ${{ matrix.width }}
     defaults:
       run:
         working-directory: phase0a
@@ -42,7 +49,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: phase0a-webgl-visual
+          name: phase0a-webgl-visual-${{ matrix.width }}
           path: webgl-ci-evidence/
           retention-days: 1
           if-no-files-found: warn

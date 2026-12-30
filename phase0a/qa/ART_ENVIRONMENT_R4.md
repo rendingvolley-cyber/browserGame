@@ -1,0 +1,18 @@
+# 0A-2 R4 既存素材の統合比較候補
+
+R3の両解像度28枚と14地点往復は保存レポートで成功確認。CI終了コードは制限時間でcancelled。風車は暫定使用であり美術承認なし。R4の仮説は環境の色面・細部密度・接地を一組の既存絵素材で合わせれば画面全体の違和感を減らせる。全採用は実画面検査後。失敗時はMuseに原因別に再制作依頼。
+
+地面を既存材の反復と道・水際マスクで連続メッシュに適用。草花は群落、立体の枝と葉群の組合せ。明るい石材を壁の同じ形状へ適用。カメラ、人物、風車、通路の判定は維持。旧素材は試験用で公開履歴への登録済み承認範囲内、新規生成はなし。岩の候補は今回は未使用。
+
+既存素材の実ファイルハッシュ（ローカル候補を配信用として登録）
+
+```
+b7626efc40588391693b0f2d79d678857401a74f3034e494d93d647994e3f416  assets/environment/beech.webp
+3be0fefb8dfb8bb4f3440a8388d4cd46a0d23ed03a4967852e3f02dde6e362f8  assets/environment/fern.webp
+06deafc27db3db998db5fc1d25138aee7835a9aa16c84b48299c66f5ced29588  assets/environment/grass.webp
+e5d56c5c13e4a37a28a915f2e79142a7c478b8206ba542deaac205b2df05675b  assets/environment/material-atlas.webp
+539e599ed6b9519861f9674fd93ab02c8dfd9688886294d880004020b7f2f5cb  assets/environment/oak.webp
+a3ce481ae3f91556e63fb3a978eab17572b7b4514e266f3aab5108e0b19db55c  assets/environment/shrub.webp
+```
+
+WebGL2比較は解像度別の並列CIで実施。動画も保存。ソフトウェアGPUは実機性能を保証しない。独立美術評価・試遊は未検証。

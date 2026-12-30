@@ -11,8 +11,9 @@ async function run(){
  try{
   browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   report.browserVersion=browser.version();
-  for(const [width,height] of [[1280,720],[1920,1080]]){
-   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1});
+  const sizes=[[1280,720],[1920,1080]].filter(([w])=>!process.env.QA_WIDTH||w===Number(process.env.QA_WIDTH));if(!sizes.length)throw Error('Unknown QA_WIDTH');
+  for(const [width,height] of sizes){
+   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,recordVideo:{dir:output,size:{width,height}}});
    const scene={width,height,images:[],errors:[]};
    report.scenes.push(scene);
    try{
@@ -38,6 +39,7 @@ async function run(){
       },{position:positions[place],label:expected+' / '+person},{timeout:20000});
     }
     await page.waitForFunction(()=>document.querySelector('#view')?.dataset.museProps==='ready',{},{timeout:20000});
+    scene.environment=await page.locator('#view').getAttribute('data-environment');if(scene.environment!=='existing-art-candidate')throw Error('Environment candidate missing');
     scene.museProps=await page.locator('#view').getAttribute('data-muse-props');
     scene.masonry=await page.locator('#view').getAttribute('data-masonry');if(scene.masonry!=='continuous')throw Error('Continuous masonry not loaded');
     for(const place of ['start','bridge','ridge']){
@@ -93,7 +95,7 @@ async function run(){
     scene.pause=await page.locator('#status').innerText();
     scene.status='VISUAL_EVIDENCE_CAPTURED';
    }catch(e){scene.status='BLOCKED';scene.errors.push(e.message);}
-   finally{await page.close();save();}
+   finally{await page.close();if(page.video()){const video=await page.video().path();const name=width+'x'+height+'-walkthrough.webm';fs.renameSync(video,path.join(output,name));scene.video=name;}save();}
   }
   if(report.scenes.every(s=>s.status==='VISUAL_EVIDENCE_CAPTURED'))report.status='WEBGL2_VISUAL_EVIDENCE_CAPTURED_NOT_QUALITY_APPROVED';
  }catch(e){report.errors.push(e.message);}

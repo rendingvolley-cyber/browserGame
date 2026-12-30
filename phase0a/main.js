@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {loadEnvironment} from './environment-art.js';
 import {SoftwareRenderer} from './software-renderer.js';
 const view=document.querySelector('#view'), status=document.querySelector('#status'), stats=document.querySelector('#stats');
 const scene=new T.Scene();scene.background=new T.Color(0x9eb6a2);scene.fog=new T.Fog(0x9eb6a2,45,95);
@@ -22,7 +23,8 @@ const routes=[
  [[-8,1.5],[-9,-3],[-10.5,-12],[-12,-28]]
 ];
 function segmentDistance(x,z,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],t=T.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz),0,1);return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);}
-function pathDist(x,z){return Math.min(...routes.flatMap(r=>r.slice(1).map((b,i)=>segmentDistance(x,z,r[i],b))));}
+const routeSegments=routes.flatMap(r=>r.slice(1).map((b,i)=>[r[i],b]));
+function pathDist(x,z){let d=Infinity;for(const [a,b] of routeSegments)d=Math.min(d,segmentDistance(x,z,a,b));return d;}
 function wallBlocked(x,z,r=playerRadius){return wallSections.some(w=>x>=w.start-r&&x<=w.end+r&&Math.abs(z-w.z)<=wallHalfWidth+r);}
 function wallRayBlocked(a,b){return wallSections.some(w=>{
  let lo=0,hi=1;
@@ -32,7 +34,7 @@ function wallRayBlocked(a,b){return wallSections.some(w=>{
  }return true;
 });}
 const geo=new T.PlaneGeometry(66,66,132,132);geo.rotateX(-Math.PI/2);const p=geo.attributes.position, colors=[];
-for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=ground(x,z);p.setY(i,h);let c=new T.Color(Math.abs(x)<3?0x8a9271:0x778e53);let blend=1-T.MathUtils.smoothstep(pathDist(x,z),1.05,2.05);c.lerp(new T.Color(0xc5aa7c),blend);let shade=.94+rnd()*.08+.035*Math.sin(x*.8+z*.5);c.multiplyScalar(shade);colors.push(c.r,c.g,c.b);}geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();mesh(geo,mat(0xffffff,{vertexColors:true}),0,0,0).castShadow=false;
+for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=ground(x,z);p.setY(i,h);let c=new T.Color(Math.abs(x)<3?0x8a9271:0x778e53);let blend=1-T.MathUtils.smoothstep(pathDist(x,z),1.05,2.05);c.lerp(new T.Color(0xc5aa7c),blend);let shade=.94+rnd()*.08+.035*Math.sin(x*.8+z*.5);c.multiplyScalar(shade);colors.push(c.r,c.g,c.b);}geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const terrain=mesh(geo,mat(0xffffff,{vertexColors:true}),0,0,0);terrain.castShadow=false;
 const water=mesh(new T.PlaneGeometry(4.8,66,4,44),mat(0x5b9d9d,{roughness:.26,metalness:.08,transparent:true,opacity:.86}),0,-.58,0);water.rotation.x=-Math.PI/2;water.castShadow=false;
 const bridgeY=.48;
 for(let i=0;i<17;i++){const x=-3.6+i*.45;box(i%3===0?wood:plank,x,bridgeY-.09,1.5,.42,.18,2.9);}
@@ -51,8 +53,8 @@ const walls=mat(0xdfcbb0),roof=mat(0x9b694d);mesh(new T.CylinderGeometry(1.15,1.
 const blades=new T.Group();blades.position.set(0,3.75,1.42);mill.add(blades);mesh(new T.SphereGeometry(.23,12,8),wood,0,0,0,1,1,1,blades);for(let i=0;i<4;i++){let g=new T.Group();g.rotation.z=i*Math.PI/2+.15;blades.add(g);box(wood,0,1.55,0,.18,3.1,.13,g);box(mat(0xe0d6ae),.45,2.0,.06,.85,1.8,.09,g);}
 // Instanced grass, flowers and scattered rocks along the path.
 function scattered(count,g,m,filter,make){const inst=new T.InstancedMesh(g,m,count);let k=0;const o=new T.Object3D();for(let tries=0;k<count&&tries<count*10;tries++){const x=-27+rnd()*54,z=-27+rnd()*54;if(!filter(x,z))continue;const y=ground(x,z);make(o,x,y,z);o.updateMatrix();inst.setMatrixAt(k++,o.matrix);}inst.count=k;inst.receiveShadow=true;scene.add(inst);return inst;}
-scattered(2600,new T.ConeGeometry(.12,.52,3),mat(0x76964d), (x,z)=>Math.abs(x)>3.7&&pathDist(x,z)>1.8,(o,x,y,z)=>{o.position.set(x,y+.17,z);o.rotation.set(.2*rnd(),6*rnd(),.3*rnd());o.scale.setScalar(.5+rnd()*.8);});
-for(const col of [0xffdf91,0xf1e5d5,0xd7b6c8])scattered(210,new T.IcosahedronGeometry(.065,0),mat(col), (x,z)=>Math.abs(x)>3.6&&pathDist(x,z)>1.8&&pathDist(x,z)<3.5,(o,x,y,z)=>{o.position.set(x,y+.21,z);o.rotation.set(0,0,0);o.scale.setScalar(.6+rnd()*.7);});
+const oldGrass=scattered(2600,new T.ConeGeometry(.12,.52,3),mat(0x76964d), (x,z)=>Math.abs(x)>3.7&&pathDist(x,z)>1.8,(o,x,y,z)=>{o.position.set(x,y+.17,z);o.rotation.set(.2*rnd(),6*rnd(),.3*rnd());o.scale.setScalar(.5+rnd()*.8);});
+const oldFlowers=[];for(const col of [0xffdf91,0xf1e5d5,0xd7b6c8])oldFlowers.push(scattered(210,new T.IcosahedronGeometry(.065,0),mat(col), (x,z)=>Math.abs(x)>3.6&&pathDist(x,z)>1.8&&pathDist(x,z)<3.5,(o,x,y,z)=>{o.position.set(x,y+.21,z);o.rotation.set(0,0,0);o.scale.setScalar(.6+rnd()*.7);}));
 scattered(150,ballGeo,stone,(x,z)=>Math.abs(x)>3.7&&pathDist(x,z)>2,(o,x,y,z)=>{let s=.1+rnd()*.23;o.position.set(x,y+.04,z);o.rotation.set(0,6*rnd(),0);o.scale.set(s,s*.5,s*.8);});
 // Original courier model. Both rendering modes use exactly the same silhouette.
 const cream=mat(0xe4d8af),skin=mat(0xf0c9a2),hair=mat(0x60443a),boots=mat(0x59432d),red=mat(0xa84337),metal=mat(0xc8c9b7),dark=mat(0x34423a);
@@ -75,6 +77,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
  // Muse environment prop experiment: geometry/collision remains unchanged.
  const propTextures={tower:new URL('./assets/muse/tower.webp',import.meta.url).href,blades:new URL('./assets/muse/blades.webp',import.meta.url).href,wall:new URL('./assets/muse/moss-stone-wall-texture.webp',import.meta.url).href,sign:new URL('./assets/muse/sign.webp',import.meta.url).href};
  let paintedBlades=null;
+ let environment=null;
  function paintProp(tex,x,y,z,height,anchorY=0){
   const material=new T.SpriteMaterial({map:tex,transparent:true,alphaTest:.08,depthWrite:true,toneMapped:false});
   const spr=new T.Sprite(material);spr.center.set(.5,anchorY);spr.position.set(x,y,z);spr.scale.set(height*tex.image.width/tex.image.height,height,1);scene.add(spr);return spr;
@@ -88,7 +91,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
   function section(i,j){const x=start+(end-start)*i/count;const [dz,dy]=cross[j];const top=dy>0?.025*Math.sin(i*1.93)+.018*Math.cos(i*3.31):0;return [x,ground(x,z+dz)+dy+top,z+dz];}
   function quad(a,b,c,d,u0,u1,v0,v1){const n=points.length/3;points.push(...a,...b,...c,...d);uv.push(u0,v0,u1,v0,u1,v1,u0,v1);indices.push(n,n+2,n+1,n,n+3,n+2);}
   for(let i=0;i<count;i++){
-   const u0=(end-start)*i/count/.86,u1=(end-start)*(i+1)/count/.86;
+   const u0=(end-start)*i/count/2.4,u1=(end-start)*(i+1)/count/2.4;
    for(let j=0;j<5;j++){
     const ranges=[[0,.83],[.83,.96],[.80,1],[.96,.83],[.83,0]];
     const [v0,v1]=ranges[j];quad(section(i,j),section(i+1,j),section(i+1,j+1),section(i,j+1),u0,u1,v0,v1);
@@ -99,21 +102,64 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
    for(let j=1;j<5;j++){if(edge===0)indices.push(n,n+j+1,n+j);else indices.push(n,n+j,n+j+1);}
   }
   const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geometry.setIndex(indices);geometry.computeVertexNormals();
-  const masonry=new T.Mesh(geometry,new T.MeshStandardMaterial({map:tex,color:0xe0dfd5,roughness:1,side:T.DoubleSide}));masonry.name='terrain-following-stone-wall';masonry.castShadow=true;masonry.receiveShadow=true;scene.add(masonry);
+  const masonry=new T.Mesh(geometry,new T.MeshStandardMaterial({map:tex,color:0xa8a39a,roughness:1,side:T.DoubleSide}));masonry.name='terrain-following-stone-wall';masonry.castShadow=true;masonry.receiveShadow=true;scene.add(masonry);
   }wallMeshes.forEach(o=>{o.visible=false;});view.dataset.masonry='continuous';view.dataset.layout='split-wall-r3';
  }
 
+ // Textured geometry and planted clumps share the existing terrain, collisions and view.
+ function applyEnvironment(art){
+   terrain.material.map=art.ground;terrain.material.vertexColors=false;terrain.material.color.setHex(0xa8a79b);terrain.material.needsUpdate=true;
+   water.material.map=art.water;water.material.color.setHex(0x9bb4b2);water.material.opacity=.94;water.material.roughness=.7;water.material.metalness=0;water.material.needsUpdate=true;
+   for(const m of [wood,plank]){m.map=art.wood;m.color.setHex(m===wood?0x907654:0xc9b58d);m.needsUpdate=true;}
+   oldGrass.visible=false;oldFlowers.forEach(o=>o.visible=false);
+   const facing=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),viewOffset);
+   const plane=new T.PlaneGeometry(1,1);
+   const plantMaterials=art.plants.map(map=>new T.MeshStandardMaterial({map,alphaTest:.30,side:T.DoubleSide,roughness:1,color:0xc7c7af}));
+   let rng=91737;const random=()=>((rng=(rng*1664525+1013904223)>>>0)/4294967296);
+   const positions=[[],[],[]];
+   // Clusters follow the bank, path edges and tree cover; the middle of each route is intentionally quiet.
+   for(let i=0;i<2600;i++){
+     let x=-26+random()*52,z=-26+random()*52,d=pathDist(x,z),bank=Math.abs(x);
+     if(bank<2.95||d<1.75||wallBlocked(x,z,.15)||Math.hypot(x-12,z+8)<2)continue;
+     const nearBank=bank<4.4,clump=.5+.5*Math.sin(x*1.9+z*.65)*Math.cos(z*1.35-x*.45);
+     if(random()>(nearBank?.65:((d<3.2?.65:.29)*clump)))continue;
+     const k=nearBank?(random()<.76?0:1):(random()<.67?0:random()<.7?1:2),h=k===0?.35+random()*.26:k===1?.42+random()*.36:.65+random()*.3;
+     positions[k].push({x,z,h});
+   }
+   for(let k=0;k<3;k++){
+     const inst=new T.InstancedMesh(plane,plantMaterials[k],positions[k].length),o=new T.Object3D(),aspect=art.plants[k].image.width/art.plants[k].image.height;
+     for(let i=0;i<positions[k].length;i++){const {x,z,h}=positions[k][i];o.position.set(x,ground(x,z),z).add(new T.Vector3(0,h/2,0).applyQuaternion(facing));o.quaternion.copy(facing);o.scale.set(h*aspect,h,1);o.updateMatrix();inst.setMatrixAt(i,o.matrix);}
+     inst.receiveShadow=true;inst.castShadow=false;scene.add(inst);
+   }
+   for(const [i,t] of treeTrunks.entries()){
+     t.g.children.forEach(o=>{o.visible=false;}); const s=t.s;
+     // Actual branched trunks keep contact and collision; foliage is a few offset cutouts.
+     const trunkMat=new T.MeshStandardMaterial({color:0x766049,roughness:1,map:art.wood});
+     function limb(a,b,r0,r1){const av=new T.Vector3(...a),bv=new T.Vector3(...b),d=bv.clone().sub(av);const mid=av.clone().add(bv).multiplyScalar(.5);const o=mesh(new T.CylinderGeometry(r1,r0,d.length(),7),trunkMat,mid.x,mid.y,mid.z,1,1,1,t.g);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());}
+     limb([0,-.06,0],[.10*s,2.3*s,0],.19*s,.085*s);
+     limb([.035*s,.99*s,0],[-.78*s,2.35*s,.04*s],.105*s,.035*s);
+     limb([.06*s,1.25*s,0],[.72*s,2.42*s,-.13*s],.085*s,.035*s);
+     const foliage=new T.Group();t.g.add(foliage);t.foliage=foliage;
+     for(let j=0;j<3;j++){
+       const map=art.canopies[(i+j)%2], m=new T.MeshStandardMaterial({map,alphaTest:.27,side:T.DoubleSide,color:j===0?0xa8b39b:0xc1c5ac,roughness:1});
+       const h=(j===0?1.65:j===1?1.28:1.1)*s, x=(j===0?0:j===1?-.65:.67)*s, y=(j===0?2.55:j===1?2.14:2.25)*s,z=(j===0?-.22:.18)*s;
+       const o=mesh(plane,m,x,y,z,h*(map.image.width/map.image.height),h,1,foliage);o.quaternion.copy(facing);o.castShadow=true;
+     }
+   }
+   view.dataset.environment='existing-art-candidate';
+ }
  function shadowProxy(o){if(!o.isMesh)return;const m=o.material.clone();m.colorWrite=false;m.depthWrite=false;o.material=m;o.receiveShadow=false;}
  view.dataset.museProps='loading';
  if(!software){
   const loader=new T.TextureLoader();
-  Promise.all(Object.entries(propTextures).map(async ([key,url])=>{const tex=await loader.loadAsync(url);tex.colorSpace=T.SRGBColorSpace;return [key,tex];})).then(entries=>{
+  Promise.all([Promise.all(Object.entries(propTextures).map(async ([key,url])=>{const tex=await loader.loadAsync(url);tex.colorSpace=T.SRGBColorSpace;return [key,tex];})),loadEnvironment(pathDist)]).then(([entries,art])=>{
    const t=Object.fromEntries(entries);
+   environment=art;applyEnvironment(art);
    mill.traverse(shadowProxy);
    paintProp(t.tower,12,ground(12,-8),-8,4.8);
    const hub=new T.Vector3(12,ground(12,-8)+4.2,-8).addScaledVector(viewOffset,1.45);
    paintedBlades=paintProp(t.blades,hub.x,hub.y,hub.z,4.1,.50);
-   makeMasonryWall(t.wall);
+   makeMasonryWall(art.stone);
    paintProp(t.sign,4.8,ground(4.8,-.7),-.7,1.5);
    view.dataset.museProps='ready';
   }).catch(e=>{view.dataset.museProps='failed';console.error('Muse prop textures unavailable',e);});
@@ -152,7 +198,7 @@ player.y=walkHeight(player.x,player.z);if(!paused){blades.rotation.z+=dt*.22;if(
 character.root.position.copy(player);character.root.rotation.y=yaw;pose(character,walk,moving,atk);
 shadow.position.set(player.x,player.y+.012,player.z);updateCam();
 if(mode==='sprite'){let d=((Math.round(yaw/(Math.PI/4))%8)+8)%8,frame=moving?Math.floor(walk/(Math.PI/2))%4:4;const tex=bake(d,frame,atk>0);if(sprite.material.map!==tex){sprite.material.map=tex;sprite.material.needsUpdate=true;}sprite.position.copy(player).add(new T.Vector3(0,.87,0));}
-for(const tree of treeTrunks){const dx=tree.x-player.x,dz=tree.z-player.z;const depth=dx* Math.sin(azimuth)+dz*Math.cos(azimuth),side=dx*Math.cos(azimuth)-dz*Math.sin(azimuth);const fade=depth>0.15&&depth<tree.s*3.2&&Math.abs(side)<tree.s*1.2;const opacity=fade?.16:1;tree.g.visible=!(software&&fade);if(tree.fade!==opacity){tree.fade=opacity;tree.g.traverse(o=>{if(o.isMesh){o.material.opacity=opacity;o.material.transparent=fade;o.material.depthWrite=!fade;o.material.needsUpdate=true;}});}}
+for(const tree of treeTrunks){const dx=tree.x-player.x,dz=tree.z-player.z;const depth=dx* Math.sin(azimuth)+dz*Math.cos(azimuth),side=dx*Math.cos(azimuth)-dz*Math.sin(azimuth);const fade=depth>0.15&&depth<tree.s*3.2&&Math.abs(side)<tree.s*1.2;const opacity=fade?.12:1;tree.g.visible=!(software&&fade);if(tree.fade!==opacity){tree.fade=opacity;(tree.foliage||tree.g).traverse(o=>{if(o.isMesh){o.material.opacity=opacity;o.material.transparent=fade;o.material.depthWrite=!fade;o.material.needsUpdate=true;}});}}
 renderer.render(scene,cam);
 if(Math.floor(now/350)!==Math.floor((now-raw)/350)){let sorted=frames.slice().sort((a,b)=>a-b);const med=sorted[Math.floor(sorted.length*.5)]||0,p95=sorted[Math.floor(sorted.length*.95)]||0;stats.textContent=`${med?Math.round(1000/med):0} fps · p95 ${p95.toFixed(1)} ms\n位置 ${player.x.toFixed(1)}, ${player.z.toFixed(1)} · 高さ ${player.y.toFixed(2)}m\n${projection==='ortho'?'平行':'透視'} / ${mode==='model'?'3D':'2D'}${pad?' · PAD':''}`;}
 }
