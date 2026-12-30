@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mossvale | 素材連携テスト</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101b19;color:#e9e4d7}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}.shell{width:min(1100px,100%)}header{display:flex;justify-content:space-between;align-items:end;margin-bottom:18px}h1{font:500 36px Georgia,serif;letter-spacing:.08em;color:#ead6a6;margin:0}small{color:#9eb3a2}.hud{display:flex;gap:20px;align-items:center;font-size:13px}main{position:relative;border:1px solid #7d8967;border-radius:10px;overflow:hidden;background:#26392d;box-shadow:0 24px 70px #0007;outline:none}canvas{width:100%;height:auto;display:block;touch-action:none}aside{position:absolute;top:18px;left:18px;background:#12211fe8;padding:12px 15px;border:1px solid #9d9161;border-radius:6px;min-width:180px;box-shadow:0 8px 20px #0005}aside b{font-size:14px}.bar{height:7px;background:#343c33;border-radius:9px;margin-top:9px;overflow:hidden}.bar i{display:block;height:100%;background:#d08a65;width:100%;transition:width .15s}footer{margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;color:#a5baad;font-size:13px}button{color:#eddfb7;background:#263a32;border:1px solid #8b9972;border-radius:8px;padding:10px 17px;cursor:pointer;font:inherit}button:hover{background:#3b5141}#status{font-size:11px;color:#d7cfaa}.notice{position:absolute;bottom:14px;left:18px;right:18px;text-align:center;color:#f1e5c5;font-size:14px;text-shadow:0 2px 4px #000}kbd{color:#eeddaa;font:inherit}
+</style>
+</head>
+<body><div class="shell">
+<header><div><small>オリジナルRPG・素材検証</small><h1>MOSSVALE</h1></div><div class="hud">素材：<span id="assetStatus">読込中</span>　討伐 <b id="kills">0</b></div></header>
+<main id="arena" tabindex="0" aria-label="モンスターの戦闘テスト"><canvas id="game" width="960" height="560" aria-label="苔のゴーレムを表示するフィールド"></canvas>
+<aside><b>苔のゴーレム</b><div id="hp">HP 100 / 100</div><div class="bar"><i id="hpBar"></i></div><div id="status"></div></aside>
+<div class="notice" id="notice">ゴーレムをクリックして攻撃</div></main>
+<footer><span><kbd>クリック / Space</kbd> 攻撃　｜　Muse生成PNGを読み込む連携テスト</span><button id="reset">再出現</button></footer>
+</div>
+<script>
+'use strict';
+const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d');
+const asset=new Image(), maxHP=100, hit=25;
+let hp=maxHP,kills=0,loaded=false,flash=0,dead=false;
+const hpLabel=document.querySelector('#hp'), bar=document.querySelector('#hpBar'), status=document.querySelector('#status'), msg=document.querySelector('#notice'), assetStatus=document.querySelector('#assetStatus');
+function update(){hpLabel.textContent='HP '+hp+' / '+maxHP;bar.style.width=hp/maxHP*100+'%';document.querySelector('#kills').textContent=kills; status.textContent=dead?'討伐済み':'通常モンスター';}
+function attack(){if(!loaded||dead)return;hp=Math.max(0,hp-hit);flash=performance.now()+180;if(hp===0){dead=true;kills++;msg.textContent='討伐成功！ 再出現ボタンで再試行';}else{msg.textContent='−'+hit+' ダメージ';}update();}
+function reset(){hp=maxHP;dead=false;flash=0;msg.textContent='ゴーレムをクリックして攻撃';update();}
+asset.onload=()=>{loaded=true;assetStatus.textContent=asset.naturalWidth+' × '+asset.naturalHeight;update();};
+asset.onerror=()=>{assetStatus.textContent='読込失敗';msg.textContent='PNGのパスを確認してください';};
+asset.src='assets/moss_golem_idle.png';
+canvas.addEventListener('pointerdown',e=>{const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)*canvas.width/rect.width,y=(e.clientY-rect.top)*canvas.height/rect.height;if(x>330&&x<630&&y>110&&y<425)attack();});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();attack();}});
+document.querySelector('#reset').addEventListener('click',reset);
+function draw(now){
+const t=now/1000;ctx.fillStyle='#3c5140';ctx.fillRect(0,0,960,560);
+const g=ctx.createRadialGradient(480,270,20,480,270,540);g.addColorStop(0,'#a5b98b');g.addColorStop(.46,'#809b70');g.addColorStop(1,'#314c38');ctx.fillStyle=g;ctx.fillRect(0,0,960,560);
+// Quarter-view ground markers, intentionally procedural for asset verification.
+for(let y=-2;y<12;y++)for(let x=-2;x<14;x++){const xx=(x-y)*64+420,yy=(x+y)*28-120;ctx.strokeStyle='rgba(28,66,40,.06)';ctx.beginPath();ctx.moveTo(xx,yy);ctx.lineTo(xx+64,yy+28);ctx.lineTo(xx,yy+56);ctx.lineTo(xx-64,yy+28);ctx.closePath();ctx.stroke();}
+for(let i=0;i<140;i++){const x=(i*173.7)%960,y=(i*73.9)%560;if(Math.hypot(x-480,(y-285)*1.7)<220)continue;ctx.strokeStyle=i%3?'#56794c':'#b7c795';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-4,y-7);ctx.moveTo(x,y);ctx.lineTo(x+2,y-10);ctx.stroke();}
+ctx.save();ctx.translate(480,388);ctx.scale(1,.31);ctx.strokeStyle=dead?'#adbea15e':'#e5cc8eaa';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,112,0,Math.PI*2);ctx.stroke();ctx.restore();
+if(loaded){const bob=dead?0:Math.sin(t*2.3)*2.5;ctx.save();ctx.globalAlpha=dead?.28:1;ctx.globalCompositeOperation='multiply';ctx.drawImage(asset,319,88+bob,322,322);ctx.restore();if(now<flash&&!dead){ctx.strokeStyle='#fff0b2';ctx.lineWidth=3;ctx.beginPath();ctx.arc(480,263,84+(flash-now)/4,0,Math.PI*2);ctx.stroke();}}
+ctx.textAlign='center';ctx.font='14px system-ui';ctx.fillStyle='#f9efd0';ctx.shadowColor='#263d27';ctx.shadowBlur=4;ctx.fillText(dead?'討伐済み':'苔のゴーレム Lv. 1',480,107);ctx.shadowBlur=0;
+requestAnimationFrame(draw);}
+update();requestAnimationFrame(draw);
+</script></body></html>
