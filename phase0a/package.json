@@ -1,0 +1,15 @@
+{
+  "name": "mossvale-phase0a",
+  "version": "1.0.0",
+  "description": "MOSSVALE Phase 0A camera and character rendering comparison",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build --base=./"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "three": "0.180.0",
+    "vite": "7.1.7"
+  },
+  "private": true
+}
