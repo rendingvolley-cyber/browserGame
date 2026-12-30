@@ -1,18 +1,18 @@
-# Mossvale — Phase 0 素材連携実証
-オリジナルのソロ・クォータービュー風RPGを作るための、小さな実証環境です。完成版ではありません。
+# MOSSVALE — 風の野原
 
-- Museで生成した苔のゴーレムPNGを、そのまま `assets/moss_golem_idle.png` に保存。
-- 開発側ではHTML Canvasで読み込み、HP・攻撃・討伐・再出現の動作確認を行う。
-- 画像の元データは1024×1024 RGB PNG。透明背景ではないため、試作では乗算合成を使用。
-- `index.html` をブラウザで開くと動作。外部ライブラリ不要。
-- 操作：ゴーレムをクリック、またはSpaceで25ダメージ。4回で討伐。再出現ボタンで復帰。
-- 元画像SHA-256: bcf95df6d782fabb7df5ca285485f775d8404b2dbe859207bf2268aa67c407aa
+PCブラウザ向けソロ・クォータービューRPG。現在はPhase 1の戦闘基盤です。
 
-次の段階：透過素材の再生成依頼、素材フォーマットの統一、スプライトアニメーション、クォータービューの移動・戦闘基盤。本格的なゲーム制作はこのテストの後に行う。
+## プレイ
+リポジトリ一式を取得し、`play/index.html` をPCブラウザで開きます。ビルド・ランタイム依存関係はありません。ホスティングは未設定です。
+- WASD・矢印で移動、クリックで敵を優先指定
+- Space長押しで通常攻撃、Qで風刻、Eで風放、Shiftで回避
+- 3打目または風刻で付く印を風放で追撃
+- 画面内の自動解放チェックで低操作モード
 
-## 自動テスト
+## 設計
+[基本設計](docs/GAME_BLUEPRINT.md) / [数値モデル](docs/BALANCE_MODEL.md) / [レビュー](docs/DESIGN_REVIEW.md) / [Phase 1実装記録](docs/PHASE1.md)
 
-`npm install`、`npx playwright install chromium`、`npm test` で動作確認できます。GitHub Actionsでもmainへのpush時に実行します。
-検証項目：PNG読み込み、マウス攻撃、キーボード攻撃、HP減少、討伐、再出現、ページエラー。
-
-このクラウド実行環境ではChromiumの実体が欠けていたため、ローカルでの実ブラウザ試験は未実施です。
+## テスト
+`npm install`、`npx playwright install chromium`、`npm test`。モデル単体テストのみは `node play/model.test.cjs`。
+GitHub Actionsはmainへのpush時に実行。元の `index.html` と `test.cjs` はPhase 0（Muse PNGロード・クリック・Space攻撃・討伐・再出現）の回帰用に保持する。
+素材 `assets/moss_golem_idle.png` はMuse生成の1024×1024 RGB PNG（背景非透過、仮の乗算合成）。SHA-256: bcf95df6d782fabb7df5ca285485f775d8404b2dbe859207bf2268aa67c407aa。
