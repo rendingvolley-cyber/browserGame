@@ -1,0 +1,48 @@
+name: Phase 0A WebGL visual QA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/phase0a-webgl.yml'
+      - 'phase0a/main.js'
+      - 'phase0a/index.html'
+      - 'phase0a/style.css'
+      - 'phase0a/art-assets.js'
+      - 'phase0a/assets/**'
+      - 'phase0a/qa/ci-webgl.cjs'
+permissions:
+  contents: read
+concurrency:
+  group: phase0a-webgl-visual-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: phase0a
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Capture actual WebGL2 visuals (not hardware performance)
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 5173 --strictPort > /tmp/mossvale-vite.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node qa/ci-webgl.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase0a-webgl-visual
+          path: webgl-ci-evidence/
+          retention-days: 1
+          if-no-files-found: warn
