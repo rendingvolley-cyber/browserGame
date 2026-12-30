@@ -39,6 +39,7 @@ async function run(){
     }
     await page.waitForFunction(()=>document.querySelector('#view')?.dataset.museProps==='ready',{},{timeout:20000});
     scene.museProps=await page.locator('#view').getAttribute('data-muse-props');
+    scene.masonry=await page.locator('#view').getAttribute('data-masonry');if(scene.masonry!=='continuous')throw Error('Continuous masonry not loaded');
     for(const place of ['start','bridge','ridge']){
      for(const projection of ['ortho','persp']){
       for(const avatar of ['model','sprite']){

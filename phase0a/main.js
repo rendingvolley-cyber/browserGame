@@ -56,23 +56,47 @@ let mode='model',projection='ortho',paused=false;
 const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(Math.sin(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.cos(azimuth)*Math.cos(elevation));
 
  // Muse environment prop experiment: geometry/collision remains unchanged.
- const propTextures={tower:new URL('./assets/muse/tower.webp',import.meta.url).href,blades:new URL('./assets/muse/blades.webp',import.meta.url).href,wall:new URL('./assets/muse/wall.webp',import.meta.url).href,sign:new URL('./assets/muse/sign.webp',import.meta.url).href};
+ const propTextures={tower:new URL('./assets/muse/tower.webp',import.meta.url).href,blades:new URL('./assets/muse/blades.webp',import.meta.url).href,wall:new URL('./assets/muse/moss-stone-wall-texture.webp',import.meta.url).href,sign:new URL('./assets/muse/sign.webp',import.meta.url).href};
  let paintedBlades=null;
  function paintProp(tex,x,y,z,height,anchorY=0){
   const material=new T.SpriteMaterial({map:tex,transparent:true,alphaTest:.08,depthWrite:true,toneMapped:false});
   const spr=new T.Sprite(material);spr.center.set(.5,anchorY);spr.position.set(x,y,z);spr.scale.set(height*tex.image.width/tex.image.height,height,1);scene.add(spr);return spr;
  }
+
+ // A continuous, terrain-following wall. UVs follow the wall, not the camera.
+ function makeMasonryWall(tex){
+  tex.wrapS=T.RepeatWrapping;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;
+  const start=4.73,end=11.48,z=-2.6,count=18,points=[],uv=[],indices=[];
+  const cross=[[-.3,-.14],[-.28,.52],[-.20,.64],[.20,.64],[.28,.52],[.3,-.14]];
+  function section(i,j){const x=start+(end-start)*i/count;const [dz,dy]=cross[j];const top=dy>0?.025*Math.sin(i*1.93)+.018*Math.cos(i*3.31):0;return [x,ground(x,z+dz)+dy+top,z+dz];}
+  function quad(a,b,c,d,u0,u1,v0,v1){const n=points.length/3;points.push(...a,...b,...c,...d);uv.push(u0,v0,u1,v0,u1,v1,u0,v1);indices.push(n,n+2,n+1,n,n+3,n+2);}
+  for(let i=0;i<count;i++){
+   const u0=(end-start)*i/count/.86,u1=(end-start)*(i+1)/count/.86;
+   for(let j=0;j<5;j++){
+    const ranges=[[0,.83],[.83,.96],[.80,1],[.96,.83],[.83,0]];
+    const [v0,v1]=ranges[j];quad(section(i,j),section(i+1,j),section(i+1,j+1),section(i,j+1),u0,u1,v0,v1);
+   }
+  }
+  for(const edge of [0,count]){
+   const n=points.length/3;for(let j=0;j<6;j++){points.push(...section(edge,j));uv.push((cross[j][0]+.3)/.86,Math.max(0,cross[j][1]/.66));}
+   for(let j=1;j<5;j++){if(edge===0)indices.push(n,n+j+1,n+j);else indices.push(n,n+j,n+j+1);}
+  }
+  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geometry.setIndex(indices);geometry.computeVertexNormals();
+  const masonry=new T.Mesh(geometry,new T.MeshStandardMaterial({map:tex,color:0xe0dfd5,roughness:1,side:T.DoubleSide}));masonry.name='terrain-following-stone-wall';masonry.castShadow=true;masonry.receiveShadow=true;scene.add(masonry);
+  wallMeshes.forEach(o=>{o.visible=false;});view.dataset.masonry='continuous';
+ }
+
  function shadowProxy(o){if(!o.isMesh)return;const m=o.material.clone();m.colorWrite=false;m.depthWrite=false;o.material=m;o.receiveShadow=false;}
  view.dataset.museProps='loading';
  if(!software){
   const loader=new T.TextureLoader();
   Promise.all(Object.entries(propTextures).map(async ([key,url])=>{const tex=await loader.loadAsync(url);tex.colorSpace=T.SRGBColorSpace;return [key,tex];})).then(entries=>{
    const t=Object.fromEntries(entries);
-   mill.traverse(shadowProxy);wallMeshes.forEach(shadowProxy);
+   mill.traverse(shadowProxy);
    paintProp(t.tower,12,ground(12,-8),-8,4.8);
    const hub=new T.Vector3(12,ground(12,-8)+4.2,-8).addScaledVector(viewOffset,1.45);
    paintedBlades=paintProp(t.blades,hub.x,hub.y,hub.z,4.1,.50);
-   for(let i=0;i<4;i++){let x=5.45+i*1.68,z=-2.6;paintProp(t.wall,x,ground(x,z),z,1.12);}
+   makeMasonryWall(t.wall);
    paintProp(t.sign,7.1,ground(7.1,-4.2),-4.2,1.5);
    view.dataset.museProps='ready';
   }).catch(e=>{view.dataset.museProps='failed';console.error('Muse prop textures unavailable',e);});
@@ -117,3 +141,4 @@ if(Math.floor(now/350)!==Math.floor((now-raw)/350)){let sorted=frames.slice().so
 }
 if(!software)document.querySelector('#backend').textContent='WebGL 2';
 setPlace('start');requestAnimationFrame(loop);
+
