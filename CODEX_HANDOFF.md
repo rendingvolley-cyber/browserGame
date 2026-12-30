@@ -1,5 +1,10 @@
 # Codex 引き継ぎ｜MOSSVALE
 
+## 最新の継続記録（2026-12-31、R3）
+- 正式美術補遺は docs/v1/art/ の4文書。0A-1 の通路・構図を実装し、ゲーム版 98decb3cff277a2335200c7c66779fce18ee5b76 を [同じサイト](https://mossvale-phase0a.thelciws.chatgpt.site/) のバージョン5に配信済み。アセット読み込み・ビルド成功。新規画像生成なし。
+- 壁を2区間に分割し幅3mの開口を通路に一致。水路・尾根を分岐。東詰・水路の比較点を追加。風車の画像・光・カメラ・人物は維持。敵AIは未実装。
+- [描画と往復検証（実行中）](https://github.com/rendingvolley-cyber/browserGame/actions/runs/52864192528) の結果を取得してから0A-1を判定。詳しくは phase0a/qa/ART_LAYOUT_R3.md。未実施の独立評・人の試遊・実GPU性能を合格扱いしない。0A-2以降へ進む前に通路の結果・実画面を確認。
+
 ## 最新状況（2026-12-31、以下の旧記録より優先）
 - 正式設計と品質ゲートを変更せず、統合Phase 0Aを継続。現在のゲーム本体: 555fb885455ad2f367d2cf0afafbfac676bd9807。既存プレビュー https://mossvale-phase0a.thelciws.chatgpt.site/ に石垣R2を配信済み。
 - 新規画像生成はAGENTS.mdのMuse直接依頼に従う。今回の風車と石材はMuseにブラウザで直接依頼して保存した独自素材。Codex内蔵画像生成は使わない。
