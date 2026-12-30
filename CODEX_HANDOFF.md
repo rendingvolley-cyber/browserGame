@@ -1,5 +1,11 @@
 # Codex 引き継ぎ｜MOSSVALE
 
+## 最新状況（2026-12-31、以下の旧記録より優先）
+- 正式設計と品質ゲートを変更せず、統合Phase 0Aを継続。現在のゲーム本体: 555fb885455ad2f367d2cf0afafbfac676bd9807。既存プレビュー https://mossvale-phase0a.thelciws.chatgpt.site/ に石垣R2を配信済み。
+- 新規画像生成はAGENTS.mdのMuse直接依頼に従う。今回の風車と石材はMuseにブラウザで直接依頼して保存した独自素材。Codex内蔵画像生成は使わない。
+- R1のWebGL2描画で風車はユーザー承認、石垣は不合格。R2で分離した板絵を地形追従の連続3Dメッシュ＋Muse石材UVに置換。風車・道標・衝突判定・カメラは変更なし。両解像度・24枚の比較をChromium/SwiftShaderで取得し、隙間・向き・接地の改善を確認。影は実形状から生成。色が暗い、反復が目立つ点は残り、美術採用は保留。
+- CI [R2](https://github.com/rendingvolley-cyber/browserGame/actions/runs/52861125451)、詳細は phase0a/qa/MUSE_PROPS_R2.md と phase0a/qa/muse-r2-webgl-report.json。WebGL2描画・素材読み込み・操作の自動検証は成功。実GPU性能・人の試遊・独立評価は未検証。Phase 0A合格ではない。次は石垣をユーザー確認し、未達の主要仮図形・木・地形・人物の統一を問題単位で改善する。
+
 ## 最初に読む文書
 AGENTS.md、docs/v1/ の正式7文書（特に ART_AND_TECH_DIRECTION.md、QUALITY_GATE.md、DEVELOPMENT_ROADMAP.md）、phase0a/QA-2026-12-30.md、phase0a/qa/LOCAL_CODEX.md。今回、提供されたDeepSearch原資料も docs/research/01〜06 に保存したので、実装対象の要求に対応する記述を先に確認する。技術調査が参照する src/data/evidence.ts / researchContent.ts は記載のパスでは見つからなかったため、直接確認したと主張しない。重複資料（同一内容の第2次・第3次）を二重カウントしない。原資料の仮説・推定と設計書の正式決定を区別し、矛盾時は docs/v1 を優先する。
 
