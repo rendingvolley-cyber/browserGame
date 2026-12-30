@@ -13,9 +13,26 @@ function mesh(g,m,x,y,z,sx=1,sy=sx,sz=sx,parent=scene){const o=new T.Mesh(g,m);o
 const box=(m,x,y,z,w,h,d,p)=>mesh(boxGeo,m,x,y,z,w,h,d,p);
 let seed=46573;function rnd(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;}
 function ground(x,z){let h=.17*Math.sin(z*.29)+.16*Math.cos(x*.32);let bank=Math.min(1,Math.max(0,(Math.abs(x)-2.15)/1.4));h=h*bank-1.25*(1-bank);h+=Math.max(0,Math.min(1,(x-4)/8))*Math.max(0,Math.min(1,(2-z)/6))*2.0;return h;}
-function pathDist(x,z){return Math.min(Math.abs(z-1.5-.08*x), x>3?Math.abs(x-9-.15*z):99,x<-3?Math.abs(x+9+.12*z):99);}
+// 0A-1 layout: road centre lines and masonry use shared world-space boundaries.
+const wallSections=Object.freeze([Object.freeze({start:4.73,end:7.1,z:-2.6}),Object.freeze({start:10.1,end:11.48,z:-2.6})]);
+const wallHalfWidth=.30, playerRadius=.25;
+const routes=[
+ [[-28,1.5],[-4.5,1.5],[4.5,1.5],[6.5,.3],[8.6,-2.6],[9,-6],[8.1,-13],[7,-28]],
+ [[4.5,1.5],[5.4,4.8],[5.9,9],[7.3,15],[6.4,28]],
+ [[-8,1.5],[-9,-3],[-10.5,-12],[-12,-28]]
+];
+function segmentDistance(x,z,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],t=T.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz),0,1);return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);}
+function pathDist(x,z){return Math.min(...routes.flatMap(r=>r.slice(1).map((b,i)=>segmentDistance(x,z,r[i],b))));}
+function wallBlocked(x,z,r=playerRadius){return wallSections.some(w=>x>=w.start-r&&x<=w.end+r&&Math.abs(z-w.z)<=wallHalfWidth+r);}
+function wallRayBlocked(a,b){return wallSections.some(w=>{
+ let lo=0,hi=1;
+ for(const [start,end,min,max] of [[a.x,b.x,w.start,w.end],[a.z,b.z,w.z-wallHalfWidth,w.z+wallHalfWidth]]){
+  const d=end-start;if(Math.abs(d)<1e-9){if(start<min||start>max)return false;continue;}
+  let t0=(min-start)/d,t1=(max-start)/d;if(t0>t1)[t0,t1]=[t1,t0];lo=Math.max(lo,t0);hi=Math.min(hi,t1);if(lo>hi)return false;
+ }return true;
+});}
 const geo=new T.PlaneGeometry(66,66,132,132);geo.rotateX(-Math.PI/2);const p=geo.attributes.position, colors=[];
-for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=ground(x,z);p.setY(i,h);let c=new T.Color(Math.abs(x)<3?0x8a9271:0x778e53);let blend=1-T.MathUtils.smoothstep(pathDist(x,z),1.2,2.6);c.lerp(new T.Color(0xc5aa7c),blend);let shade=.94+rnd()*.08+.035*Math.sin(x*.8+z*.5);c.multiplyScalar(shade);colors.push(c.r,c.g,c.b);}geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();mesh(geo,mat(0xffffff,{vertexColors:true}),0,0,0).castShadow=false;
+for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=ground(x,z);p.setY(i,h);let c=new T.Color(Math.abs(x)<3?0x8a9271:0x778e53);let blend=1-T.MathUtils.smoothstep(pathDist(x,z),1.05,2.05);c.lerp(new T.Color(0xc5aa7c),blend);let shade=.94+rnd()*.08+.035*Math.sin(x*.8+z*.5);c.multiplyScalar(shade);colors.push(c.r,c.g,c.b);}geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();mesh(geo,mat(0xffffff,{vertexColors:true}),0,0,0).castShadow=false;
 const water=mesh(new T.PlaneGeometry(4.8,66,4,44),mat(0x5b9d9d,{roughness:.26,metalness:.08,transparent:true,opacity:.86}),0,-.58,0);water.rotation.x=-Math.PI/2;water.castShadow=false;
 const bridgeY=.48;
 for(let i=0;i<17;i++){const x=-3.6+i*.45;box(i%3===0?wood:plank,x,bridgeY-.09,1.5,.42,.18,2.9);}
@@ -23,7 +40,7 @@ for(const z of [.15,2.85]){box(wood,0,bridgeY+.64,z,7.7,.15,.13);for(let i=0;i<7
 for(const x of [-2.7,2.7])for(const z of [.32,2.68])box(wood,x,-.5,z,.32,1.8,.32);
 // River stones and a raised stone wall alongside the ridge path.
 for(let i=0;i<95;i++){let x=(rnd()<.5?-1:1)*(2.7+rnd()*.85),z=-29+rnd()*58;const s=.25+rnd()*.42;mesh(ballGeo,stone,x,ground(x,z)+s*.18,z,s,s*.57,s*.8).rotation.y=rnd()*6;}
-const wallMeshes=[];for(let i=0;i<13;i++){let x=5+i*.52,z=-2.6;let y=ground(x,z);wallMeshes.push(box(stone,x,y+.27,z,.48,.55,.55),box(mat(0x989781),x,y+.57,z,.5,.14,.61));}
+const wallMeshes=[];for(const w of wallSections){const n=Math.ceil((w.end-w.start)/.48);for(let i=0;i<n;i++){const width=(w.end-w.start)/n,x=w.start+(i+.5)*width,y=ground(x,w.z);wallMeshes.push(box(stone,x,y+.27,w.z,width,.55,.55),box(mat(0x989781),x,y+.57,w.z,width,.14,.6));}}
 const treeTrunks=[];
 function tree(x,z,s){const y=ground(x,z),g=new T.Group();scene.add(g);g.position.set(x,y,z);box(bark,0,s*.8,0,.3*s,1.65*s,.32*s,g);for(let j=0;j<6;j++){const ang=j*2.4;const r=j===0?0:.5*s;mesh(ballGeo,leafs[j%4],Math.cos(ang)*r,1.75*s+(j%3)*.24*s,Math.sin(ang)*r,.90*s,.84*s,.91*s,g).rotation.y=j*.8;}g.traverse(o=>{if(o.isMesh)o.material=o.material.clone();});treeTrunks.push({x,z,r:.4*s,g,s,fade:1});}
 for(let i=0;i<75;i++){let x=-27+rnd()*54,z=-27+rnd()*54;if(Math.abs(x)<4.1||pathDist(x,z)<3.2||Math.hypot(x+8,z-1.5)<4||Math.hypot(x-11,z+7)<5)continue;tree(x,z,1.05+rnd()*.75);}
@@ -66,7 +83,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
  // A continuous, terrain-following wall. UVs follow the wall, not the camera.
  function makeMasonryWall(tex){
   tex.wrapS=T.RepeatWrapping;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;
-  const start=4.73,end=11.48,z=-2.6,count=18,points=[],uv=[],indices=[];
+  for(const {start,end,z} of wallSections){const count=Math.ceil((end-start)/.34),points=[],uv=[],indices=[];
   const cross=[[-.3,-.14],[-.28,.52],[-.20,.64],[.20,.64],[.28,.52],[.3,-.14]];
   function section(i,j){const x=start+(end-start)*i/count;const [dz,dy]=cross[j];const top=dy>0?.025*Math.sin(i*1.93)+.018*Math.cos(i*3.31):0;return [x,ground(x,z+dz)+dy+top,z+dz];}
   function quad(a,b,c,d,u0,u1,v0,v1){const n=points.length/3;points.push(...a,...b,...c,...d);uv.push(u0,v0,u1,v0,u1,v1,u0,v1);indices.push(n,n+2,n+1,n,n+3,n+2);}
@@ -83,7 +100,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
   }
   const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geometry.setIndex(indices);geometry.computeVertexNormals();
   const masonry=new T.Mesh(geometry,new T.MeshStandardMaterial({map:tex,color:0xe0dfd5,roughness:1,side:T.DoubleSide}));masonry.name='terrain-following-stone-wall';masonry.castShadow=true;masonry.receiveShadow=true;scene.add(masonry);
-  wallMeshes.forEach(o=>{o.visible=false;});view.dataset.masonry='continuous';
+  }wallMeshes.forEach(o=>{o.visible=false;});view.dataset.masonry='continuous';view.dataset.layout='split-wall-r3';
  }
 
  function shadowProxy(o){if(!o.isMesh)return;const m=o.material.clone();m.colorWrite=false;m.depthWrite=false;o.material=m;o.receiveShadow=false;}
@@ -97,7 +114,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
    const hub=new T.Vector3(12,ground(12,-8)+4.2,-8).addScaledVector(viewOffset,1.45);
    paintedBlades=paintProp(t.blades,hub.x,hub.y,hub.z,4.1,.50);
    makeMasonryWall(t.wall);
-   paintProp(t.sign,7.1,ground(7.1,-4.2),-4.2,1.5);
+   paintProp(t.sign,4.8,ground(4.8,-.7),-.7,1.5);
    view.dataset.museProps='ready';
   }).catch(e=>{view.dataset.museProps='failed';console.error('Muse prop textures unavailable',e);});
  }else view.dataset.museProps='fallback';
@@ -108,10 +125,10 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);const a
 window.addEventListener('resize',resize);resize();
 let player=new T.Vector3(-8,0,1.5),yaw=0,walk=0,atk=0,dest=null;
 function walkHeight(x,z){if(Math.abs(x)<=3.87&&Math.abs(z-1.5)<1.25)return bridgeY;return ground(x,z);}
-function pass(x,z){if(Math.abs(x)>26||Math.abs(z)>26)return false;if(Math.abs(x)<3.0&&Math.abs(z-1.5)>=1.25)return false;if(Math.abs(z+2.6)<.5&&x>4.6&&x<11.5)return false;if(Math.hypot(x-12,z+8)<1.7)return false;return !treeTrunks.some(t=>Math.hypot(x-t.x,z-t.z)<t.r+.25);}
+function pass(x,z){if(Math.abs(x)>26||Math.abs(z)>26)return false;if(Math.abs(x)<3.0&&Math.abs(z-1.5)>=1.25)return false;if(wallBlocked(x,z))return false;if(Math.hypot(x-12,z+8)<1.7)return false;return !treeTrunks.some(t=>Math.hypot(x-t.x,z-t.z)<t.r+.25);}
 function updateCam(){const aim=player.clone().add(new T.Vector3(0,.78,0));cam.position.copy(aim).addScaledVector(viewOffset,dist);cam.lookAt(aim);cam.updateMatrixWorld();}
 function bake(dir,frame,att){const key=[dir,frame,att].join(':');if(spriteCache.has(key))return spriteCache.get(key);baked.root.rotation.y=dir*Math.PI/4;pose(baked,frame*Math.PI/2,frame!==4,att?0.5:0);const center=new T.Vector3(0,.87,0);spriteCam.position.copy(center).addScaledVector(viewOffset,6);spriteCam.lookAt(center);spriteCam.updateMatrixWorld();let old=renderer.getRenderTarget();renderer.setRenderTarget(target);renderer.setClearColor(0x000000,0);renderer.clear();renderer.render(spriteScene,spriteCam);const data=new Uint8Array(160*160*4);renderer.readRenderTargetPixels(target,0,0,160,160,data);renderer.setRenderTarget(old);const canvas=document.createElement('canvas');canvas.width=canvas.height=160;let ctx=canvas.getContext('2d'),im=ctx.createImageData(160,160);for(let y=0;y<160;y++)im.data.set(data.subarray((159-y)*640,(160-y)*640),y*640);ctx.putImageData(im,0,0);const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;spriteCache.set(key,tex);return tex;}
-const right=new T.Vector3(),forward=new T.Vector3();const keys=new Set();const places={start:[-8,1.5],bridge:[0,1.5],ridge:[9,-6]};
+const right=new T.Vector3(),forward=new T.Vector3();const keys=new Set();const places={start:[-8,1.5],bridge:[0,1.5],east:[4.5,1],ridge:[9,-6],canal:[5.4,4.8]};
 function setPlace(k){let [x,z]=places[k];player.set(x,walkHeight(x,z),z);dest=null;updateCam();}
 document.querySelectorAll('[data-place]').forEach(b=>b.onclick=()=>setPlace(b.dataset.place));
 function setProjection(p){projection=p;cam=p==='ortho'?ortho:persp;for(let id of ['ortho','persp'])document.querySelector('#'+id).setAttribute('aria-pressed',id===p);updateCam();}
@@ -140,5 +157,11 @@ renderer.render(scene,cam);
 if(Math.floor(now/350)!==Math.floor((now-raw)/350)){let sorted=frames.slice().sort((a,b)=>a-b);const med=sorted[Math.floor(sorted.length*.5)]||0,p95=sorted[Math.floor(sorted.length*.95)]||0;stats.textContent=`${med?Math.round(1000/med):0} fps · p95 ${p95.toFixed(1)} ms\n位置 ${player.x.toFixed(1)}, ${player.z.toFixed(1)} · 高さ ${player.y.toFixed(2)}m\n${projection==='ortho'?'平行':'透視'} / ${mode==='model'?'3D':'2D'}${pad?' · PAD':''}`;}
 }
 if(!software)document.querySelector('#backend').textContent='WebGL 2';
+// Read-only geometry checks: future enemies and ground-level projectiles share this boundary.
+Object.defineProperty(window,'mossvaleLayout',{value:Object.freeze({
+ wallSections,pass:(x,z)=>pass(x,z),wallRayBlocked:(a,b)=>wallRayBlocked(a,b),pathDist:(x,z)=>pathDist(x,z),
+ position:()=>({x:player.x,z:player.z,y:player.y}),
+ screen:(x,z)=>{const q=new T.Vector3(x,ground(x,z),z).project(cam);return {x:(q.x+1)*innerWidth/2,y:(1-q.y)*innerHeight/2};}
+}),writable:false});
 setPlace('start');requestAnimationFrame(loop);
 

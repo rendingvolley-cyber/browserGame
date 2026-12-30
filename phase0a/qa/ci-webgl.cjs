@@ -58,6 +58,33 @@ async function run(){
     await page.locator('#model').click();
     await waitRendered('start','ortho','model');
     scene.before=await page.locator('#stats').innerText();
+    scene.layout=await page.evaluate(()=>{
+      const l=window.mossvaleLayout;const paths=[
+       [[-8,1.5],[4.5,1.5],[6.5,.3],[8.6,-2.6],[9,-6]],
+       [[4.5,1.5],[5.4,4.8],[5.9,9]]
+      ];
+      const blockedSamples=[];for(const route of paths)for(let i=1;i<route.length;i++){const [ax,az]=route[i-1],[bx,bz]=route[i];for(let t=0;t<=1;t+=.025){let x=ax+(bx-ax)*t,z=az+(bz-az)*t;if(!l.pass(x,z))blockedSamples.push([x,z]);}}
+      return {blockedSamples,opening:l.pass(8.6,-2.6),westBlocked:!l.pass(6,-2.6),eastBlocked:!l.pass(10.7,-2.6),
+       openingRay:!l.wallRayBlocked({x:8.6,z:-1},{x:8.6,z:-4}),westRay:l.wallRayBlocked({x:6,z:-1},{x:6,z:-4})};
+    });
+    if(scene.layout.blockedSamples.length||!Object.entries(scene.layout).filter(([k])=>k!=='blockedSamples').every(([,v])=>v===true))throw Error('Route boundary check failed '+JSON.stringify(scene.layout));
+    for(const place of ['east','canal']){
+      await page.locator('[data-place="'+place+'"]').click();
+      await page.waitForTimeout(500);
+      const name=width+'x'+height+'-'+place+'-ortho-model.png';await page.screenshot({path:path.join(output,name)});scene.images.push(name);
+    }
+    // actual pointer input, return trip via the opening and branch. Fixed camera stays unchanged.
+    await page.locator('[data-place="start"]').click();
+    await page.waitForTimeout(400);
+    scene.route=[];
+    for(const [x,z] of [[-4.5,1.5],[0,1.5],[4.5,1.5],[6.5,.3],[8.6,-2.6],[9,-6],[8.6,-2.6],[6.5,.3],[4.5,1],[5.4,4.8],[4.5,1],[0,1.5],[-4.5,1.5],[-8,1.5]]){
+      const pt=await page.evaluate(([x,z])=>window.mossvaleLayout.screen(x,z),[x,z]);
+      await page.mouse.click(pt.x,pt.y);
+      await page.waitForFunction(([x,z])=>{const p=window.mossvaleLayout.position();return Math.hypot(p.x-x,p.z-z)<.28;},[x,z],{timeout:30000});
+      scene.route.push(await page.evaluate(()=>window.mossvaleLayout.position()));
+    }
+    await page.locator('[data-place="start"]').click();
+    await waitRendered('start','ortho','model');
     await page.keyboard.down('KeyW');try{await page.waitForTimeout(1700);}finally{await page.keyboard.up('KeyW');}
     await page.waitForTimeout(400);
     scene.after=await page.locator('#stats').innerText();
