@@ -1,0 +1,7 @@
+# Muse prop experiment — 2026-12-31
+
+Base: Phase 0A baseline, 514e433fe29d7bdf36461123288f0bad6c05369c; compare existing CI evidence. Hypothesis: replacing the landmark and wall placeholder silhouettes with original hand-painted sprites improves material readability without changing geography, controls, or collision. Test: asset load readiness, 24 actual WebGL2 screenshots, no errors, same paths/projections/player modes; confirm blade alignment, sprite depth, wall-foot contact and readability. Preserve baseline and do not advance Phase 0.
+
+Muse generated a 1536x1024 RGBA PNG of four original props; 1,216,194 fully transparent pixels verified. Source checksum SHA256 839395b2bfe5e963d036442e814f389cb78168406461ee33d1cf02e16014dd28. Original is retained in Library. Derived lossless WebP: tower 342x480, blades 510x539, wall 455x287, sign 334x400. Fixed 40-degree camera; warm upper-left light. Tower/wall/sign anchored bottom-centre, blade at its hub. Existing proxy geometry retains shadow and collision. User approved public project asset registration; no third-party game assets provided. Service license not independently verified. No new Codex image generation. 
+
+Build passed. WebGL2 test pending; independent review, actual hardware performance, human play and visual quality gate remain unverified. CPU fallback deliberately retains original proxy meshes. Artist review must check rotating blade alignment and flat billboard perspective before adoption.

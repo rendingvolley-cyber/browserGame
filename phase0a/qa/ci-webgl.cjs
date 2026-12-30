@@ -37,6 +37,8 @@ async function run(){
         return stats.includes(position)&&stats.includes(label);
       },{position:positions[place],label:expected+' / '+person},{timeout:20000});
     }
+    await page.waitForFunction(()=>document.querySelector('#view')?.dataset.museProps==='ready',{},{timeout:20000});
+    scene.museProps=await page.locator('#view').getAttribute('data-muse-props');
     for(const place of ['start','bridge','ridge']){
      for(const projection of ['ortho','persp']){
       for(const avatar of ['model','sprite']){
