@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOSSVALE — 風の野原</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<main class="shell">
+<header><div><p class="eyebrow">MOSSVALE</p><h1>風の野原</h1></div><div class="tools"><span>剣衛 · Lv.1</span><button id="restart">最初から</button></div></header>
+<div class="stage">
+<canvas id="field" width="1120" height="660" tabindex="0" aria-label="風の野原。WASDで移動し、Spaceで攻撃"></canvas>
+<section class="quest"><div class="eyebrow">風車への道</div><strong id="objective">苔のゴーレムを倒す</strong><p id="progress">0 / 4</p></section>
+<div class="location"><span class="dot"></span> 風車街の東</div>
+<div id="result" class="result" hidden><small>依頼達成</small><h2>風が戻ってきた</h2><p id="summary"></p><button id="again">もう一度挑む</button></div>
+<div class="bottom">
+ <div class="health"><span>剣衛</span><div id="hpText">120 / 120</div><div class="meter"><i id="hpBar"></i></div></div>
+ <div class="skills" aria-label="スキル">
+ <button data-skill="normal"><kbd>SPACE</kbd><b>斬撃</b><small>長押し</small></button>
+ <button data-skill="mark"><kbd>Q</kbd><b>風刻</b><small id="markCd">準備完了</small></button>
+ <button data-skill="release"><kbd>E</kbd><b>風放</b><small id="releaseCd">準備完了</small></button>
+ <button data-skill="dodge"><kbd>SHIFT</kbd><b>回避</b><small id="dodgeCd">準備完了</small></button>
+ </div>
+ <label class="auto"><input id="auto" type="checkbox"> 自動解放</label>
+</div>
+</div>
+<footer><span><kbd>WASD / 矢印</kbd> 移動　 <kbd>クリック</kbd> 照準　 <kbd>Space</kbd> 攻撃</span><span id="feedback" aria-live="polite">敵に近づいて攻撃し、風印を解放しよう。</span></footer>
+</main>
+<script src="model.js"></script><script src="game.js"></script>
+</body></html>
