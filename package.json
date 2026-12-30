@@ -2,6 +2,10 @@
   "name": "mossvale-asset-test",
   "version": "0.1.0",
   "private": true,
-  "scripts": { "test": "node test.cjs" },
-  "devDependencies": { "playwright": "1.62.1" }
+  "scripts": {
+    "test": "node play/model.test.cjs && node test.cjs && node play/browser.test.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
 }
