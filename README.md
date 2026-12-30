@@ -1,6 +1,6 @@
 # MOSSVALE — 風の野原
 
-PCブラウザ向けソロ・クォータービューRPG。現在はPhase 1の戦闘基盤です。
+PCブラウザ向けソロ・クォータービューRPG。Phase 1の戦闘基盤は動作確認済み。現在はPhase 2の画面品質と戦闘演出を改善する段階です。
 
 ## プレイ
 リポジトリ一式を取得し、`play/index.html` をPCブラウザで開きます。ビルド・ランタイム依存関係はありません。ホスティングは未設定です。
@@ -10,7 +10,7 @@ PCブラウザ向けソロ・クォータービューRPG。現在はPhase 1の�
 - 画面内の自動解放チェックで低操作モード
 
 ## 設計
-[基本設計](docs/GAME_BLUEPRINT.md) / [数値モデル](docs/BALANCE_MODEL.md) / [レビュー](docs/DESIGN_REVIEW.md) / [Phase 1実装記録](docs/PHASE1.md)
+[基本設計](docs/GAME_BLUEPRINT.md) / [数値モデル](docs/BALANCE_MODEL.md) / [レビュー](docs/DESIGN_REVIEW.md) / [Phase 1実装記録](docs/PHASE1.md) / [品質評価・自己改善ループ](docs/QUALITY_LOOP.md)
 
 ## テスト
 `npm install`、`npx playwright install chromium`、`npm test`。モデル単体テストのみは `node play/model.test.cjs`。
