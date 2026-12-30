@@ -1,0 +1,66 @@
+{
+  "revision": "b44148c4be71c97341ac7d4e992c281bee499386",
+  "engine": "Chromium + ANGLE SwiftShader",
+  "status": "WEBGL2_VISUAL_EVIDENCE_CAPTURED_NOT_QUALITY_APPROVED",
+  "hardwarePerformance": "NOT_TESTED",
+  "scenes": [
+    {
+      "width": 1280,
+      "height": 720,
+      "images": [
+        "1280x720-start-ortho-model.png",
+        "1280x720-start-ortho-sprite.png",
+        "1280x720-start-persp-model.png",
+        "1280x720-start-persp-sprite.png",
+        "1280x720-bridge-ortho-model.png",
+        "1280x720-bridge-ortho-sprite.png",
+        "1280x720-bridge-persp-model.png",
+        "1280x720-bridge-persp-sprite.png",
+        "1280x720-ridge-ortho-model.png",
+        "1280x720-ridge-ortho-sprite.png",
+        "1280x720-ridge-persp-model.png",
+        "1280x720-ridge-persp-sprite.png"
+      ],
+      "errors": [],
+      "backend": "WebGL 2",
+      "gl": {
+        "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      },
+      "before": "3 fps · p95 633.4 ms\n位置 -8.0, 1.5 · 高さ -0.06m\n平行 / 3D",
+      "after": "3 fps · p95 633.3 ms\n位置 -8.9, -0.2 · 高さ -0.16m\n平行 / 3D",
+      "pause": "一時停止中",
+      "status": "VISUAL_EVIDENCE_CAPTURED"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "images": [
+        "1920x1080-start-ortho-model.png",
+        "1920x1080-start-ortho-sprite.png",
+        "1920x1080-start-persp-model.png",
+        "1920x1080-start-persp-sprite.png",
+        "1920x1080-bridge-ortho-model.png",
+        "1920x1080-bridge-ortho-sprite.png",
+        "1920x1080-bridge-persp-model.png",
+        "1920x1080-bridge-persp-sprite.png",
+        "1920x1080-ridge-ortho-model.png",
+        "1920x1080-ridge-ortho-sprite.png",
+        "1920x1080-ridge-persp-model.png",
+        "1920x1080-ridge-persp-sprite.png"
+      ],
+      "errors": [],
+      "backend": "WebGL 2",
+      "gl": {
+        "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      },
+      "before": "2 fps · p95 1033.3 ms\n位置 -8.0, 1.5 · 高さ -0.06m\n平行 / 2D",
+      "after": "2 fps · p95 1033.4 ms\n位置 -8.5, 0.6 · 高さ -0.12m\n平行 / 3D",
+      "pause": "一時停止中",
+      "status": "VISUAL_EVIDENCE_CAPTURED"
+    }
+  ],
+  "errors": [],
+  "browserVersion": "141.0.7390.37"
+}
