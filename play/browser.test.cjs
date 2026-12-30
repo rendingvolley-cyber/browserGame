@@ -1,0 +1,12 @@
+const {chromium}=require('playwright');const assert=require('node:assert/strict');const path=require('node:path');const {pathToFileURL}=require('node:url');
+(async()=>{const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
+try{const page=await browser.newPage({viewport:{width:1280,height:850}});let errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(path.resolve(__dirname,'index.html')).href);
+await page.waitForFunction(()=>typeof state!=='undefined'&&golem.complete&&golem.naturalWidth===1024);
+await page.screenshot({path:'/tmp/mossvale-field.png'});
+const start=await page.evaluate(()=>({x:state.player.x,y:state.player.y}));
+await page.keyboard.down('d');await page.waitForTimeout(350);await page.keyboard.up('d');
+const moved=await page.evaluate(({x,y})=>Math.hypot(state.player.x-x,state.player.y-y),start);assert(moved>.5);
+await page.evaluate(()=>{state.player.x=0;state.player.y=0;state.enemies.forEach((e,i)=>{e.x=1.1;e.y=(i-1.5)*.8;e.next=100;e.wind=0;});state.target=1;});
+await page.keyboard.press('q');await page.waitForFunction(()=>state.enemies.some(e=>e.mark>state.time));await page.waitForTimeout(650);
+await page.keyboard.press('e');await page.waitForFunction(()=>state.followups===1);await page.keyboard.down('Space');await page.waitForTimeout(1600);await page.keyboard.up('Space');assert(await page.evaluate(()=>state.kills>0));
+await page.locator('#restart').click();assert.equal(await page.locator('#progress').innerText(),'0 / 4');assert.equal(await page.locator('#hpText').innerText(),'120 / 120');assert.deepEqual(errors,[]);console.log('PASS: scene, PNG, keyboard movement, skills, followup, kills, reset, no page errors');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
