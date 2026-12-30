@@ -28,13 +28,22 @@ async function run(){
      return {version:g.getParameter(g.VERSION),renderer:g.getParameter(i?i.UNMASKED_RENDERER_WEBGL:g.RENDERER)};
     });
     if(scene.backend.trim()!=='WebGL 2'||!scene.gl)throw Error('Three.js actual WebGL2 renderer unavailable: '+scene.backend);
+    const positions={start:'位置 -8.0, 1.5',bridge:'位置 0.0, 1.5',ridge:'位置 9.0, -6.0'};
+    async function waitRendered(place,projection,avatar){
+      const expected=projection==='ortho'?'平行':'透視';
+      const person=avatar==='model'?'3D':'2D';
+      await page.waitForFunction(({position,label})=>{
+        const stats=document.querySelector('#stats')?.textContent||'';
+        return stats.includes(position)&&stats.includes(label);
+      },{position:positions[place],label:expected+' / '+person},{timeout:20000});
+    }
     for(const place of ['start','bridge','ridge']){
      for(const projection of ['ortho','persp']){
       for(const avatar of ['model','sprite']){
        await page.locator('[data-place="'+place+'"]').click();
        await page.locator('#'+projection).click();
        await page.locator('#'+avatar).click();
-       await page.waitForTimeout(350);
+       await waitRendered(place,projection,avatar);
        const name=width+'x'+height+'-'+place+'-'+projection+'-'+avatar+'.png';
        await page.screenshot({path:path.join(output,name),timeout:30000});
        scene.images.push(name);
@@ -44,7 +53,7 @@ async function run(){
     await page.locator('[data-place="start"]').click();
     await page.locator('#ortho').click();
     await page.locator('#model').click();
-    await page.waitForTimeout(400);
+    await waitRendered('start','ortho','model');
     scene.before=await page.locator('#stats').innerText();
     await page.keyboard.down('KeyW');try{await page.waitForTimeout(1700);}finally{await page.keyboard.up('KeyW');}
     await page.waitForTimeout(400);
