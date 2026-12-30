@@ -4,7 +4,7 @@ const C={hp:120,attack:20,defense:20,enemyDefense:10,enemyHP:95,normalTime:.6,ma
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const damage=(attack,mult,def,crit=false)=>Math.max(1,Math.round(attack*mult*100/(100+Math.max(0,def))*(crit?1.5:1)));
-function create(random=Math.random){return {random,time:0,player:{x:-3,y:1,hp:C.hp,dir:{x:1,y:0},next:0,mark:0,release:0,dodge:0,invuln:0,combo:0},enemies:[[.4,-.2],[2,-1.3],[2,1.2],[3.5,.1]].map(([x,y],id)=>({id,x,y,hp:C.enemyHP,mark:0,next:1+id*.4,wind:0,hit:0})),target:null,fx:[],kills:0,followups:0,outcome:null,combatStart:null};}
+function create(random=Math.random){return {random,time:0,player:{x:-3,y:1,hp:C.hp,dir:{x:1,y:0},next:0,mark:0,release:0,dodge:0,invuln:0,combo:0},enemies:[[.4,-.2],[2,-1.3],[2,1.2],[3.5,.1]].map(([x,y],id)=>({id,x,y,hp:C.enemyHP,mark:0,next:1+id*.4,wind:0,hit:0})),target:null,engaged:false,fx:[],kills:0,followups:0,outcome:null,combatStart:null};}
 function living(s){return s.enemies.filter(e=>e.hp>0)}
 function choose(s){let p=s.player;let locked=living(s).find(e=>e.id===s.target);if(locked&&dist(p,locked)<=3.5)return locked;s.target=null;return living(s).filter(e=>dist(p,e)<=3.5&&((e.x-p.x)*p.dir.x+(e.y-p.y)*p.dir.y)>=-.05).sort((a,b)=>dist(p,a)-dist(p,b))[0];}
 function hit(s,e,mult){if(e.hp<=0)return;let crit=s.random()<.1;let d=damage(C.attack,mult,C.enemyDefense,crit);e.hp=Math.max(0,e.hp-d);e.hit=s.time+.14;s.fx.push({kind:'number',x:e.x,y:e.y,text:String(d),crit,end:s.time+.7});if(!e.hp)s.kills++;}
@@ -12,7 +12,7 @@ function aim(s){const p=s.player,e=choose(s);if(e){let d=dist(p,e)||1;p.dir={x:(
 function attack(s,kind='normal'){const p=s.player,t=s.time;if(s.outcome||t<p.next||t<p[kind]&&kind!=='normal')return false;aim(s);let range=kind==='normal'?2.05:2.8,cos=kind==='normal'?.15:-.05;
  const targets=living(s).filter(e=>{let d=dist(p,e);return d<=range&&(d<.2||((e.x-p.x)*p.dir.x+(e.y-p.y)*p.dir.y)/d>=cos)}).sort((a,b)=>dist(p,a)-dist(p,b)).slice(0,kind==='normal'?3:6);
  if(!targets.length)return false;
- if(s.combatStart===null)s.combatStart=t;
+ if(s.combatStart===null)s.combatStart=t;s.engaged=true;
  p.next=t+C.normalTime;
  if(kind!=='normal')p[kind]=t+6;
  const marked=kind==='release'?targets.filter(e=>e.mark>t):[];
@@ -30,7 +30,8 @@ function step(s,dt,input={}){if(s.outcome)return;dt=clamp(dt,0,.05);s.time+=dt;c
  else if(input.release)attack(s,'release');
  else if(input.normal&&input.auto&&t>=p.release&&living(s).some(e=>e.mark>t&&dist(p,e)<=2.8)){if(!attack(s,'release'))attack(s);}
  else if(input.normal)attack(s);
- for(const e of living(s)){let d=dist(p,e);if(e.wind){if(t>=e.wind.end){if(dist(p,e.wind)<=1.25&&t>=p.invuln){p.hp=Math.max(0,p.hp-18);s.fx.push({kind:'number',x:p.x,y:p.y,text:'−18',crit:false,hurt:true,end:t+.7});}e.wind=0;e.next=t+1.6;}continue;}
+ if(!s.engaged&&living(s).some(e=>dist(p,e)<=2.7||e.wind))s.engaged=true;
+ for(const e of living(s)){if(!s.engaged)continue;let d=dist(p,e);if(e.wind){if(t>=e.wind.end){if(dist(p,e.wind)<=1.25&&t>=p.invuln){p.hp=Math.max(0,p.hp-18);s.fx.push({kind:'number',x:p.x,y:p.y,text:'−18',crit:false,hurt:true,end:t+.7});}e.wind=0;e.next=t+1.6;}continue;}
  if(d<1.75&&t>=e.next){e.wind={x:p.x,y:p.y,end:t+.6};continue;}if(d>1.1&&d<6.2){let dx=(p.x-e.x)/d,dy=(p.y-e.y)/d;e.x+=dx*1.55*dt;e.y+=dy*1.55*dt;}}
  const enemies=living(s);for(let a=0;a<enemies.length;a++)for(let b=a+1;b<enemies.length;b++){let e=enemies[a],f=enemies[b],d=dist(e,f);if(d<.82){let x=d?(e.x-f.x)/d:1,y=d?(e.y-f.y)/d:0;let n=(.82-d)/2;e.x=clamp(e.x+x*n,-8,8);e.y=clamp(e.y+y*n,-8,8);f.x=clamp(f.x-x*n,-8,8);f.y=clamp(f.y-y*n,-8,8);}}
  s.fx=s.fx.filter(f=>f.end>t);settle(s);}
