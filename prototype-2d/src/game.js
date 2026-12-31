@@ -237,7 +237,15 @@
       if (state.started) {
         state.pauseReasons.add("orientation");
         syncPauseState();
-        renderPauseModal();
+        if (state.pauseReasons.has("save_error") || state.saveLoadBlocked) {
+          showSaveErrorModal(
+            "保存データの読み込みエラー",
+            state.lastLoadError || "保存データを確認できないため、元データを保護して停止しています。",
+            retryLoadFromModal
+          );
+        } else {
+          renderPauseModal();
+        }
       } else {
         syncPauseState();
       }
@@ -496,12 +504,15 @@
           return { ok: false, message: `敵項目（${baseEnemy.id}.${k}）が不正です。` };
         }
       }
+      if (se.attackKind !== "normal" && se.attackKind !== "heavy") {
+        return { ok: false, message: `敵項目（${baseEnemy.id}.attackKind）が不正です。` };
+      }
     }
     if (!Array.isArray(d.projectiles)) {
       return { ok: false, message: "弾配列データ（projectiles）が欠損しています。" };
     }
     for (const pr of d.projectiles) {
-      if (!pr || typeof pr !== "object" || !Number.isFinite(pr.x) || !Number.isFinite(pr.y) || !Number.isFinite(pr.vx) || !Number.isFinite(pr.vy) || !Number.isFinite(pr.dmg) || !Number.isFinite(pr.life) || pr.life <= 0) {
+      if (!pr || typeof pr !== "object" || !Number.isFinite(pr.x) || !Number.isFinite(pr.y) || !Number.isFinite(pr.vx) || !Number.isFinite(pr.vy) || !Number.isFinite(pr.dmg) || !Number.isFinite(pr.life) || pr.life <= 0 || typeof pr.fromPlayer !== "boolean" || typeof pr.color !== "string") {
         return { ok: false, message: "飛翔弾データ（projectiles）が不正です。" };
       }
     }
@@ -975,6 +986,8 @@
     test: "テスト停止",
   };
 
+  let pendingPadActions = null;
+
   function clearInputs() {
     keys.clear();
     touchMove.active = false; touchMove.id = null; touchMove.dx = 0; touchMove.dy = 0;
@@ -983,6 +996,7 @@
     holdAttackPad = false;
     holdAttackTouchId = null;
     padAim.active = false;
+    pendingPadActions = null;
   }
 
   function syncPadButtonsHeld(pad) {
@@ -991,7 +1005,31 @@
     for (let i = 0; i < pad.buttons.length; i++) {
       prevPadBtns[i] = !!pad.buttons[i]?.pressed;
     }
+    const lx = Math.abs(pad.axes?.[0] || 0) > 0.2 ? pad.axes[0] : 0;
+    const ly = Math.abs(pad.axes?.[1] || 0) > 0.2 ? pad.axes[1] : 0;
+    const dUp = !!pad.buttons[12]?.pressed;
+    const dDown = !!pad.buttons[13]?.pressed;
+    const dLeft = !!pad.buttons[14]?.pressed;
+    const dRight = !!pad.buttons[15]?.pressed;
+    const heldStep = (dDown || ly > 0.55 || dRight || lx > 0.55) ? 1
+      : (dUp || ly < -0.55 || dLeft || lx < -0.55) ? -1 : 0;
+    padNavDir = heldStep;
+    padNavTimer = heldStep !== 0 ? 0.32 : 0;
   }
+
+  function handleGamepadDisconnected(idx) {
+    if (activePadIndex === null || activePadIndex !== idx) return;
+    activePadIndex = null;
+    activePadId = null;
+    for (const k in prevPadBtns) delete prevPadBtns[k];
+    padNavDir = 0; padNavTimer = 0; padFocusIndex = 0;
+    clearInputs();
+    setPaused(true, "gamepad_disconnect", !display.portrait && ui.modal.classList.contains("hidden"));
+  }
+
+  window.addEventListener("gamepaddisconnected", (e) => {
+    if (e?.gamepad) handleGamepadDisconnected(e.gamepad.index);
+  });
 
   function syncPauseState() {
     state.paused = state.pauseReasons.size > 0;
@@ -1034,6 +1072,14 @@
   }
 
   function renderPauseModal() {
+    if (state.pauseReasons.has("save_error") || state.saveLoadBlocked) {
+      showSaveErrorModal(
+        "保存データの読み込みエラー",
+        state.lastLoadError || "保存データを確認できないため、元データを保護して停止しています。",
+        retryLoadFromModal
+      );
+      return;
+    }
     state.activeModalReason = "pause";
     const blockedResume = display.portrait || state.pauseReasons.has("portrait") || state.pauseReasons.has("save_error");
     ui.modalTitle.textContent = "一時停止・保存・操作";
@@ -1938,6 +1984,25 @@
     }
 
     if (ui.modal.classList.contains("hidden") && !state.paused && state.hitstop > 0) {
+      const buffered = {
+        selectEdge: btnPressed(8),
+        questEdge: btnPressed(7) || btnPressed(10),
+        ltEdge: btnPressed(6),
+        xEdge: btnPressed(2),
+        xHeld: !!pad.buttons[2]?.pressed,
+        lbEdge: btnPressed(4),
+        rbEdge: btnPressed(5),
+        yEdge: btnPressed(3),
+        bEdge: btnPressed(1),
+        aEdge: btnPressed(0),
+      };
+      if (!pendingPadActions) {
+        pendingPadActions = buffered;
+      } else {
+        for (const k of Object.keys(buffered)) {
+          pendingPadActions[k] = k === "xHeld" ? buffered.xHeld : (pendingPadActions[k] || buffered[k]);
+        }
+      }
       return null;
     }
 
@@ -2047,8 +2112,20 @@
     // 0R-C2: Execute gamepad actions & hold-to-attack AFTER CD decrement so slot 0 never loses a frame of its 0.34s CD
     inUpdateTick = true;
     try {
-      if (padInput?.actions) {
-        const act = padInput.actions;
+      const act = pendingPadActions ? {
+        selectEdge: pendingPadActions.selectEdge || padInput?.actions?.selectEdge,
+        questEdge: pendingPadActions.questEdge || padInput?.actions?.questEdge,
+        ltEdge: pendingPadActions.ltEdge || padInput?.actions?.ltEdge,
+        xEdge: pendingPadActions.xEdge || padInput?.actions?.xEdge,
+        xHeld: padInput?.actions ? padInput.actions.xHeld : pendingPadActions.xHeld,
+        lbEdge: pendingPadActions.lbEdge || padInput?.actions?.lbEdge,
+        rbEdge: pendingPadActions.rbEdge || padInput?.actions?.rbEdge,
+        yEdge: pendingPadActions.yEdge || padInput?.actions?.yEdge,
+        bEdge: pendingPadActions.bEdge || padInput?.actions?.bEdge,
+        aEdge: pendingPadActions.aEdge || padInput?.actions?.aEdge,
+      } : padInput?.actions;
+      pendingPadActions = null;
+      if (act) {
         if (act.selectEdge) {
           openBagModal();
           if (state.paused) return;
