@@ -468,8 +468,35 @@
       hop: Math.random() * Math.PI * 2,
       attackCd: 1.2 + Math.random(),
       heavyCd: 2.0,
-      telegraph: 0, telegraphMax: 0.36, telegraphRadius: 66, attackKind: "normal",
+      telegraph: 0, telegraphMax: 0.36, telegraphRadius: 66,
+      telegraphX: x, telegraphY: y, attackKind: "normal",
       dead: false, respawn: 0,
+    };
+  }
+
+  /**
+   * 0R-A: 予兆中心座標を返す。
+   * 予兆開始時に telegraphX / telegraphY へ固定し、ノックバック中でも表示中心と命中判定中心が
+   * 1Uもズレないよう描画（2層）と解決の両方でこの関数を単一の正として参照する。
+   */
+  function getTelegraphCenter(e) {
+    return {
+      x: Number.isFinite(e.telegraphX) ? e.telegraphX : e.x,
+      y: Number.isFinite(e.telegraphY) ? e.telegraphY : e.y,
+    };
+  }
+
+  /**
+   * 0R-A: 予兆の描画パラメータ（真円 rx = ry = radius）と足元U円判定（dist <= radius）を純粋計算する。
+   */
+  function evaluateTelegraphHit(radius, dx, dy) {
+    const r = Number.isFinite(radius) ? Math.max(0, radius) : 0;
+    const dist = Math.hypot(dx || 0, dy || 0);
+    return {
+      hit: dist <= r,
+      dist,
+      rx: r,
+      ry: r,
     };
   }
 
@@ -1418,7 +1445,7 @@
         e.respawn -= dt;
         if (e.respawn <= 0) {
           e.dead = false; e.hp = e.maxHp; e.x = e.homeX; e.y = e.homeY;
-          e.telegraph = 0; e.heavyCd = 2.0;
+          e.telegraph = 0; e.telegraphX = e.homeX; e.telegraphY = e.homeY; e.heavyCd = 2.0;
           e.attackCd = 1.2 + Math.random();
           e.knockX = 0; e.knockY = 0; e.hitFlash = 0;
         }
@@ -1438,11 +1465,13 @@
       if (e.telegraph > 0) {
         e.telegraph -= dt;
         if (e.telegraph <= 0) {
+          const tc = getTelegraphCenter(e);
           if (isBoss && e.attackKind === "heavy") {
             state.shake = Math.max(state.shake, 6);
-            spawnRipple(e.x, e.y, "#c47c38", 144);
+            spawnRipple(tc.x, tc.y, "#c47c38", 144);
           }
-          if (d <= e.telegraphRadius && p.invuln <= 0 && p.downTimer <= 0) {
+          const hitCheck = evaluateTelegraphHit(e.telegraphRadius, p.x - tc.x, p.y - tc.y);
+          if (hitCheck.hit && p.invuln <= 0 && p.downTimer <= 0) {
             const rawAtk = isBoss && e.attackKind === "heavy" ? Math.round(e.atk * 1.4) : e.atk;
             const dmg = Math.max(2, rawAtk - Math.round(getDef() * 0.3));
             p.hp = Math.max(0, p.hp - dmg);
@@ -1466,6 +1495,8 @@
         e.telegraphMax = 0.85;
         e.telegraph = 0.85;
         e.telegraphRadius = 144;
+        e.telegraphX = e.x;
+        e.telegraphY = e.y;
         e.attackCd = 2.2;
         e.heavyCd = 5.5;
       } else if (p.downTimer <= 0 && d <= (isBoss ? 86 : 48) && e.attackCd <= 0) {
@@ -1473,6 +1504,8 @@
         e.telegraphMax = isBoss ? 0.50 : 0.36;
         e.telegraph = e.telegraphMax;
         e.telegraphRadius = isBoss ? 92 : 66;
+        e.telegraphX = e.x;
+        e.telegraphY = e.y;
         e.attackCd = isBoss ? 1.85 : 1.65;
       } else if (p.downTimer <= 0 && d < (isBoss ? 320 : 290) && d > (isBoss ? 78 : 40)) {
         const spd = isBoss ? 52 : e.type === "dew_wisp" ? 56 : 64;
@@ -2036,27 +2069,33 @@
   }
 
   function drawEnemy(e) {
-    if (e.dead || !isInView(e.x, e.y, 140)) return;
+    if (e.dead) return;
+    const tc = getTelegraphCenter(e);
+    const tRad = e.telegraphRadius || 52;
+    const inBodyView = isInView(e.x, e.y, 140);
+    const inTelegraphView = e.telegraph > 0 && isInView(tc.x, tc.y, tRad + 24);
+    if (!inBodyView && !inTelegraphView) return;
     const isBoss = e.type === "giant_slime";
-    // Hatched danger telegraph ring before melee / shockwave attack (accessible without color alone!)
+    // 0R-A: Hatched danger telegraph outer & progress rings strictly match foot-U circular hitbox (rx = ry = telegraphRadius)
     if (e.telegraph > 0) {
       ctx.save();
       const maxT = e.telegraphMax || 0.36;
       const prog = Math.min(1, Math.max(0, 1 - e.telegraph / maxT));
-      const rx = e.telegraphRadius || 52;
-      const ry = Math.round(rx * 0.46);
+      const rx = tRad;
+      const ry = tRad;
       const isHeavy = isBoss && e.attackKind === "heavy";
       ctx.strokeStyle = isHeavy ? "rgba(182, 42, 32, 0.94)" : "rgba(196, 72, 48, 0.88)";
       ctx.lineWidth = isHeavy ? 3.0 : 2.2;
       ctx.setLineDash(isHeavy ? [9, 5] : [6, 4]);
-      ctx.beginPath(); ctx.ellipse(e.x, e.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(tc.x, tc.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = isHeavy
         ? `rgba(216, 74, 42, ${0.14 + prog * 0.28})`
         : `rgba(204, 82, 54, ${0.14 + prog * 0.22})`;
-      ctx.beginPath(); ctx.ellipse(e.x, e.y, rx * prog, ry * prog, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(tc.x, tc.y, rx * prog, ry * prog, 0, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
+    if (!inBodyView) return;
     ctx.save();
     if (e.type === "dew_wisp") {
       const hover = 7 + Math.sin(e.hop) * 5.5;
@@ -2411,18 +2450,20 @@
     }
     if (!hazeDrawn) drawAerialHaze();
 
-    // R3-03: Re-stroke danger telegraph outlines above crowded enemy bodies so boss rings stay readable
+    // R3-03 & 0R-A: Re-stroke circular danger telegraph outlines above crowded enemy bodies so boss rings stay readable
     for (const e of state.enemies) {
-      if (e.dead || e.telegraph <= 0 || !isInView(e.x, e.y, 140)) continue;
-      const isBoss = e.type === "giant_slime";
+      if (e.dead || e.telegraph <= 0) continue;
+      const tc = getTelegraphCenter(e);
       const rx = e.telegraphRadius || 52;
-      const ry = Math.round(rx * 0.46);
+      const ry = rx;
+      if (!isInView(tc.x, tc.y, rx + 24)) continue;
+      const isBoss = e.type === "giant_slime";
       const isHeavy = isBoss && e.attackKind === "heavy";
       ctx.save();
       ctx.strokeStyle = isHeavy ? "rgba(210, 44, 30, 0.90)" : "rgba(208, 72, 46, 0.68)";
       ctx.lineWidth = isHeavy ? 2.6 : 1.8;
       ctx.setLineDash(isHeavy ? [9, 5] : [6, 4]);
-      ctx.beginPath(); ctx.ellipse(e.x, e.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(tc.x, tc.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
 
@@ -2544,6 +2585,7 @@
     },
     setPaused(flag) { setPaused(flag, "test", false); },
     getTileStats: () => terrainTiles?.getStats() || null,
+    testTelegraphHit: (radius, dx, dy) => evaluateTelegraphHit(radius, dx, dy),
   };
 
   // Boot!
