@@ -1494,7 +1494,8 @@
       ui.touchInteract.classList.add("hidden");
     }
 
-    const tEnemy = state.enemies.find(e => e.id === state.targetId && !e.dead);
+    const engagedBoss = state.enemies.find(e => !e.dead && e.type === "giant_slime" && e.hp < e.maxHp && Math.hypot(e.x - p.x, e.y - p.y) < 380);
+    const tEnemy = engagedBoss || state.enemies.find(e => e.id === state.targetId && !e.dead);
     if (tEnemy) {
       ui.target.classList.remove("hidden");
       ui.targetName.textContent = tEnemy.name; ui.targetLv.textContent = `Lv.${tEnemy.lv}`;
@@ -1975,6 +1976,21 @@
       item.fn();
     }
     if (!hazeDrawn) drawAerialHaze();
+
+    // R3-03: Re-stroke danger telegraph outlines above crowded enemy bodies so boss rings stay readable
+    for (const e of state.enemies) {
+      if (e.dead || e.telegraph <= 0 || !isInView(e.x, e.y, 140)) continue;
+      const isBoss = e.type === "giant_slime";
+      const rx = e.telegraphRadius || 52;
+      const ry = Math.round(rx * 0.46);
+      const isHeavy = isBoss && e.attackKind === "heavy";
+      ctx.save();
+      ctx.strokeStyle = isHeavy ? "rgba(210, 44, 30, 0.90)" : "rgba(208, 72, 46, 0.68)";
+      ctx.lineWidth = isHeavy ? 2.6 : 1.8;
+      ctx.setLineDash(isHeavy ? [9, 5] : [6, 4]);
+      ctx.beginPath(); ctx.ellipse(e.x, e.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
 
     for (const s of state.slashes) {
       const a = 1 - s.t / s.maxT;
