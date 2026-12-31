@@ -87,6 +87,12 @@
     dew_wisp:   { id: "dew_wisp",   name: "露ボタルのカード",   desc: "30%で周囲へ連鎖光弾・ATK +5", atk: 5, chain: true },
   };
 
+  const SIGNPOST = { x: 716, y: 604, radius: 84 };
+  const CHESTS = [
+    { id: "windmill_chest_1", name: "古い宝箱", x: 1354, y: 526, radius: 84 },
+  ];
+  const GATE_PREVIEW = { x: 1628, y: 560, radius: 84 };
+
   function defaultQuests() {
     return [
       { id: "slime", title: "草原の苔払い", label: "苔スライム討伐", cur: 0, req: 3, done: false, rewardGold: 75, rewardXp: 40 },
@@ -97,6 +103,9 @@
       { id: "windmill", title: "風車の異変", objectives: [
         { key: "boss", label: "大苔スライムを浄化", cur: 0, req: 1 },
       ], done: false, rewardGold: 160, rewardXp: 70, rewardCopper: 3 },
+      { id: "chest", title: "風車小屋の忘れ物", objectives: [
+        { key: "chest", label: "古い宝箱を見つける", cur: 0, req: 1 },
+      ], done: false, rewardGold: 60, rewardXp: 40 },
     ];
   }
 
@@ -142,6 +151,7 @@
     motes: [],
     raindrops: [],
     gatherNodes: [],
+    openedChests: [],
     quests: defaultQuests(),
     targetId: null,
     nearestInteract: null,
@@ -269,6 +279,7 @@
         cardsOwned: [...p.cardsOwned], equippedCards: [...p.equippedCards],
       },
       companion: { joined: state.companion.joined, x: Math.round(state.companion.x), y: Math.round(state.companion.y) },
+      openedChests: [...state.openedChests],
       quests: state.quests,
     };
   }
@@ -342,6 +353,11 @@
         state.companion.y = d.companion.y;
       }
 
+      const validChestIds = new Set(CHESTS.map(ch => ch.id));
+      state.openedChests = Array.isArray(d.openedChests)
+        ? [...new Set(d.openedChests.filter(id => typeof id === "string" && validChestIds.has(id)))]
+        : [];
+
       const baseQuests = defaultQuests();
       if (Array.isArray(d.quests)) {
         for (const bq of baseQuests) {
@@ -364,6 +380,14 @@
         }
       }
       state.quests = baseQuests;
+      if (state.openedChests.includes("windmill_chest_1")) {
+        const cq = state.quests.find(q => q.id === "chest");
+        if (cq) {
+          const obj = cq.objectives?.find(o => o.key === "chest");
+          if (obj) obj.cur = obj.req;
+          cq.done = true;
+        }
+      }
 
       if (Number.isInteger(d.timeIdx) && d.timeIdx >= 0) {
         state.timeIdx = d.timeIdx % TIME_MODES.length;
@@ -1105,6 +1129,61 @@
       }
       saveGame(false);
       syncHud();
+    } else if (inter.type === "sign") {
+      window.AUDIO.play("ui");
+      const msg = "東の橋先：風見の水路／北：古い風車・陽だまりの草原へ／南：精霊の森（準備中）";
+      addLog(`道標：${msg}`);
+      toast(`🪧 ${msg}`);
+    } else if (inter.type === "chest") {
+      const ch = inter.ref;
+      if (!state.openedChests.includes(ch.id)) {
+        state.openedChests.push(ch.id);
+        const p = state.player;
+        p.copper += 2;
+        p.potions += 1;
+        p.gold += 80;
+        window.AUDIO.play("rare");
+        spawnRipple(ch.x, ch.y - 4, "#f5d76e", 68);
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * Math.PI * 2 + Math.random() * 0.25;
+          const sp = 42 + Math.random() * 78;
+          state.particles.push({
+            x: ch.x, y: ch.y - 16,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp * 0.45 - 45 - Math.random() * 55,
+            life: 0.72, maxLife: 0.72,
+            color: i % 3 === 0 ? "#fff8d6" : i % 3 === 1 ? "#f2c64b" : "#9fe3a8",
+            r: 3 + Math.random() * 2.5,
+          });
+        }
+        addFloat(ch.x, ch.y - 46, "銅鉱石 +2 / 霊薬 +1 / 80 G", "#b06d14", 13);
+        addLog("古い宝箱を開けた！ 銅鉱石 +2・露草の霊薬 +1・80 G を手に入れた。", "loot");
+        toast("🧰 宝箱を開けた！（銅鉱石 +2 / 露草の霊薬 +1 / 80 G）", "rare");
+        const cq = state.quests.find(x => x.id === "chest");
+        if (cq && !cq.done) {
+          const obj = cq.objectives?.find(o => o.key === "chest");
+          if (obj) obj.cur = obj.req;
+          completeQuest(cq);
+        } else {
+          saveGame(true);
+        }
+        syncHud();
+      }
+    } else if (inter.type === "gate") {
+      window.AUDIO.play("ui");
+      const bossDefeated = Boolean(
+        state.quests.find(q => q.id === "windmill")?.done ||
+        state.enemies.find(e => e.type === "giant_slime")?.dead
+      );
+      if (!bossDefeated) {
+        const msg = "大苔スライムを浄化すると道が開きそうです";
+        addLog(`東の立て札：${msg}`, "quest");
+        toast(`🚧 ${msg}`);
+      } else {
+        const msg = "陽だまりの草原（標準狩場 3840×2160 U）は準備中です！";
+        addLog(`東の立て札：${msg}`, "quest");
+        toast(`🌿 ${msg}`);
+      }
     } else if (inter.type === "node") {
       const n = inter.ref; n.active = false; n.respawn = 18;
       window.AUDIO.play("pickup");
@@ -1457,6 +1536,26 @@
       const d = Math.hypot(n.x - p.x, n.y - p.y);
       if (d < bestD) { best = { type: "node", label: `[F] ${n.name}を${n.kind === "herb" ? "採取" : "採掘"}する`, ref: n }; bestD = d; }
     }
+    if (p.downTimer <= 0) {
+      for (const ch of CHESTS) {
+        if (state.openedChests.includes(ch.id)) continue;
+        const d = Math.hypot(ch.x - p.x, ch.y - p.y);
+        if (d <= ch.radius && d < bestD) {
+          best = { type: "chest", label: `[F] ${ch.name}を開ける`, ref: ch };
+          bestD = d;
+        }
+      }
+      const dSign = Math.hypot(SIGNPOST.x - p.x, SIGNPOST.y - p.y);
+      if (dSign <= SIGNPOST.radius && dSign < bestD) {
+        best = { type: "sign", label: "[F] 道標を読む" };
+        bestD = dSign;
+      }
+      const dGate = Math.hypot(GATE_PREVIEW.x - p.x, GATE_PREVIEW.y - p.y);
+      if (dGate <= GATE_PREVIEW.radius && dGate < bestD) {
+        best = { type: "gate", label: "[F] 道の先を見る" };
+        bestD = dGate;
+      }
+    }
     const dHut = Math.hypot(520 - p.x, 520 - p.y);
     if (p.downTimer <= 0 && dHut <= 90 && (c.joined || !best || dHut < bestD)) {
       best = { type: "workshop", label: "[F] 小屋の工房を使う" };
@@ -1515,12 +1614,18 @@
 
     const active = state.quests.filter(q => !q.done);
     ui.questCount.textContent = `${active.length}件`;
-    ui.questList.innerHTML = active.map(q => {
+    const shown = active.slice(0, 3);
+    const hiddenCount = active.length - shown.length;
+    const itemsHtml = shown.map(q => {
       const rows = q.objectives
         ? q.objectives.map(o => `<div class="quest-row ${o.cur >= o.req ? "done" : ""}"><span>${o.label}</span><span>${o.cur}/${o.req}</span></div>`).join("")
         : `<div class="quest-row ${q.cur >= q.req ? "done" : ""}"><span>${q.label}</span><span>${q.cur}/${q.req}</span></div>`;
       return `<div class="quest-item"><div class="quest-title">${q.title}</div>${rows}</div>`;
-    }).join("") || `<div class="quest-row done"><span>すべての依頼を達成！</span><span>✓</span></div>`;
+    }).join("");
+    const moreHtml = hiddenCount > 0
+      ? `<div class="quest-row" style="margin-top:4px;padding-top:3px;border-top:1px dashed rgba(52,41,33,0.25);color:#7a6856;"><span>他${hiddenCount}件</span><span>[Q] 一覧</span></div>`
+      : "";
+    ui.questList.innerHTML = (itemsHtml + moreHtml) || `<div class="quest-row done"><span>すべての依頼を達成！</span><span>✓</span></div>`;
 
     // Off-screen engaged enemy directional edge indicators (Astra §2)
     const arrows = [];
@@ -1539,6 +1644,7 @@
   function drawAnimatedRiver() {
     ctx.save();
     ctx.clip(riverMaskPath);
+    const mode = TIME_MODES[state.timeIdx].id;
     const wPat = waterPattern;
     const driftY = (state.combatClock * 28) % 256;
     const driftX = Math.sin(state.combatClock * 0.45) * 14;
@@ -1553,80 +1659,185 @@
       ctx.restore();
     }
 
-    // Center water depth gradient & gentle sunlit mid-channel sheen
-    ctx.globalAlpha = 1;
-    const depthGrad = ctx.createLinearGradient(780, 0, 1000, 0);
-    depthGrad.addColorStop(0, "rgba(74, 112, 104, 0.14)");
-    depthGrad.addColorStop(0.5, "rgba(20, 46, 56, 0.44)");
-    depthGrad.addColorStop(1, "rgba(74, 112, 104, 0.14)");
-    ctx.fillStyle = depthGrad;
-    ctx.fillRect(720, 0, 340, WORLD_H);
-
-    // Subtle mid-stream watercolor light drift
+    // Channel-following depth & bank shading (follows river curve so no straight vertical band appears)
     ctx.save();
-    ctx.globalAlpha = 0.09;
-    ctx.strokeStyle = "#e8f0d8";
-    ctx.lineWidth = 22;
+    ctx.globalAlpha = 1;
     ctx.lineCap = "round";
-    ctx.setLineDash([48, 56]);
-    ctx.lineDashOffset = -state.combatClock * 16;
+    ctx.lineJoin = "round";
     ctx.beginPath();
-    for (let y = -20; y <= WORLD_H + 20; y += 22) {
-      const wx = riverCenterX(y) + Math.sin(y * 0.02 + state.combatClock * 0.7) * 10 - 6;
-      if (y === -20) ctx.moveTo(wx, y); else ctx.lineTo(wx, y);
+    for (let y = -30; y <= WORLD_H + 30; y += 20) {
+      const cx = riverCenterX(y);
+      if (y === -30) ctx.moveTo(cx, y); else ctx.lineTo(cx, y);
     }
+    ctx.strokeStyle = "rgba(20, 46, 56, 0.28)";
+    ctx.lineWidth = 76;
     ctx.stroke();
+    ctx.strokeStyle = "rgba(18, 40, 50, 0.20)";
+    ctx.lineWidth = 42;
+    ctx.stroke();
+
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      for (let y = -30; y <= WORLD_H + 30; y += 20) {
+        const bx = riverCenterX(y) + side * (riverHalfW(y) - 6) + Math.sin(y * 0.03 + side) * 2.5;
+        if (y === -30) ctx.moveTo(bx, y); else ctx.lineTo(bx, y);
+      }
+      ctx.strokeStyle = "rgba(38, 66, 68, 0.22)";
+      ctx.lineWidth = 18;
+      ctx.stroke();
+    }
     ctx.restore();
 
-    // Organic broken shoreline foam shimmer & drifting surface ripples
+    // Subtle curved mid-stream watercolor light ribbons (soft organic arcs instead of rigid band)
     ctx.save();
-    ctx.strokeStyle = "#eef0dc";
+    ctx.lineCap = "round";
+    for (let k = 0; k < 2; k++) {
+      ctx.globalAlpha = k === 0 ? 0.07 : 0.05;
+      ctx.strokeStyle = mode === "dusk" ? "#f7d69e" : mode === "night" ? "#b7d8f5" : "#eef4dc";
+      ctx.lineWidth = k === 0 ? 16 : 9;
+      ctx.setLineDash(k === 0 ? [34, 62, 18, 54] : [22, 48, 12, 66]);
+      ctx.lineDashOffset = -state.combatClock * (14 + k * 5) - k * 42;
+      ctx.beginPath();
+      for (let y = -20; y <= WORLD_H + 20; y += 22) {
+        const wx = riverCenterX(y) + Math.sin(y * 0.022 + state.combatClock * 0.65 + k * 1.9) * 12 + (k === 0 ? -5 : 9);
+        if (y === -20) ctx.moveTo(wx, y); else ctx.lineTo(wx, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Subtle central oval glints drifting along the stream (day: pale cream, dusk: amber, night: pale blue)
+    ctx.save();
+    const glintCount = 14;
+    for (let i = 0; i < glintCount; i++) {
+      const yy = ((i * 92 + state.combatClock * 22) % (WORLD_H + 60)) - 30;
+      const sway = Math.sin(i * 1.9 + state.combatClock * 0.55) * (riverHalfW(yy) * 0.28);
+      const xx = riverCenterX(yy) + sway;
+      const shimmer = 0.55 + 0.45 * Math.sin(state.combatClock * 2.2 + i * 1.37);
+      const rx = 7 + (i % 3) * 3.5 + shimmer * 1.8;
+      const ry = 2.1 + (i % 2) * 0.8;
+      const tilt = Math.sin(yy * 0.015 + i) * 0.14;
+      if (mode === "day") {
+        ctx.fillStyle = `rgba(255, 250, 232, ${(0.14 * shimmer).toFixed(3)})`;
+      } else if (mode === "dusk") {
+        ctx.fillStyle = `rgba(255, 202, 124, ${(0.18 * shimmer).toFixed(3)})`;
+      } else {
+        ctx.fillStyle = `rgba(178, 216, 248, ${(0.17 * shimmer).toFixed(3)})`;
+      }
+      ctx.beginPath();
+      ctx.ellipse(xx, yy, rx, ry, tilt, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Night-only warm water-mirror reflections directly beneath bridge lanterns
+    if (mode === "night") {
+      for (const l of [LANTERNS[1], LANTERNS[2]]) {
+        for (let r = 0; r < 6; r++) {
+          const ry = l.y + 6 + r * 7.5 + Math.sin(state.combatClock * 1.8 + r) * 1.5;
+          const rLeft = riverCenterX(ry) - riverHalfW(ry) + 14;
+          const rRight = riverCenterX(ry) + riverHalfW(ry) - 14;
+          const lx = Math.max(rLeft, Math.min(rRight, l.x)) + Math.sin(state.combatClock * 2.5 + r * 1.4) * 4;
+          const fade = 1 - r / 6.5;
+          const rw = (11 - r * 1.1) + Math.sin(state.combatClock * 2.1 + r) * 1.8;
+          ctx.fillStyle = `rgba(255, 206, 114, ${(0.28 * fade).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(lx, ry, Math.max(3, rw), 2.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+
+    // Organic broken shoreline foam shimmer & undulating ripples (no uniform straight edge bands)
+    ctx.save();
+    ctx.strokeStyle = mode === "dusk" ? "#fae8cc" : mode === "night" ? "#cfe2f5" : "#eef0dc";
     ctx.lineCap = "round";
     for (const side of [-1, 1]) {
-      ctx.globalAlpha = 0.22;
-      ctx.lineWidth = 2.4;
-      ctx.setLineDash([16, 14, 8, 18]);
+      ctx.globalAlpha = 0.20;
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([12, 16, 5, 22, 9, 14]);
       ctx.lineDashOffset = -state.combatClock * (side > 0 ? 13 : 11);
       ctx.beginPath();
-      for (let y = 0; y <= WORLD_H; y += 16) {
-        const wave = Math.sin(y * 0.052 + state.combatClock * 1.8 + side * 1.7) * 3.2
-                   + Math.cos(y * 0.11 - state.combatClock * 0.9 + side) * 1.5;
-        const x = riverCenterX(y) + side * (riverHalfW(y) - 10) + wave;
+      for (let y = 0; y <= WORLD_H; y += 14) {
+        const wave = Math.sin(y * 0.056 + state.combatClock * 1.7 + side * 1.7) * 3.6
+                   + Math.cos(y * 0.13 - state.combatClock * 0.85 + side) * 1.8;
+        const x = riverCenterX(y) + side * (riverHalfW(y) - 9) + wave;
         if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.stroke();
 
-      ctx.globalAlpha = 0.13;
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([9, 24]);
+      ctx.globalAlpha = 0.11;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([7, 26, 4, 19]);
       ctx.lineDashOffset = -state.combatClock * 17 + side * 19;
       ctx.beginPath();
-      for (let y = 0; y <= WORLD_H; y += 18) {
-        const wave = Math.cos(y * 0.06 + state.combatClock * 1.5 + side) * 2.8;
-        const x = riverCenterX(y) + side * (riverHalfW(y) - 17) + wave;
+      for (let y = 0; y <= WORLD_H; y += 16) {
+        const wave = Math.cos(y * 0.068 + state.combatClock * 1.4 + side) * 3.2;
+        const x = riverCenterX(y) + side * (riverHalfW(y) - 16) + wave;
         if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.stroke();
     }
     ctx.restore();
-    ctx.strokeStyle = "rgba(248, 250, 232, 0.32)"; ctx.lineWidth = 1.8;
-    for (let i = 0; i < 16; i++) {
-      const yy = ((i * 84 + state.combatClock * 30) % (WORLD_H + 60)) - 30;
-      const xx = riverCenterX(yy) + Math.sin(i * 2.3 + state.combatClock * 0.6) * (riverHalfW(yy) * 0.45);
-      ctx.beginPath(); ctx.arc(xx, yy, 12 + (i % 3) * 5, 0.2, Math.PI - 0.2); ctx.stroke();
+
+    ctx.strokeStyle = mode === "night" ? "rgba(186, 218, 246, 0.22)" : "rgba(248, 250, 232, 0.26)";
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 14; i++) {
+      const yy = ((i * 92 + state.combatClock * 28) % (WORLD_H + 60)) - 30;
+      const xx = riverCenterX(yy) + Math.sin(i * 2.3 + state.combatClock * 0.6) * (riverHalfW(yy) * 0.48);
+      ctx.beginPath(); ctx.arc(xx, yy, 10 + (i % 3) * 4.5, 0.25, Math.PI - 0.25); ctx.stroke();
     }
-    // Deep bridge arch shadow + subtle ripples beneath bridge deck
+
+    // Deep bridge arch shadow + soft V-shaped downstream wakes behind bridge pilings
     const archGrad = ctx.createLinearGradient(0, BRIDGE.yTop + 14, 0, BRIDGE.yBottom + 30);
     archGrad.addColorStop(0, "rgba(28, 36, 56, 0.48)");
     archGrad.addColorStop(0.7, "rgba(34, 44, 66, 0.36)");
     archGrad.addColorStop(1, "rgba(34, 44, 66, 0)");
     ctx.fillStyle = archGrad;
     ctx.fillRect(BRIDGE.xLeft - 12, BRIDGE.yTop + 14, BRIDGE.xRight - BRIDGE.xLeft + 24, BRIDGE.yBottom - BRIDGE.yTop + 16);
-    ctx.strokeStyle = "rgba(244, 246, 232, 0.28)"; ctx.lineWidth = 1.4;
+
+    const riverMid = riverCenterX((BRIDGE.yTop + BRIDGE.yBottom) * 0.5);
+    ctx.save();
+    ctx.lineCap = "round";
+    for (const px of [riverMid - 32, riverMid + 32]) {
+      const flutter = Math.sin(state.combatClock * 3.0 + px * 0.06);
+      const y0 = BRIDGE.yBottom + 5;
+      const wakeLen = 36 + flutter * 3;
+      const spread = 16 + flutter * 1.5;
+      // Soft outer foam V-arms
+      for (const dir of [-1, 1]) {
+        ctx.strokeStyle = "rgba(246, 249, 238, 0.42)";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(px + dir * 4, y0);
+        ctx.quadraticCurveTo(px + dir * (spread * 0.55), y0 + wakeLen * 0.48, px + dir * spread, y0 + wakeLen);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(255, 255, 248, 0.24)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(px + dir * 2, y0 + 6);
+        ctx.quadraticCurveTo(px + dir * (spread * 0.32), y0 + wakeLen * 0.55, px + dir * (spread * 0.58), y0 + wakeLen * 0.85);
+        ctx.stroke();
+      }
+      // Small trailing foam droplets
+      ctx.fillStyle = "rgba(250, 252, 242, 0.38)";
+      for (let d = 0; d < 3; d++) {
+        const t = ((state.combatClock * 0.85 + d * 0.33 + px * 0.01) % 1);
+        const dy = y0 + 8 + t * (wakeLen - 6);
+        const dx = Math.sin(t * 7 + d) * 3;
+        ctx.beginPath();
+        ctx.ellipse(px + dx, dy, 2.4 * (1 - t * 0.5), 1.3 * (1 - t * 0.5), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = "rgba(244, 246, 232, 0.24)"; ctx.lineWidth = 1.3;
     for (let r = 0; r < 3; r++) {
       const rx = riverCenterX(BRIDGE.yBottom) + (r - 1) * 28;
-      const rw = 16 + Math.sin(state.combatClock * 2.1 + r) * 3;
-      ctx.beginPath(); ctx.ellipse(rx, BRIDGE.yBottom + 14 + r * 6, rw, 3.5, 0, 0, Math.PI * 2); ctx.stroke();
+      const rw = 14 + Math.sin(state.combatClock * 2.1 + r) * 2.8;
+      ctx.beginPath(); ctx.ellipse(rx, BRIDGE.yBottom + 16 + r * 6, rw, 3.2, 0, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
   }
@@ -1958,6 +2169,132 @@
     ctx.restore();
   }
 
+  function drawChest(ch) {
+    if (!isInView(ch.x, ch.y, 70)) return;
+    const opened = state.openedChests.includes(ch.id);
+    ctx.save();
+    drawGroundContactShadow(ch.x, ch.y + 1, 20, 6.8, 0.24, 0.42);
+    if (!opened) {
+      const pulse = 0.55 + Math.sin(state.combatClock * 3.2) * 0.35;
+      const glow = ctx.createRadialGradient(ch.x, ch.y - 12, 3, ch.x, ch.y - 12, 36);
+      glow.addColorStop(0, `rgba(248, 212, 112, ${(0.44 * pulse).toFixed(3)})`);
+      glow.addColorStop(1, "rgba(248, 212, 112, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(ch.x, ch.y - 12, 36, 0, Math.PI * 2); ctx.fill();
+    }
+
+    const x = ch.x, y = ch.y;
+    if (opened) {
+      // Tilted open lid behind chest body
+      ctx.fillStyle = "#7d4f2c";
+      ctx.strokeStyle = "#3a291c";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(x - 17, y - 34, 34, 13, [5, 5, 1, 1]);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#b89042";
+      ctx.fillRect(x - 13, y - 34, 4, 13);
+      ctx.fillRect(x + 9, y - 34, 4, 13);
+    }
+
+    // Chest base (warm wood + aged brass trim)
+    ctx.fillStyle = "#8e5c34";
+    ctx.strokeStyle = "#3a291c";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(x - 17, y - 18, 34, 17, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    if (opened) {
+      // Dark interior recess + subtle gold glint
+      ctx.fillStyle = "#3c281a";
+      ctx.fillRect(x - 14, y - 22, 28, 6);
+      ctx.fillStyle = "rgba(235, 198, 96, 0.55)";
+      ctx.fillRect(x - 12, y - 18, 24, 2);
+    } else {
+      // Closed domed lid
+      ctx.fillStyle = "#a36c3e";
+      ctx.strokeStyle = "#3a291c";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(x - 18, y - 27, 36, 11, [6, 6, 2, 2]);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(248, 224, 176, 0.28)";
+      ctx.fillRect(x - 14, y - 25, 28, 3);
+    }
+
+    // Aged brass straps & lock plate
+    ctx.fillStyle = "#c49b45";
+    ctx.strokeStyle = "#5c441c";
+    ctx.lineWidth = 1;
+    ctx.fillRect(x - 13, y - (opened ? 18 : 27), 4, opened ? 17 : 26);
+    ctx.fillRect(x + 9, y - (opened ? 18 : 27), 4, opened ? 17 : 26);
+    ctx.fillStyle = "#dfb95b";
+    ctx.beginPath();
+    ctx.roundRect(x - 4, y - 19, 8, 8, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawGatePreview(gp) {
+    if (!isInView(gp.x, gp.y, 70)) return;
+    const x = gp.x, y = gp.y;
+    const mode = TIME_MODES[state.timeIdx].id;
+    ctx.save();
+    drawGroundContactShadow(x, y + 1, 14, 5, 0.22, 0.38);
+
+    // Wooden post
+    ctx.fillStyle = "#6e4e34";
+    ctx.strokeStyle = "#38281c";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x - 3.5, y - 52, 7, 52, 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Directional east plaque
+    ctx.fillStyle = "#c9a875";
+    ctx.beginPath();
+    ctx.moveTo(x - 14, y - 42);
+    ctx.lineTo(x + 14, y - 42);
+    ctx.lineTo(x + 21, y - 36);
+    ctx.lineTo(x + 14, y - 30);
+    ctx.lineTo(x - 14, y - 30);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Small aged brass lantern hanging from east arm
+    ctx.strokeStyle = "#5c4624";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(x + 3, y - 50);
+    ctx.lineTo(x + 14, y - 50);
+    ctx.lineTo(x + 14, y - 46);
+    ctx.stroke();
+
+    const lx = x + 14, ly = y - 41;
+    const glowA = mode === "night" ? 0.56 : mode === "dusk" ? 0.38 : 0.16;
+    const g = ctx.createRadialGradient(lx, ly, 2, lx, ly, mode === "night" ? 34 : 22);
+    g.addColorStop(0, `rgba(255, 224, 134, ${glowA})`);
+    g.addColorStop(1, "rgba(255, 198, 92, 0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(lx, ly, mode === "night" ? 34 : 22, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = "#f4cf6a";
+    ctx.strokeStyle = "#4d391c";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(lx - 4, ly - 5, 8, 10, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawDrop(d) {
     const by = d.y - 12 + Math.sin(d.bob) * 4;
     ctx.save();
@@ -2043,6 +2380,8 @@
     drawList.push({ y: BRIDGE.yTop + 19, id: 8999, fn: () => drawBridgeRailing(BRIDGE.yTop + 32, false) });
     drawList.push({ y: BRIDGE.yBottom - 1, id: 9000, fn: () => drawBridgeRailing(BRIDGE.yBottom - 4, true) });
     state.gatherNodes.forEach((n, i) => { if (n.active) drawList.push({ y: n.y, id: 1000 + i, fn: () => drawGatherNode(n) }); });
+    CHESTS.forEach((ch, i) => drawList.push({ y: ch.y, id: 1500 + i, fn: () => drawChest(ch) }));
+    drawList.push({ y: GATE_PREVIEW.y, id: 1600, fn: () => drawGatePreview(GATE_PREVIEW) });
     state.drops.forEach((d, i) => drawList.push({ y: d.y, id: 2000 + i, fn: () => drawDrop(d) }));
     state.enemies.forEach((e, i) => { if (!e.dead) drawList.push({ y: e.y, id: 3000 + i, fn: () => drawEnemy(e) }); });
     drawList.push({ y: state.companion.y, id: 8000, fn: drawCompanion });
