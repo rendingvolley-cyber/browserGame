@@ -4,7 +4,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function smooth(a,b,x){const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
 function hill(x,z,cx,cz,rx,rz){return Math.exp(-(((x-cx)/rx)**2+((z-cz)/rz)**2));}
 export function riverCenter(z){
- const d=z-1.5;return 2.0*Math.sin(d*.19)*Math.min(1,Math.abs(d)/6)+.55*Math.sin(d*.39)*Math.min(1,Math.abs(d)/5);
+ const d=z-1.5, bend=(2.0*Math.sin(d*.19)*Math.min(1,Math.abs(d)/6)+.55*Math.sin(d*.39)*Math.min(1,Math.abs(d)/5));return bend*(d>0?.58:1);
 }
 export function riverHalf(z){const d=z-1.5;return 2.55+.60*Math.sin(d*.24)**2+.30*Math.sin(d*.57)**2;}
 export function bankDistance(x,z){return Math.abs(x-riverCenter(z));}
