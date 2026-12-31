@@ -209,7 +209,7 @@
 
     { type: "logs", img: "logsB", x: 568, y: 522, h: 84, anchorY: 0.9688, collide: { rx: 24, ry: 10, ox: 0, oy: -4 } },
     { type: "logs", img: "logsA", x: 1454, y: 462, h: 74, anchorY: 0.9688, collide: { rx: 22, ry: 10, ox: 0, oy: -4 } },
-    { type: "logs", img: "logsA", x: 1132, y: 372, h: 72, anchorY: 0.9688, collide: { rx: 22, ry: 10, ox: 0, oy: -4 } },
+    { type: "logs", img: "logsA", x: 1424, y: 774, h: 72, anchorY: 0.9688, collide: { rx: 22, ry: 10, ox: 0, oy: -4 } },
 
     // Natural slate pebble clusters along road edges, riverbanks, boulders & stumps (9 subtle placements)
     { type: "pebble", img: "slatePebblesA", x: 674, y: 608, h: 42, anchorY: 0.9688 },
