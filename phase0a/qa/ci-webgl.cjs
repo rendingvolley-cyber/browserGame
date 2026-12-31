@@ -39,6 +39,8 @@ async function run(){
       },{position:positions[place],label:expected+' / '+person},{timeout:20000});
     }
     await page.waitForFunction(()=>document.querySelector('#view')?.dataset.museProps==='ready',{},{timeout:20000});
+    await page.waitForFunction(()=>document.querySelector('#view')?.dataset.rig==='ready',{},{timeout:30000});
+    scene.rig=await page.locator('#view').getAttribute('data-rig');
     scene.environment=await page.locator('#view').getAttribute('data-environment');if(scene.environment!=='muse-selected-candidate')throw Error('Environment candidate missing');
     scene.museProps=await page.locator('#view').getAttribute('data-muse-props');
     scene.masonry=await page.locator('#view').getAttribute('data-masonry');if(scene.masonry!=='continuous')throw Error('Continuous masonry not loaded');
@@ -75,6 +77,20 @@ async function run(){
       await page.waitForTimeout(500);
       const name=width+'x'+height+'-'+place+'-ortho-model.png';await page.screenshot({path:path.join(output,name)});scene.images.push(name);
     }
+    await page.locator('[data-place="ridge"]').click();
+    await page.locator('details summary').click();
+    await page.locator('#weapon-probe').selectOption('bow');
+    await page.locator('#coat-probe').selectOption('alt');
+    await page.locator('#motion-probe').selectOption('Idle');
+    for(const avatar of ['model','sprite']){
+      await page.locator('#'+avatar).click();await waitRendered('ridge','ortho',avatar);
+      const name=width+'x'+height+'-rig-alt-'+avatar+'.png';
+      await page.screenshot({path:path.join(output,name)});scene.images.push(name);
+    }
+    await page.locator('#weapon-probe').selectOption('sword');
+    await page.locator('#coat-probe').selectOption('default');
+    await page.locator('#motion-probe').selectOption('normal');
+    await page.locator('details summary').click();await page.locator('#model').click();
     // actual pointer input, return trip via the opening and branch. Fixed camera stays unchanged.
     await page.locator('[data-place="start"]').click();
     await page.waitForTimeout(400);

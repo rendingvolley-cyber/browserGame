@@ -1,5 +1,8 @@
 // Assemble the previously supplied paintings into reusable world-space materials.
 import * as T from 'three';
+import atlasURL from './assets/environment/material-atlas.webp';
+import beechURL from './assets/environment/beech.webp';
+import oakURL from './assets/environment/oak.webp';
 const assetURLs=import.meta.glob('./assets/muse/selected/*.webp',{eager:true,query:'?url',import:'default'});
 const asset=name=>assetURLs['./assets/muse/selected/'+name+'.webp'];
 const img=url=>new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error('Environment art load: '+url));i.src=url});
@@ -9,7 +12,13 @@ function tiled(source,w,h,pw,ph=pw){const c=canvas(w,h),g=c.getContext('2d');for
 function imageTex(image){const t=new T.Texture(image);t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;t.anisotropy=4;return t;}
 export async function loadEnvironment(pathDist){
  const [lawn,dirt,stone,wood,water,large,small,reeds,flowers,bush]=await Promise.all(['grass_soil','dirt_path','stone_wall','wood','water','leaf_cluster_large','leaf_cluster_small','reeds','wildflowers','bush'].map(name=>img(asset(name))));
- const size=4096,base=tiled(lawn,size,size,200),soil=tiled(dirt,size,size,180);
+ const [atlas,beech,oak]=await Promise.all([atlasURL,beechURL,oakURL].map(img));
+ const old=canvas(384);old.getContext('2d').drawImage(atlas,0,0,atlas.width/4,atlas.height/2,0,0,384,384);
+ const size=4096,base=tiled(old,size,size,158),soil=tiled(dirt,size,size,180);
+ const grassLayer=tiled(lawn,size,size,214);
+ const bg0=base.getContext('2d');bg0.globalAlpha=.32;bg0.drawImage(grassLayer,0,0);bg0.globalAlpha=1;
+ function fullCanopy(image){const h=Math.round(image.height*.69),c=canvas(image.width,h),g=c.getContext('2d');g.drawImage(image,0,0);g.globalCompositeOperation='destination-in';const f=g.createLinearGradient(0,h*.84,0,h);f.addColorStop(0,'white');f.addColorStop(1,'transparent');g.fillStyle=f;g.fillRect(0,0,c.width,c.height);return tex(c);}
+
  const mask=canvas(1024),mg=mask.getContext('2d'),data=mg.createImageData(1024,1024);
  for(let j=0;j<1024;j++)for(let i=0;i<1024;i++){
    const x=(i+.5)*66/1024-33,z=(j+.5)*66/1024-33;
@@ -24,5 +33,5 @@ export async function loadEnvironment(pathDist){
  const stoneTile=tiled(stone,768,768,384);
  const grain=canvas(768);grain.getContext('2d').drawImage(wood,0,0,wood.width,wood.height,0,0,768,768);
  const stream=tex(waterTile);stream.wrapT=T.RepeatWrapping;
- return {ground:tex(base),water:stream,stone:tex(stoneTile),wood:tex(grain),canopies:[imageTex(large),imageTex(small)],plants:[imageTex(reeds),imageTex(flowers),imageTex(bush)]};
+ return {ground:tex(base),water:stream,stone:tex(stoneTile),wood:tex(grain),canopies:[fullCanopy(beech),fullCanopy(oak)],plants:[imageTex(reeds),imageTex(flowers),imageTex(bush)]};
 }

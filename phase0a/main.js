@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {loadCourierRig} from './courier-rig.js';
 import {loadEnvironment} from './environment-art.js';
 import {SoftwareRenderer} from './software-renderer.js';
 const view=document.querySelector('#view'), status=document.querySelector('#status'), stats=document.querySelector('#stats');
@@ -67,11 +68,22 @@ const legs=[],arms=[];
 for(const s of [-1,1]){let l=new T.Group();body.add(l);l.position.set(s*.13,.49,0);box(boots,0,-.24,.025,.19,.46,.22,l);box(boots,0,-.44,.085,.22,.12,.34,l);legs.push(l);let a=new T.Group();body.add(a);a.position.set(s*.31,1.01,0);box(cream,0,-.18,0,.17,.37,.17,a);mesh(new T.SphereGeometry(.10,10,6),skin,0,-.39,0,1,1,1,a);arms.push(a);}
 box(wood,0,-.42,.21,.10,.16,.10,arms[1]);box(metal,0,-.39,.47,.11,.09,.45,arms[1]);return {root,body,legs,arms};}
 function pose(c,phase,move,attack){const swing=move?Math.sin(phase)*.58:0;c.legs[0].rotation.x=swing;c.legs[1].rotation.x=-swing;c.arms[0].rotation.x=-swing*.65;c.arms[1].rotation.x=attack?-1.3*Math.sin(attack*Math.PI):swing*.65;c.body.position.y=move?Math.abs(Math.sin(phase))*.035:0;}
-const character=makeCourier(scene);
-const spriteScene=new T.Scene();spriteScene.add(new T.HemisphereLight(0xffeed7,0x617b89,2.1));const sl=new T.DirectionalLight(0xffdfab,3.1);sl.position.copy(sun.position);spriteScene.add(sl);const baked=makeCourier(spriteScene);const target=new T.WebGLRenderTarget(160,160,{depthBuffer:true});const spriteCam=new T.OrthographicCamera(-1.2,1.2,1.2,-1.2,.1,30);const spriteCache=new Map();
-const sprite=new T.Sprite(new T.SpriteMaterial({transparent:true,depthTest:true,depthWrite:false,alphaTest:.04}));sprite.scale.set(2.4,2.4,1);scene.add(sprite);sprite.visible=false;
+let character=makeCourier(scene);
+const spriteScene=new T.Scene();spriteScene.add(new T.HemisphereLight(0xffeed7,0x617b89,2.1));const sl=new T.DirectionalLight(0xffdfab,3.1);sl.position.copy(sun.position);spriteScene.add(sl);let baked=makeCourier(spriteScene);const target=new T.WebGLRenderTarget(192,192,{depthBuffer:true});const spriteCam=new T.OrthographicCamera(-1.3,1.3,1.3,-1.3,.1,30);const spriteCache=new Map();
+const sprite=new T.Sprite(new T.SpriteMaterial({transparent:true,depthTest:true,depthWrite:false,alphaTest:.04}));sprite.scale.set(2.6,2.6,1);scene.add(sprite);sprite.visible=false;
 const shadow=mesh(new T.CircleGeometry(.32,24),new T.MeshBasicMaterial({color:0x203623,transparent:true,opacity:.25,depthWrite:false}),0,0,0,1,1,1);shadow.rotation.x=-Math.PI/2;shadow.castShadow=false;
 let mode='model',projection='ortho',paused=false;
+let probeClock=0, probeMotion='normal', weapon='sword', coat='default';
+function clearBakes(){for(const t of spriteCache.values())t.dispose();spriteCache.clear();}
+function updateGear(){character.setGear?.(weapon,coat);baked.setGear?.(weapon,coat);clearBakes();}
+view.dataset.rig=software?'fallback':'loading';
+if(!software)loadCourierRig().then(make=>{
+ const c=make(scene),b=make(spriteScene);character.root.removeFromParent();baked.root.removeFromParent();
+ character=c;baked=b;updateGear();character.root.visible=mode==='model';view.dataset.rig='ready';
+}).catch(e=>{console.error('character rig',e);view.dataset.rig='failed';});
+document.querySelector('#motion-probe').onchange=e=>{probeMotion=e.target.value;probeClock=0;};
+document.querySelector('#weapon-probe').onchange=e=>{weapon=e.target.value;updateGear();};
+document.querySelector('#coat-probe').onchange=e=>{coat=e.target.value;updateGear();};
 const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(Math.sin(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.cos(azimuth)*Math.cos(elevation));
 
  // Muse environment prop experiment: geometry/collision remains unchanged.
@@ -92,7 +104,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
   function quad(a,b,c,d,u0,u1,v0,v1){const n=points.length/3;points.push(...a,...b,...c,...d);uv.push(u0,v0,u1,v0,u1,v1,u0,v1);indices.push(n,n+2,n+1,n,n+3,n+2);}
   for(let i=0;i<count;i++){
    const u0=(end-start)*i/count/2.4,u1=(end-start)*(i+1)/count/2.4;
-   for(let j=0;j<5;j++){
+   for(let j=0;j<3;j++){
     const ranges=[[0,.83],[.83,.96],[.80,1],[.96,.83],[.83,0]];
     const [v0,v1]=ranges[j];quad(section(i,j),section(i+1,j),section(i+1,j+1),section(i,j+1),u0,u1,v0,v1);
    }
@@ -141,9 +153,9 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
      limb([.035*s,.99*s,0],[-.78*s,2.35*s,.04*s],.105*s,.035*s);
      limb([.06*s,1.25*s,0],[.72*s,2.42*s,-.13*s],.085*s,.035*s);
      const foliage=new T.Group();t.g.add(foliage);t.foliage=foliage;t.fade=-1;
-     for(let j=0;j<5;j++){
+     for(let j=0;j<3;j++){
        const map=art.canopies[j%3===0?1:0], m=new T.MeshStandardMaterial({map,alphaTest:.27,side:T.DoubleSide,color:j===0?0xa8b39b:0xc1c5ac,roughness:1});
-       const h=(j===0?1.8:j===1?1.45:1.4)*s, x=[0,-.8,.8,-.45,.52][j]*s, y=[2.7,2.25,2.32,2.9,2.85][j]*s,z=[-.25,.17,.19,-.20,-.15][j]*s;
+       const h=(j===0?1.95:1.65)*s, x=[0,-.65,.65][j]*s, y=[2.7,2.35,2.42][j]*s,z=[-.25,.17,.19][j]*s;
        const o=mesh(plane,m,x,y,z,h*(map.image.width/map.image.height),h,1,foliage);o.quaternion.copy(facing);o.castShadow=true;
      }
    }
@@ -174,7 +186,11 @@ let player=new T.Vector3(-8,0,1.5),yaw=0,walk=0,atk=0,dest=null;
 function walkHeight(x,z){if(Math.abs(x)<=3.87&&Math.abs(z-1.5)<1.25)return bridgeY;return ground(x,z);}
 function pass(x,z){if(Math.abs(x)>26||Math.abs(z)>26)return false;if(Math.abs(x)<3.0&&Math.abs(z-1.5)>=1.25)return false;if(wallBlocked(x,z))return false;if(Math.hypot(x-12,z+8)<1.7)return false;return !treeTrunks.some(t=>Math.hypot(x-t.x,z-t.z)<t.r+.25);}
 function updateCam(){const aim=player.clone().add(new T.Vector3(0,.78,0));cam.position.copy(aim).addScaledVector(viewOffset,dist);cam.lookAt(aim);cam.updateMatrixWorld();}
-function bake(dir,frame,att){const key=[dir,frame,att].join(':');if(spriteCache.has(key))return spriteCache.get(key);baked.root.rotation.y=dir*Math.PI/4;pose(baked,frame*Math.PI/2,frame!==4,att?0.5:0);const center=new T.Vector3(0,.87,0);spriteCam.position.copy(center).addScaledVector(viewOffset,6);spriteCam.lookAt(center);spriteCam.updateMatrixWorld();let old=renderer.getRenderTarget();renderer.setRenderTarget(target);renderer.setClearColor(0x000000,0);renderer.clear();renderer.render(spriteScene,spriteCam);const data=new Uint8Array(160*160*4);renderer.readRenderTargetPixels(target,0,0,160,160,data);renderer.setRenderTarget(old);const canvas=document.createElement('canvas');canvas.width=canvas.height=160;let ctx=canvas.getContext('2d'),im=ctx.createImageData(160,160);for(let y=0;y<160;y++)im.data.set(data.subarray((159-y)*640,(160-y)*640),y*640);ctx.putImageData(im,0,0);const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;spriteCache.set(key,tex);return tex;}
+const frameCounts={Idle:4,Walk:8,Attack:6,Dodge:4,Hit:3,Death:5};
+function bake(dir,motion,t){const steps=frameCounts[motion],frame=Math.min(steps-1,Math.floor(t*steps));const key=[dir,motion,frame].join(':');if(spriteCache.has(key))return spriteCache.get(key);baked.root.rotation.y=dir*Math.PI/4;
+ if(baked.setPose)baked.setPose(motion,frame/steps);else pose(baked,frame/steps*Math.PI*2,motion==='Walk',motion==='Attack'?frame/steps:0);
+ const center=new T.Vector3(0,.95,0);spriteCam.position.copy(center).addScaledVector(viewOffset,6);spriteCam.lookAt(center);spriteCam.updateMatrixWorld();let old=renderer.getRenderTarget();renderer.setRenderTarget(target);renderer.setClearColor(0x000000,0);renderer.clear();renderer.render(spriteScene,spriteCam);const n=192,data=new Uint8Array(n*n*4);renderer.readRenderTargetPixels(target,0,0,n,n,data);renderer.setRenderTarget(old);const canvas=document.createElement('canvas');canvas.width=canvas.height=n;let ctx=canvas.getContext('2d'),im=ctx.createImageData(n,n);for(let y=0;y<n;y++)im.data.set(data.subarray((n-1-y)*n*4,(n-y)*n*4),y*n*4);ctx.putImageData(im,0,0);const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;spriteCache.set(key,tex);return tex;}
+
 const right=new T.Vector3(),forward=new T.Vector3();const keys=new Set();const places={start:[-8,1.5],bridge:[0,1.5],east:[4.5,1],ridge:[9,-6],canal:[5.4,4.8]};
 function setPlace(k){let [x,z]=places[k];player.set(x,walkHeight(x,z),z);dest=null;updateCam();}
 document.querySelectorAll('[data-place]').forEach(b=>b.onclick=()=>setPlace(b.dataset.place));
@@ -196,10 +212,14 @@ let dir=new T.Vector3().addScaledVector(right,h).addScaledVector(forward,v);
 if(dir.lengthSq()>.01)dest=null;else if(dest){dir.set(dest.x-player.x,0,dest.z-player.z);if(dir.length()<.15){dest=null;dir.set(0,0,0);}}
 let moving=!paused&&dir.lengthSq()>.002;if(moving){dir.normalize();yaw=Math.atan2(dir.x,dir.z);let nx=player.x+dir.x*3.8*dt,nz=player.z+dir.z*3.8*dt;if(pass(nx,player.z))player.x=nx;if(pass(player.x,nz))player.z=nz;walk+=dt*10;}
 player.y=walkHeight(player.x,player.z);if(!paused){blades.rotation.z+=dt*.22;if(paintedBlades)paintedBlades.material.rotation=blades.rotation.z;if(environment)environment.water.offset.y=(environment.water.offset.y+dt*.007)%1;if(atk){atk+=dt/.48;if(atk>=1)atk=0;}}
-character.root.position.copy(player);character.root.rotation.y=yaw;pose(character,walk,moving,atk);
+if(!paused)probeClock+=dt;
+const motion=probeMotion==='normal'?(atk?'Attack':moving?'Walk':'Idle'):probeMotion;
+const motionT=probeMotion==='normal'?(atk|| (moving?(walk/(Math.PI*2))%1:probeClock/1.5%1)):probeClock/(motion==='Death'?1.4:1)%1;
+character.root.position.copy(player);character.root.rotation.y=yaw;
+if(character.setPose)character.setPose(motion,motionT);else pose(character,walk,moving,atk);
 shadow.position.set(player.x,player.y+.012,player.z);updateCam();
-if(mode==='sprite'){let d=((Math.round(yaw/(Math.PI/4))%8)+8)%8,frame=moving?Math.floor(walk/(Math.PI/2))%4:4;const tex=bake(d,frame,atk>0);if(sprite.material.map!==tex){sprite.material.map=tex;sprite.material.needsUpdate=true;}sprite.position.copy(player).add(new T.Vector3(0,.87,0));}
-for(const tree of treeTrunks){const dx=tree.x-player.x,dz=tree.z-player.z;const depth=dx* Math.sin(azimuth)+dz*Math.cos(azimuth),side=dx*Math.cos(azimuth)-dz*Math.sin(azimuth);const fade=depth>0.15&&depth<tree.s*3.2&&Math.abs(side)<tree.s*1.2;const opacity=fade?.23:1;tree.g.visible=!(software&&fade);if(tree.fade!==opacity){tree.fade=opacity;(tree.foliage||tree.g).traverse(o=>{if(o.isMesh){o.material.opacity=opacity;o.material.alphaTest=fade?.045:.27;o.material.transparent=fade;o.material.depthWrite=!fade;o.material.needsUpdate=true;}});}}
+if(mode==='sprite'){let d=((Math.round(yaw/(Math.PI/4))%8)+8)%8;const tex=bake(d,motion,motionT);if(sprite.material.map!==tex){sprite.material.map=tex;sprite.material.needsUpdate=true;}sprite.position.copy(player).add(new T.Vector3(0,.95,0));}
+for(const tree of treeTrunks){const dx=tree.x-player.x,dz=tree.z-player.z;const depth=dx* Math.sin(azimuth)+dz*Math.cos(azimuth),side=dx*Math.cos(azimuth)-dz*Math.sin(azimuth);const fade=depth>0.15&&depth<tree.s*3.2&&Math.abs(side)<tree.s*1.2;const opacity=fade?.53:1;tree.g.visible=!(software&&fade);if(tree.fade!==opacity){tree.fade=opacity;(tree.foliage||tree.g).traverse(o=>{if(o.isMesh){o.material.opacity=opacity;o.material.alphaTest=fade?.12:.27;o.material.transparent=fade;o.material.depthWrite=!fade;o.material.needsUpdate=true;}});}}
 renderer.render(scene,cam);
 if(Math.floor(now/350)!==Math.floor((now-raw)/350)){let sorted=frames.slice().sort((a,b)=>a-b);const med=sorted[Math.floor(sorted.length*.5)]||0,p95=sorted[Math.floor(sorted.length*.95)]||0;stats.textContent=`${med?Math.round(1000/med):0} fps · p95 ${p95.toFixed(1)} ms\n位置 ${player.x.toFixed(1)}, ${player.z.toFixed(1)} · 高さ ${player.y.toFixed(2)}m\n${projection==='ortho'?'平行':'透視'} / ${mode==='model'?'3D':'2D'}${pad?' · PAD':''}`;}
 }

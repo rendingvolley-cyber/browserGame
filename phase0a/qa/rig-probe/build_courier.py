@@ -10,7 +10,7 @@ def material(n,c):
  p=m.node_tree.nodes.get('Principled BSDF');p.inputs['Base Color'].default_value=(*c,1);p.inputs['Roughness'].default_value=.85
  return m
 palette={k:material(k,c) for k,c in {
- 'linen':(.69,.58,.38),'leather':(.20,.105,.055),'hair':(.145,.077,.037),'skin':(.79,.55,.36),'dark':(.035,.028,.022),'iris':(.18,.092,.045),'light':(.93,.86,.66),'red':(.44,.065,.035),'green':(.21,.29,.16),'metal':(.50,.52,.47),'brass':(.65,.36,.10),'alt':(.25,.36,.39)}.items()}
+ 'linen':(.69,.58,.38),'leather':(.20,.105,.055),'hair':(.047,.035,.028),'skin':(.79,.55,.36),'dark':(.035,.028,.022),'iris':(.18,.092,.045),'light':(.93,.86,.66),'red':(.44,.065,.035),'green':(.19,.29,.135),'cape':(.06,.25,.24),'metal':(.50,.52,.47),'brass':(.65,.36,.10),'alt':(.25,.36,.39)}.items()}
 arm=bpy.data.armatures.new('CourierSkeleton');rig=bpy.data.objects.new('CourierRig',arm);bpy.context.collection.objects.link(rig);bpy.context.view_layer.objects.active=rig;rig.select_set(True)
 bpy.ops.object.mode_set(mode='EDIT')
 def bone(n,h,t,parent=None):
@@ -70,11 +70,35 @@ for side in [-1,1]:
  sphere('Brow',(side*.092,-.210,1.69),(.054,.021,.014),'hair','head')
 sphere('Nose',(0,-.234,1.56),(.029,.035,.035),'skin','head')
 sphere('Mouth',(0,-.218,1.503),(.041,.013,.009),'leather','head')
-sphere('Scarf',(0,0,1.30),(.29,.205,.095),'red','chest')
-cube('Scarf tail',(-.15,.17,1.14),(.17,.10,.34),'red','chest',.04)
-cube('Satchel',(.245,.14,.86),(.30,.17,.32),'red','hips',.04)
-cube('Satchel flap',(.245,.24,.94),(.30,.06,.16),'leather','hips',.026)
-cube('Satchel clasp',(.245,.275,.89),(.045,.03,.055),'brass','hips',.01)
+# Selection A: bob hair, teal cape, brass clip and red shoulder satchel.
+sphere('Bob back',(0,.12,1.61),(.25,.16,.235),'hair','head',16,10)
+sphere('Bob left',(-.19,.025,1.53),(.088,.151,.185),'hair','head')
+sphere('Bob right',(.19,.025,1.53),(.088,.151,.185),'hair','head')
+cube('Hair clip',(.195,-.135,1.72),(.052,.025,.032),'brass','head',.009)
+sphere('Cape collar',(0,.012,1.30),(.29,.205,.091),'cape','chest')
+# Tailored half cape wraps front shoulders around back in a curved, fluted shell.
+v=[];f=[];n=24
+for row in range(5):
+ t=row/4
+ for j in range(n+1):
+  angle=-2.45+j/n*4.9
+  # Front gap and uneven hem at back, keeps the shoulder bag readable.
+  rx=.16+.13*t;ry=.115+.115*t
+  if row==3:rx+=.045
+  if row==4:rx+=.03
+  z=1.34-.48*t+( .09*math.cos(angle*3)+.025*math.sin(angle*7))*t*t
+  x=rx*math.sin(angle);y=ry*math.cos(angle)
+  v.append((x,y,z))
+for row in range(4):
+ for j in range(n):
+  a=row*(n+1)+j;f.append((a,a+1,a+n+2,a+n+1))
+me=bpy.data.meshes.new('CapeMesh');me.from_pydata(v,[],f);me.update()
+ob=bpy.data.objects.new('Cape garment',me);bpy.context.collection.objects.link(ob);attach(ob,'Cape garment','cape','chest')
+solid=ob.modifiers.new('Cloth thickness','SOLIDIFY');solid.thickness=.021
+cube('Cape clasp',(0,-.18,1.26),(.067,.035,.067),'brass','chest',.015)
+cube('Satchel',(.285,.055,.85),(.30,.19,.32),'red','hips',.04)
+cube('Satchel flap',(.285,.16,.94),(.30,.06,.16),'leather','hips',.026)
+cube('Satchel clasp',(.285,.20,.89),(.045,.03,.055),'brass','hips',.01)
 strap=limb('Shoulder strap',(-.20,-.18,1.24),(.23,-.18,.86),.032,.032,'leather','chest',6)
 for side,sgn in [('L',-1),('R',1)]:
  x=sgn*.165
