@@ -89,14 +89,14 @@
 
   function defaultQuests() {
     return [
-      { id: "slime", title: "草原の苔払い", label: "苔スライム討伐", cur: 0, req: 3, done: false, rewardGold: 75, rewardXp: 80 },
+      { id: "slime", title: "草原の苔払い", label: "苔スライム討伐", cur: 0, req: 3, done: false, rewardGold: 75, rewardXp: 40 },
       { id: "party", title: "川辺の露草と仲間集め", objectives: [
         { key: "pt", label: "冒険者をPTに誘う", cur: 0, req: 1 },
         { key: "herb", label: "川辺の露草を採取", cur: 0, req: 2 },
-      ], done: false, rewardGold: 90, rewardXp: 85 },
+      ], done: false, rewardGold: 90, rewardXp: 45 },
       { id: "windmill", title: "風車の異変", objectives: [
         { key: "boss", label: "大苔スライムを浄化", cur: 0, req: 1 },
-      ], done: false, rewardGold: 160, rewardXp: 140, rewardCopper: 3 },
+      ], done: false, rewardGold: 160, rewardXp: 70, rewardCopper: 3 },
     ];
   }
 
@@ -115,7 +115,7 @@
     player: {
       x: 696, y: 668,
       dir: "e", facing: "se", walkTime: 0, moving: false,
-      lv: 1, xp: 0, nextXp: 90,
+      lv: 1, xp: 0, nextXp: 140,
       hp: 128, maxHp: 128, mp: 60, maxMp: 60,
       baseAtk: 21, baseDef: 7, gold: 50,
       dodgeTimer: 0, dodgeCd: 0, dodgeDx: 1, dodgeDy: 0,
@@ -1008,7 +1008,8 @@
         life: 0.65, maxLife: 0.65, color: i % 2 === 0 ? "#fff5d2" : e.type === "dew_wisp" ? "#8ad6ed" : "#9bd474", r: 3 + Math.random() * 3.5,
       });
     }
-    gainXp(e.xp); state.player.gold += e.gold;
+    const gainedXp = (state.player.lv - e.lv >= 2) ? Math.max(4, Math.round(e.xp * 0.5)) : e.xp;
+    gainXp(gainedXp); state.player.gold += e.gold;
     if (isBoss) {
       state.player.copper += 3;
       addFloat(e.x, enemyHitCenterY(e) - 66, "銅鉱石 +3", "#995c22", 14);
@@ -1045,7 +1046,7 @@
   function gainXp(n) {
     const p = state.player; p.xp += n;
     while (p.xp >= p.nextXp) {
-      p.xp -= p.nextXp; p.lv++; p.nextXp = Math.round(p.nextXp * 1.60);
+      p.xp -= p.nextXp; p.lv++; p.nextXp = Math.round(p.nextXp * 1.70);
       p.maxHp += 22; p.hp = p.maxHp; p.maxMp += 10; p.mp = p.maxMp;
       p.baseAtk += 4; p.baseDef += 2;
       window.AUDIO.play("levelup");
