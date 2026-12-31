@@ -2303,6 +2303,9 @@
       if (isBoss) e.heavyCd = Math.max(0, e.heavyCd - dt);
 
       const d = Math.hypot(p.x - e.x, p.y - e.y);
+      const inBridgeSafeZone = onBridge(p.x, p.y) || p.x < BRIDGE.xRight + 24;
+      const canStartAggro = !inBridgeSafeZone || e.hp < e.maxHp;
+      const bossTrailEntered = !isBoss || e.hp < e.maxHp || (p.y < 575 && d < 210);
       if (e.telegraph > 0) {
         e.telegraph -= dt;
         if (e.telegraph <= 0) {
@@ -2331,7 +2334,7 @@
             }
           }
         }
-      } else if (p.downTimer <= 0 && isBoss && e.hp <= e.maxHp * 0.70 && e.heavyCd <= 0 && d <= 136 && e.attackCd <= 0) {
+      } else if (canStartAggro && bossTrailEntered && p.downTimer <= 0 && isBoss && e.hp <= e.maxHp * 0.70 && e.heavyCd <= 0 && d <= 136 && e.attackCd <= 0) {
         e.attackKind = "heavy";
         e.telegraphMax = 0.85;
         e.telegraph = 0.85;
@@ -2340,7 +2343,7 @@
         e.telegraphY = e.y;
         e.attackCd = 2.2;
         e.heavyCd = 5.5;
-      } else if (p.downTimer <= 0 && d <= (isBoss ? 86 : 48) && e.attackCd <= 0) {
+      } else if (canStartAggro && bossTrailEntered && p.downTimer <= 0 && d <= (isBoss ? 86 : 48) && e.attackCd <= 0) {
         e.attackKind = "normal";
         e.telegraphMax = isBoss ? 0.50 : 0.36;
         e.telegraph = e.telegraphMax;
@@ -2348,7 +2351,7 @@
         e.telegraphX = e.x;
         e.telegraphY = e.y;
         e.attackCd = isBoss ? 1.85 : 1.65;
-      } else if (p.downTimer <= 0 && d < (isBoss ? 320 : 290) && d > (isBoss ? 78 : 40)) {
+      } else if (canStartAggro && bossTrailEntered && p.downTimer <= 0 && d < (isBoss ? 210 : 290) && d > (isBoss ? 78 : 40)) {
         const spd = isBoss ? 52 : e.type === "dew_wisp" ? 56 : 64;
         const nx = e.x + ((p.x - e.x) / d) * spd * dt;
         const ny = e.y + ((p.y - e.y) / d) * spd * dt;

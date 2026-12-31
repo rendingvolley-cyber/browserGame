@@ -135,7 +135,7 @@
     { type: "sign", img: "sign", x: 716, y: 604, h: 96, anchorY: 0.94, collide: { rx: 14, ry: 10, ox: 0, oy: -4 } },
     // Windmill landmark crowning the east meadow directly (removed blocky 3-piece cliff wall that obscured the tower!)
     { type: "windmill", img: "tower", x: 1286, y: 472, h: 376, anchorY: 0.92, collide: { rx: 68, ry: 34, ox: 0, oy: -28 }, fade: true },
-    { type: "boulder", img: "boulders", x: 1158, y: 472, h: 92, anchorY: 0.90, collide: { rx: 38, ry: 18, ox: 0, oy: -10 } },
+    { type: "boulder", img: "boulders", x: 1106, y: 448, h: 92, anchorY: 0.90, collide: { rx: 38, ry: 18, ox: 0, oy: -10 } },
     { type: "boulder", img: "boulders", x: 1404, y: 480, h: 96, anchorY: 0.90, collide: { rx: 40, ry: 19, ox: 0, oy: -10 } },
     // Flat stepping boulders along meadow edges & riverbank accents (clear of bridge!)
     { type: "flatStones", img: "flatStones", x: 636, y: 766, h: 66, anchorY: 0.86 },
