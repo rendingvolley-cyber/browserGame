@@ -1,3 +1,13 @@
+## 優先納品ファイル（正式採用・案A）
+
+- `terrace04a_bg_a.webp.b64.txt` — 1920×1080px 不透明WebP（quality 92）をBase64化した単一ファイル
+- WebP bytes: 996014
+- SHA-256 (WebP): `65f089b4514f614ffb8fd39dcea99a68372baa067373aec3a887b865f601c6c3`
+- SHA-256 (元PNG 1920×1080): `ed1987c992510841755799b1ff3bb98549fc5607958edbbb6d50a97031c54f7a`
+- 復号例: `base64 -d terrace04a_bg_a.webp.b64.txt > terrace04a_bg_a.webp`
+
+以下は分割版・ネイティブ版の控えです。
+
 # MOSSVALE batch11 風継ぎの段丘・一体型水彩背景（F固定画面）
 
 採用: 案A（コンセプト案A忠実・暖かく明るい草原）。レイアウト基準 terrace04a_layout.png、画風基準 batch10コンセプト案A。
