@@ -1,5 +1,5 @@
-// Wind-Join Terrace ("風継ぎの段丘") Isolated Vertical Slice — TERRACE-01
-// Reuses existing phase0a/assets/muse/* assets and 16:9 1280x720 U viewport contract.
+// Wind-Join Terrace ("風継ぎの段丘") Isolated Vertical Slice — TERRACE-02
+// Integrates verified Muse batch10 modular watercolor sprites and 16:9 1280x720 U viewport contract.
 // Completely isolated from prototype-2d/src/* and never reads/writes localStorage.
 (function (global) {
   "use strict";
@@ -51,6 +51,15 @@
     dewWisp: ASSET_ROOT + "batch8/dew_wisp_a.webp",
     playerDoll: ASSET_ROOT + "batch9/player_doll_v2_b.webp",
     mielDoll: ASSET_ROOT + "batch9/companion_miel_v2_a.webp",
+    terraceCliff96: ASSET_ROOT + "batch10/terrace_cliff_96.webp",
+    terraceStoneWall72: ASSET_ROOT + "batch10/terrace_stone_wall_72.webp",
+    terraceStoneStair: ASSET_ROOT + "batch10/terrace_stone_stair.webp",
+    terraceWindmillSailWhite: ASSET_ROOT + "batch10/terrace_windmill_sail_white.webp",
+    terraceSplitFlag: ASSET_ROOT + "batch10/terrace_split_flag.webp",
+    terraceBoatHull: ASSET_ROOT + "batch10/terrace_boat_hull.webp",
+    terraceWaterFlume: ASSET_ROOT + "batch10/terrace_water_flume.webp",
+    terraceCargoSacks: ASSET_ROOT + "batch10/terrace_cargo_sacks.webp",
+    terraceFgFoliage: ASSET_ROOT + "batch10/terrace_fg_foliage.webp",
   };
 
   // Key design landmarks (WORLD_AND_LEVEL_DESIGN.md exact U coordinates)
@@ -108,8 +117,8 @@
     return 1196 + (y - 1875) * 2.2;
   }
   function isInSouthWater(x, y) {
-    // Boat cove right beneath retaining wall flume at (1180, 1540)
-    if (x >= 1152 && x <= 1258 && y >= 1510 && y <= 1595) return true;
+    // Boat cove right beneath retaining wall flume at (1180..1276, 1510..1616)
+    if (x >= 1150 && x <= 1276 && y >= 1510 && y <= 1616) return true;
     // South channel running down west edge of S1, then curving east along y ~ 1920..1995
     if (y >= 1580 && y <= 1905) {
       const cx = southStreamCenterX(y);
@@ -136,7 +145,8 @@
     // Mid Terrace F (950, 1350) & T (1380, 1370)
     // Tower footprint placed at y=1342 so doorstep T (1380, 1370) is 100% walkable!
     { type: "collection_tower", img: "tower", x: 1380, y: 1342, h: 376, anchorY: 0.92, collide: { rx: 58, ry: 22, ox: 0, oy: -26 }, fade: true, elev: 0 },
-    { type: "logs", img: "logsA", x: 1474, y: 1348, h: 68, anchorY: 0.96, collide: { rx: 22, ry: 10, ox: 0, oy: -4 }, elev: 0 },
+    { type: "cargo_sacks", img: "terraceCargoSacks", x: 1440, y: 1356, h: 86, anchorY: 0.9688, collide: { rx: 24, ry: 12, ox: 0, oy: -5 }, elev: 0 },
+    { type: "logs", img: "logsA", x: 1502, y: 1346, h: 66, anchorY: 0.96, collide: { rx: 22, ry: 10, ox: 0, oy: -4 }, elev: 0 },
     { type: "sign", img: "sign", x: 856, y: 1286, h: 86, anchorY: 0.94, collide: { rx: 14, ry: 9, ox: 0, oy: -4 }, elev: 0 },
     { type: "boulder", img: "boulders", x: 816, y: 1218, h: 88, anchorY: 0.90, collide: { rx: 34, ry: 16, ox: 0, oy: -10 }, elev: 0 },
     { type: "boulder", img: "boulders", x: 1268, y: 1188, h: 84, anchorY: 0.90, collide: { rx: 34, ry: 16, ox: 0, oy: -10 }, elev: 0 },
@@ -164,26 +174,47 @@
 
     // Decorative flat stones, pebbles, flora & waterside reeds (non-blocking)
     { type: "flatStones", img: "flatStones", x: 1126, y: 1574, h: 58, anchorY: 0.86 },
-    { type: "flatStones", img: "flatStones", x: 1244, y: 1630, h: 58, anchorY: 0.86 },
+    { type: "flatStones", img: "flatStones", x: 1262, y: 1638, h: 58, anchorY: 0.86 },
     { type: "flatStones", img: "flatStones", x: 1094, y: 1054, h: 56, anchorY: 0.86 },
+    { type: "boulder", img: "boulders", x: 820, y: 1092, h: 86, anchorY: 0.90 },
+    { type: "bush", img: "bush", x: 1696, y: 1096, h: 84, anchorY: 0.92, sway: 0.9 },
+    { type: "boulder", img: "boulders", x: 948, y: 1528, h: 80, anchorY: 0.90 },
+    { type: "bush", img: "bush", x: 1784, y: 1534, h: 82, anchorY: 0.92, sway: 0.9 },
     { type: "pebble", img: "slatePebblesA", x: 882, y: 1310, h: 40, anchorY: 0.96 },
     { type: "pebble", img: "slatePebblesC", x: 1024, y: 1396, h: 40, anchorY: 0.96 },
     { type: "pebble", img: "slatePebblesA", x: 1296, y: 1412, h: 40, anchorY: 0.96 },
     { type: "pebble", img: "slatePebblesC", x: 1068, y: 1538, h: 40, anchorY: 0.96 },
     { type: "pebble", img: "slatePebblesA", x: 1196, y: 924, h: 40, anchorY: 0.96 },
 
-    // Waterside reeds, iris & sedge framing the thin brook and south water channel
+    // Waterside reeds, iris & sedge framing the thin brook and south water channel (including soft-fade ends)
+    { type: "plant", img: "reeds", x: 664, y: 1172, h: 82, anchorY: 0.94, sway: 1.4 },
+    { type: "plant", img: "sedge", x: 698, y: 1198, h: 70, anchorY: 0.94, sway: 1.3 },
+    { type: "pebble", img: "slatePebblesA", x: 654, y: 1214, h: 42, anchorY: 0.96 },
     { type: "plant", img: "reeds", x: 632, y: 1352, h: 82, anchorY: 0.94, sway: 1.5 },
     { type: "plant", img: "iris", x: 716, y: 1362, h: 72, anchorY: 0.94, sway: 1.3 },
     { type: "plant", img: "reeds", x: 636, y: 1510, h: 86, anchorY: 0.94, sway: 1.5 },
     { type: "plant", img: "sedge", x: 712, y: 1528, h: 70, anchorY: 0.94, sway: 1.4 },
+    { type: "plant", img: "reeds", x: 642, y: 1648, h: 84, anchorY: 0.94, sway: 1.4 },
+    { type: "plant", img: "iris", x: 676, y: 1676, h: 72, anchorY: 0.94, sway: 1.3 },
+    { type: "flatStones", img: "flatStones", x: 660, y: 1696, h: 52, anchorY: 0.86 },
     { type: "plant", img: "reeds", x: 1146, y: 1598, h: 84, anchorY: 0.94, sway: 1.6 },
-    { type: "plant", img: "iris", x: 1246, y: 1594, h: 74, anchorY: 0.94, sway: 1.3 },
+    { type: "plant", img: "iris", x: 1278, y: 1602, h: 74, anchorY: 0.94, sway: 1.3 },
     { type: "plant", img: "reeds", x: 1236, y: 1860, h: 88, anchorY: 0.94, sway: 1.6 },
     { type: "plant", img: "sedge", x: 1166, y: 1838, h: 72, anchorY: 0.94, sway: 1.4 },
     { type: "plant", img: "reeds", x: 1344, y: 1906, h: 88, anchorY: 0.94, sway: 1.5 },
     { type: "plant", img: "iris", x: 1478, y: 1904, h: 76, anchorY: 0.94, sway: 1.3 },
     { type: "plant", img: "reeds", x: 1594, y: 1900, h: 86, anchorY: 0.94, sway: 1.5 },
+    { type: "plant", img: "reeds", x: 1746, y: 1918, h: 90, anchorY: 0.94, sway: 1.5 },
+    { type: "plant", img: "sedge", x: 1812, y: 1948, h: 76, anchorY: 0.94, sway: 1.4 },
+    { type: "boulder", img: "boulders", x: 1848, y: 1946, h: 82, anchorY: 0.90 },
+
+    // North cliff base tufts (softening cliff root to mid-terrace)
+    { type: "plant", img: "sedge", x: 924, y: 1126, h: 66, anchorY: 0.94, sway: 1.2 },
+    { type: "plant", img: "fern", x: 984, y: 1134, h: 64, anchorY: 0.92, sway: 1.3 },
+    { type: "plant", img: "fernFlower", x: 1226, y: 1138, h: 68, anchorY: 0.92, sway: 1.4 },
+    { type: "plant", img: "sedge", x: 1336, y: 1142, h: 66, anchorY: 0.94, sway: 1.3 },
+    { type: "plant", img: "bush", x: 1482, y: 1138, h: 76, anchorY: 0.92, sway: 1.0 },
+    { type: "plant", img: "fern", x: 1624, y: 1126, h: 68, anchorY: 0.92, sway: 1.3 },
 
     // Wind-swept ridge flora & meadow shrubs
     { type: "plant", img: "fernFlower", x: 1004, y: 980, h: 70, anchorY: 0.92, sway: 1.8 },
@@ -558,45 +589,92 @@
 
     const rnd = makeRng(4419);
 
-    // 1. Base gouache meadow washes (warm olive-sage midtone, cool outer blue-green edges)
-    g.fillStyle = "#7f9277";
+    // 1. Base gouache meadow washes (organic sunlit/shaded blending with zero hard rects)
+    g.fillStyle = "#819476";
     g.fillRect(0, 0, WORLD_W, WORLD_H);
 
     const sunPat = assets.grassPainterlySun ? g.createPattern(assets.grassPainterlySun, "repeat") : null;
     if (sunPat) {
       sunPat.setTransform(new DOMMatrix().scale(0.5, 0.5));
       g.save();
-      g.globalAlpha = 0.58;
+      g.globalAlpha = 0.60;
       g.fillStyle = sunPat;
       g.fillRect(0, 0, WORLD_W, WORLD_H);
       g.restore();
     }
 
-    // Cool shaded forest perimeters & lower-terrace moisture wash
+    // Organic soft-feathered mask for cool shaded forest margins & lower waterside terrace
     const shadePat = assets.grassPainterlyShade ? g.createPattern(assets.grassPainterlyShade, "repeat") : null;
     if (shadePat) {
+      const shadeMask = document.createElement("canvas");
+      shadeMask.width = WORLD_W; shadeMask.height = WORLD_H;
+      const smg = shadeMask.getContext("2d");
+
+      // Soft perimeter vignette gradients (no straight seams)
+      const topGrad = smg.createLinearGradient(0, 320, 0, 680);
+      topGrad.addColorStop(0, "rgba(255,255,255,1)");
+      topGrad.addColorStop(1, "rgba(255,255,255,0)");
+      smg.fillStyle = topGrad;
+      smg.fillRect(0, 0, WORLD_W, 680);
+
+      const botGrad = smg.createLinearGradient(0, 1420, 0, 1690);
+      botGrad.addColorStop(0, "rgba(255,255,255,0)");
+      botGrad.addColorStop(1, "rgba(255,255,255,0.92)");
+      smg.fillStyle = botGrad;
+      smg.fillRect(0, 1420, WORLD_W, WORLD_H - 1420);
+
+      const leftGrad = smg.createLinearGradient(120, 0, 440, 0);
+      leftGrad.addColorStop(0, "rgba(255,255,255,1)");
+      leftGrad.addColorStop(1, "rgba(255,255,255,0)");
+      smg.fillStyle = leftGrad;
+      smg.fillRect(0, 0, 440, WORLD_H);
+
+      const rightGrad = smg.createLinearGradient(1580, 0, 1900, 0);
+      rightGrad.addColorStop(0, "rgba(255,255,255,0)");
+      rightGrad.addColorStop(1, "rgba(255,255,255,1)");
+      smg.fillStyle = rightGrad;
+      smg.fillRect(1580, 0, WORLD_W - 1580, WORLD_H);
+
+      // Large organic shade blobs around S1 waterside & northern ridge woods
+      drawPainterlyBlob(smg, 1430, 1810, 410, 240, 0.05, 12, rnd, "#ffffff", 0.72, 36);
+      drawPainterlyBlob(smg, 920, 620, 290, 180, -0.1, 10, rnd, "#ffffff", 0.70, 32);
+      drawPainterlyBlob(smg, 1640, 620, 290, 180, 0.12, 10, rnd, "#ffffff", 0.70, 32);
+      drawPainterlyBlob(smg, 240, 1440, 260, 240, 0.08, 10, rnd, "#ffffff", 0.78, 34);
+
+      // Keep sunlit clearings A, F, T, N1 warm by softly carving shadeMask
+      smg.save();
+      smg.globalCompositeOperation = "destination-out";
+      drawPainterlyBlob(smg, 430, 1500, 230, 160, -0.08, 10, rnd, "#ffffff", 0.78, 34);
+      drawPainterlyBlob(smg, 950, 1340, 270, 190, 0.06, 10, rnd, "#ffffff", 0.85, 34);
+      drawPainterlyBlob(smg, 1360, 1345, 240, 150, -0.05, 10, rnd, "#ffffff", 0.82, 30);
+      drawPainterlyBlob(smg, 1255, 790, 300, 190, 0.04, 10, rnd, "#ffffff", 0.85, 32);
+      smg.restore();
+
+      const shadePaint = document.createElement("canvas");
+      shadePaint.width = WORLD_W; shadePaint.height = WORLD_H;
+      const spg = shadePaint.getContext("2d");
+      spg.drawImage(shadeMask, 0, 0);
+      spg.globalCompositeOperation = "source-in";
       shadePat.setTransform(new DOMMatrix().scale(0.55, 0.55));
+      spg.fillStyle = shadePat;
+      spg.fillRect(0, 0, WORLD_W, WORLD_H);
+
       g.save();
-      g.globalAlpha = 0.46;
-      g.fillStyle = shadePat;
-      // Outer margin + Lower terrace cool water-side meadow
-      g.fillRect(0, 0, WORLD_W, 560);
-      g.fillRect(0, 1490, WORLD_W, WORLD_H - 1490);
-      g.fillRect(0, 0, 260, WORLD_H);
-      g.fillRect(1720, 0, WORLD_W - 1720, WORLD_H);
+      g.globalAlpha = 0.52;
+      g.drawImage(shadePaint, 0, 0);
       g.restore();
     }
 
-    // Sunlit warm upland grass on N1 (+96 U) and Mid plaza F -> T
-    drawPainterlyBlob(g, 1260, 780, 340, 210, -0.05, 10, rnd, "#b9bc82", 0.55, 22);
-    drawPainterlyBlob(g, 950, 1340, 290, 190, 0.08, 10, rnd, "#b6bc84", 0.62, 20);
-    drawPainterlyBlob(g, 1340, 1340, 250, 150, -0.1, 10, rnd, "#aab27b", 0.58, 20);
-    drawPainterlyBlob(g, 440, 1500, 260, 150, -0.12, 10, rnd, "#aab27b", 0.58, 20);
+    // Sunlit warm upland grass on N1 (+96 U), Mid plaza A -> F -> T (soft feathered blobs)
+    drawPainterlyBlob(g, 1260, 785, 360, 220, -0.05, 12, rnd, "#b9bc82", 0.52, 30);
+    drawPainterlyBlob(g, 950, 1340, 310, 200, 0.08, 12, rnd, "#b6bc84", 0.58, 28);
+    drawPainterlyBlob(g, 1340, 1340, 270, 165, -0.1, 10, rnd, "#aeb47c", 0.54, 28);
+    drawPainterlyBlob(g, 430, 1505, 280, 175, -0.12, 10, rnd, "#aeb47c", 0.54, 28);
 
-    // Lower terrace (-72 U) cool blue-green reflection tint
-    drawPainterlyBlob(g, 1420, 1780, 360, 210, 0.04, 10, rnd, "#688987", 0.42, 22);
+    // Lower terrace (-72 U) cool blue-green reflection tint (soft organic wash)
+    drawPainterlyBlob(g, 1420, 1790, 410, 235, 0.04, 12, rnd, "#668886", 0.38, 34);
 
-    // 2. Roads & Safe Plazas (warm ecru dirt path 88 U center + 144..192 U shoulders)
+    // 2. Roads & Safe Plazas (warm ecru dirt path softened by grass_soil border)
     const roadMask = document.createElement("canvas");
     roadMask.width = WORLD_W; roadMask.height = WORLD_H;
     const rmg = roadMask.getContext("2d");
@@ -621,32 +699,60 @@
     drawPainterlyBlob(rmg, LANDMARKS.N1.x, LANDMARKS.N1.y, 215, 148, 0.04, 12, rnd, "#ffffff", 1, 0);
     drawPainterlyBlob(rmg, LANDMARKS.S1.x, LANDMARKS.S1.y, 224, 145, -0.04, 12, rnd, "#ffffff", 1, 0);
 
+    // Wide grass_soil shoulder so road borders melt into meadow grass
+    const soilPaint = document.createElement("canvas");
+    soilPaint.width = WORLD_W; soilPaint.height = WORLD_H;
+    const spg2 = soilPaint.getContext("2d");
+    spg2.save();
+    spg2.filter = "blur(18px)";
+    spg2.drawImage(roadMask, 0, 0);
+    spg2.restore();
+    spg2.globalCompositeOperation = "source-in";
+    spg2.fillStyle = "#a3a776";
+    spg2.fillRect(0, 0, WORLD_W, WORLD_H);
+    if (assets.grassSoil) {
+      const gsPat = spg2.createPattern(assets.grassSoil, "repeat");
+      gsPat.setTransform(new DOMMatrix().scale(0.50, 0.50));
+      spg2.globalCompositeOperation = "source-atop";
+      spg2.globalAlpha = 0.78;
+      spg2.fillStyle = gsPat;
+      spg2.fillRect(0, 0, WORLD_W, WORLD_H);
+    }
+    g.save();
+    g.globalAlpha = 0.78;
+    g.drawImage(soilPaint, 0, 0);
+    g.restore();
+
     const roadPaint = document.createElement("canvas");
     roadPaint.width = WORLD_W; roadPaint.height = WORLD_H;
     const rpg = roadPaint.getContext("2d");
     rpg.drawImage(roadMask, 0, 0);
     rpg.globalCompositeOperation = "source-in";
-    rpg.fillStyle = "#d9c7a0";
+    rpg.fillStyle = "#dccaa3";
     rpg.fillRect(0, 0, WORLD_W, WORLD_H);
     if (assets.dirt) {
       const dPat = rpg.createPattern(assets.dirt, "repeat");
       dPat.setTransform(new DOMMatrix().scale(0.52, 0.52));
       rpg.globalCompositeOperation = "source-atop";
-      rpg.globalAlpha = 0.65;
+      rpg.globalAlpha = 0.62;
       rpg.fillStyle = dPat;
       rpg.fillRect(0, 0, WORLD_W, WORLD_H);
     }
-    // Soft soil halo along paths
+    // Soft feathered dirt blend (halo + soft edge core)
     g.save();
-    g.globalAlpha = 0.42;
-    g.filter = "blur(8px)";
+    g.globalAlpha = 0.48;
+    g.filter = "blur(10px)";
     g.drawImage(roadPaint, 0, 0);
     g.restore();
+    g.save();
+    g.globalAlpha = 0.84;
+    g.filter = "blur(2.8px)";
     g.drawImage(roadPaint, 0, 0);
+    g.restore();
 
     // Subtle inlaid F plaza ring motif (hand-painted stone compass edge)
     g.save();
-    g.strokeStyle = "rgba(116, 102, 82, 0.34)";
+    g.strokeStyle = "rgba(116, 102, 82, 0.28)";
     g.lineWidth = 3;
     g.setLineDash([16, 10]);
     g.beginPath();
@@ -654,7 +760,27 @@
     g.stroke();
     g.restore();
 
-    // 3. West Brook & South Water Channel (textured with Muse water)
+    // Diagonal cool slate-blue dappled tree shadows (木漏れ日 / ゴボ影) vs warm sun pockets
+    const goboShadows = [
+      [310, 1400, 150, 62, -0.46, 0.17],
+      [560, 1280, 175, 70, -0.44, 0.16],
+      [785, 1345, 115, 48, -0.48, 0.13],
+      [940, 710, 165, 66, -0.45, 0.17],
+      [1540, 700, 170, 68, -0.46, 0.17],
+      [1545, 1285, 145, 60, -0.45, 0.16],
+      [1010, 1820, 165, 64, -0.46, 0.17],
+      [1685, 1690, 175, 68, -0.44, 0.17],
+      [1310, 1620, 120, 48, -0.46, 0.13],
+    ];
+    for (const [gx, gy, rx, ry, rot, alpha] of goboShadows) {
+      drawPainterlyBlob(g, gx, gy, rx, ry, rot, 10, rnd, "rgba(58, 76, 112, 1)", alpha, 18);
+    }
+    // Warm sunlight pockets on clearings for color-temperature contrast
+    for (const [sx, sy, rx, ry] of [[950, 1345, 165, 115], [1365, 1365, 135, 90], [1250, 790, 180, 115], [1430, 1775, 175, 110]]) {
+      drawPainterlyBlob(g, sx, sy, rx, ry, -0.15, 8, rnd, "rgba(255, 244, 200, 1)", 0.14, 24);
+    }
+
+    // 3. West Brook & South Water Channel (textured with Muse water + soft faded cutoffs)
     const waterMask = document.createElement("canvas");
     waterMask.width = WORLD_W; waterMask.height = WORLD_H;
     const wmg = waterMask.getContext("2d");
@@ -671,19 +797,46 @@
     }
     wmg.closePath();
     wmg.fill();
-    // South cove + channel
+    // South cove + channel (expanded cove to cradle boat hull + flume cleanly, smooth curve)
     wmg.beginPath();
-    wmg.roundRect(1148, 1506, 114, 92, 24);
+    wmg.roundRect(1148, 1506, 130, 112, 26);
     wmg.fill();
     wmg.lineWidth = 54;
+    wmg.lineJoin = "round";
     wmg.strokeStyle = "#ffffff";
-    wmg.beginPath();
-    wmg.moveTo(1196, 1570);
-    for (let y = 1580; y <= 1930; y += 18) {
-      wmg.lineTo(southStreamCenterX(y), Math.min(1945, y));
-    }
-    wmg.lineTo(1860, 1954);
+    strokeSmoothPath(wmg, [
+      [1196, 1570],
+      [1202, 1690],
+      [1190, 1810],
+      [1198, 1908],
+      [1256, 1946],
+      [1420, 1948],
+      [1640, 1946],
+      [1860, 1954],
+    ]);
     wmg.stroke();
+
+    // Softly dissolve brook top/bottom & south stream right end so no abrupt cap is visible
+    wmg.save();
+    wmg.globalCompositeOperation = "destination-out";
+    const brookTopFade = wmg.createLinearGradient(0, 1135, 0, 1230);
+    brookTopFade.addColorStop(0, "rgba(255,255,255,1)");
+    brookTopFade.addColorStop(1, "rgba(255,255,255,0)");
+    wmg.fillStyle = brookTopFade;
+    wmg.fillRect(580, 1130, 220, 105);
+
+    const brookBotFade = wmg.createLinearGradient(0, 1640, 0, 1745);
+    brookBotFade.addColorStop(0, "rgba(255,255,255,0)");
+    brookBotFade.addColorStop(1, "rgba(255,255,255,1)");
+    wmg.fillStyle = brookBotFade;
+    wmg.fillRect(560, 1640, 220, 115);
+
+    const southEndFade = wmg.createLinearGradient(1740, 0, 1875, 0);
+    southEndFade.addColorStop(0, "rgba(255,255,255,0)");
+    southEndFade.addColorStop(1, "rgba(255,255,255,1)");
+    wmg.fillStyle = southEndFade;
+    wmg.fillRect(1740, 1860, 160, 160);
+    wmg.restore();
 
     const waterPaint = document.createElement("canvas");
     waterPaint.width = WORLD_W; waterPaint.height = WORLD_H;
@@ -702,16 +855,16 @@
     }
     // Wet stone shore border
     g.save();
-    g.globalAlpha = 0.45;
-    g.filter = "blur(6px)";
+    g.globalAlpha = 0.42;
+    g.filter = "blur(7px)";
     g.drawImage(waterMask, 0, 0);
     g.restore();
     g.drawImage(waterPaint, 0, 0);
 
-    // 4. North 96 U Cliff Wall + Stone Stairs (base shadow -> front face -> coping lip)
+    // 4. North 96 U Cliff Wall + Stone Stairs (batch10 modular sprites)
     drawNorthCliffAndStair(g);
 
-    // 5. South 72 U Stone Retaining Wall + Stone Stairs + Ford
+    // 5. South 72 U Stone Retaining Wall + Stone Stairs + Ford (batch10 modular sprites)
     drawSouthWallStairAndFord(g);
 
     // 6. Prop contact shadows
@@ -748,229 +901,188 @@
     g.restore();
   }
 
-  function drawNorthCliffAndStair(g) {
-    const xStart = 840, xEnd = 1700, step = 12;
-
-    // Root shadow along cliff base (根元の影)
+  function drawTiledWallSegment(g, img, cx, cy, dw, dh, angle, flipX) {
     g.save();
-    g.fillStyle = "rgba(42, 52, 74, 0.36)";
+    g.translate(cx, cy);
+    g.rotate(angle);
+    if (flipX) g.scale(-1, 1);
+    g.drawImage(img, -dw * 0.5, -dh * 0.9844, dw, dh);
+    g.restore();
+  }
+
+  function drawNorthCliffAndStair(g) {
+    const xStart = 835, xEnd = 1705, step = 12;
+    const stairCx = (NORTH_STAIR.xMin + NORTH_STAIR.xMax) * 0.5;
+
+    // Soft blue-violet AO shadow along cliff root (根元の柔らかい青紫AO)
+    g.save();
+    g.fillStyle = "rgba(48, 54, 88, 0.38)";
     g.beginPath();
     for (let x = xStart; x <= xEnd; x += step) {
       const yb = northCliffBaseY(x);
       if (x === xStart) g.moveTo(x, yb - 4); else g.lineTo(x, yb - 4);
     }
     for (let x = xEnd; x >= xStart; x -= step) {
-      g.lineTo(x, northCliffBaseY(x) + 22);
+      g.lineTo(x, northCliffBaseY(x) + 24);
     }
     g.closePath();
-    g.filter = "blur(5px)";
+    g.filter = "blur(7px)";
     g.fill();
     g.restore();
 
-    // 96 U Ochre cliff face clipped to [cliffTopY .. cliffBaseY]
-    g.save();
-    g.beginPath();
-    for (let x = xStart; x <= xEnd; x += step) {
-      const yt = northCliffTopY(x);
-      if (x === xStart) g.moveTo(x, yt); else g.lineTo(x, yt);
-    }
-    for (let x = xEnd; x >= xStart; x -= step) {
-      g.lineTo(x, northCliffBaseY(x));
-    }
-    g.closePath();
-    g.clip();
+    // 96 U Cliff Wall via Muse batch10 terrace_cliff_96 (rendered to temp layer for soft outer fades)
+    const cliffImg = assets.terraceCliff96;
+    if (cliffImg) {
+      const dw = 512, dh = 256;
+      const bufX0 = 760, bufY0 = 860, bufW = 1000, bufH = 340;
+      const cb = document.createElement("canvas");
+      cb.width = bufW; cb.height = bufH;
+      const cg = cb.getContext("2d");
+      cg.translate(-bufX0, -bufY0);
 
-    const grad = g.createLinearGradient(0, 1000, 0, 1140);
-    grad.addColorStop(0, "#b99a69");
-    grad.addColorStop(0.5, "#9c7c52");
-    grad.addColorStop(1, "#6f5940");
-    g.fillStyle = grad;
-    g.fillRect(xStart, 980, xEnd - xStart, 180);
+      // Left cliff segment tucked behind stair's left curb (clipped x <= stairCx)
+      cg.save();
+      cg.beginPath();
+      cg.rect(bufX0, bufY0, stairCx - bufX0, bufH);
+      cg.clip();
+      const lAngle = Math.atan2(northCliffBaseY(1020) - northCliffBaseY(820), 200);
+      drawTiledWallSegment(cg, cliffImg, 885, northCliffBaseY(885) + 6, dw, dh, lAngle, false);
+      cg.restore();
 
-    if (assets.cliffSeamless) {
-      const cPat = g.createPattern(assets.cliffSeamless, "repeat");
-      cPat.setTransform(new DOMMatrix().scale(0.32, 0.32));
-      g.globalAlpha = 0.75;
-      g.fillStyle = cPat;
-      g.fillRect(xStart, 980, xEnd - xStart, 180);
-    }
-    // Ochre vertical strata lines
-    g.globalAlpha = 0.32;
-    g.strokeStyle = "#4d3c2b";
-    g.lineWidth = 2;
-    for (let x = xStart + 24; x < xEnd; x += 44) {
-      const yt = northCliffTopY(x), yb = northCliffBaseY(x);
-      g.beginPath();
-      g.moveTo(x, yt + 8);
-      g.lineTo(x + ((x % 88 === 0) ? 7 : -6), yb - 6);
-      g.stroke();
-    }
-    g.restore();
+      // Right cliff segments overlapping seamlessly along curve (clipped x >= stairCx)
+      cg.save();
+      cg.beginPath();
+      cg.rect(stairCx, bufY0, bufX0 + bufW - stairCx, bufH);
+      cg.clip();
+      const r1Angle = Math.atan2(northCliffBaseY(1440) - northCliffBaseY(1180), 260);
+      drawTiledWallSegment(cg, cliffImg, 1320, northCliffBaseY(1320) + 6, dw, dh, r1Angle, false);
+      const r2Angle = Math.atan2(northCliffBaseY(1690) - northCliffBaseY(1430), 260);
+      drawTiledWallSegment(cg, cliffImg, 1545, northCliffBaseY(1545) + 6, dw, dh, r2Angle, true);
+      cg.restore();
 
-    // Coping rim (天端)
-    g.save();
-    g.strokeStyle = "#dfc696";
-    g.lineWidth = 7;
-    g.lineCap = "round";
-    g.beginPath();
-    for (let x = xStart; x <= xEnd; x += step) {
-      const yt = northCliffTopY(x);
-      if (x === xStart) g.moveTo(x, yt); else g.lineTo(x, yt);
-    }
-    g.stroke();
-    g.strokeStyle = "#5b4835";
-    g.lineWidth = 2;
-    g.stroke();
-    g.restore();
+      // Softly fade far outer left/right ends into surrounding forest terrain (no straight clip edge)
+      cg.save();
+      cg.globalCompositeOperation = "destination-out";
+      const fadeL = cg.createLinearGradient(760, 0, 848, 0);
+      fadeL.addColorStop(0, "rgba(255,255,255,1)");
+      fadeL.addColorStop(1, "rgba(255,255,255,0)");
+      cg.fillStyle = fadeL;
+      cg.fillRect(760, bufY0, 92, bufH);
+      const fadeR = cg.createLinearGradient(1660, 0, 1745, 0);
+      fadeR.addColorStop(0, "rgba(255,255,255,0)");
+      fadeR.addColorStop(1, "rgba(255,255,255,1)");
+      cg.fillStyle = fadeR;
+      cg.fillRect(1660, bufY0, 100, bufH);
+      cg.restore();
 
-    // North Stone Staircase (180 U wide >= 160 U) carving visibly up the cliff
-    const sx0 = NORTH_STAIR.xMin, sx1 = NORTH_STAIR.xMax;
-    const yt0 = northCliffTopY(sx0), yb0 = northCliffBaseY(sx0);
-    const yt1 = northCliffTopY(sx1), yb1 = northCliffBaseY(sx1);
-    const stepsCount = 7;
-    g.save();
-    for (let i = 0; i < stepsCount; i++) {
-      const t0 = i / stepsCount;
-      const t1 = (i + 1) / stepsCount;
-      const yL0 = yt0 + (yb0 - yt0) * t0;
-      const yR0 = yt1 + (yb1 - yt1) * t0;
-      const yL1 = yt0 + (yb0 - yt0) * t1;
-      const yR1 = yt1 + (yb1 - yt1) * t1;
-      g.fillStyle = i % 2 === 0 ? "#cfc4ae" : "#c2b69e";
-      g.beginPath();
-      g.moveTo(sx0 + 6, yL0);
-      g.lineTo(sx1 - 6, yR0);
-      g.lineTo(sx1 - 6, yR1);
-      g.lineTo(sx0 + 6, yL1);
-      g.closePath();
-      g.fill();
-      g.strokeStyle = "#56493b";
-      g.lineWidth = 1.6;
-      g.stroke();
-      // Step riser shadow
-      g.fillStyle = "rgba(52, 42, 34, 0.24)";
-      g.beginPath();
-      g.moveTo(sx0 + 6, yL1 - 4);
-      g.lineTo(sx1 - 6, yR1 - 4);
-      g.lineTo(sx1 - 6, yR1);
-      g.lineTo(sx0 + 6, yL1);
-      g.closePath();
-      g.fill();
+      g.drawImage(cb, bufX0, bufY0);
     }
-    // Stair stone side curbs
-    g.fillStyle = "#968a76";
-    g.strokeStyle = "#473b2f";
-    g.lineWidth = 1.6;
-    g.fillRect(sx0 - 4, Math.min(yt0, yt1), 12, yb0 - yt0 + 6);
-    g.strokeRect(sx0 - 4, Math.min(yt0, yt1), 12, yb0 - yt0 + 6);
-    g.fillRect(sx1 - 8, Math.min(yt0, yt1), 12, yb1 - yt1 + 6);
-    g.strokeRect(sx1 - 8, Math.min(yt0, yt1), 12, yb1 - yt1 + 6);
-    g.restore();
+
+    // North Stone Staircase via Muse batch10 terrace_stone_stair (width ~220 U matching 180 U walkable)
+    const stairImg = assets.terraceStoneStair;
+    if (stairImg) {
+      const stairW = 220, stairH = 220;
+      const sy = northCliffBaseY(stairCx) + 6;
+      drawContactShadow(g, stairCx, sy + 4, 102, 16, 0.28);
+      g.drawImage(stairImg, stairCx - stairW * 0.5, sy - stairH * 0.9688, stairW, stairH);
+    }
   }
 
   function drawSouthWallStairAndFord(g) {
-    const xStart = 960, xEnd = 1800, step = 12;
+    const xStart = 950, xEnd = 1805, step = 12;
+    const stairCx = (SOUTH_STAIR.xMin + SOUTH_STAIR.xMax) * 0.5;
 
-    // 72 U stone retaining wall face
+    // Soft blue-violet AO shadow along retaining wall base + wet moisture shadow at cove
     g.save();
+    g.fillStyle = "rgba(44, 52, 82, 0.36)";
     g.beginPath();
     for (let x = xStart; x <= xEnd; x += step) {
-      const yt = southWallTopY(x);
-      if (x === xStart) g.moveTo(x, yt); else g.lineTo(x, yt);
+      const yb = southWallBaseY(x);
+      if (x === xStart) g.moveTo(x, yb - 4); else g.lineTo(x, yb - 4);
     }
     for (let x = xEnd; x >= xStart; x -= step) {
-      g.lineTo(x, southWallBaseY(x));
+      g.lineTo(x, southWallBaseY(x) + 22);
     }
     g.closePath();
-    g.clip();
-
-    g.fillStyle = "#7a7669";
-    g.fillRect(xStart, 1470, xEnd - xStart, 120);
-    const wallImg = assets.stoneWall || assets.stoneWallMoss;
-    if (wallImg) {
-      const wPat = g.createPattern(wallImg, "repeat");
-      wPat.setTransform(new DOMMatrix().scale(0.28, 0.28));
-      g.globalAlpha = 0.88;
-      g.fillStyle = wPat;
-      g.fillRect(xStart, 1470, xEnd - xStart, 120);
-    }
-    // Lower moisture band near water level
-    const wetGrad = g.createLinearGradient(0, 1520, 0, 1575);
-    wetGrad.addColorStop(0, "rgba(38, 62, 68, 0)");
-    wetGrad.addColorStop(1, "rgba(32, 54, 60, 0.45)");
-    g.fillStyle = wetGrad;
-    g.fillRect(xStart, 1520, xEnd - xStart, 60);
-    g.restore();
-
-    // Wall coping top & base contact shadow
-    g.save();
-    g.strokeStyle = "#cbc1ad";
-    g.lineWidth = 6;
-    g.beginPath();
-    for (let x = xStart; x <= xEnd; x += step) {
-      const yt = southWallTopY(x);
-      if (x === xStart) g.moveTo(x, yt); else g.lineTo(x, yt);
-    }
-    g.stroke();
-    g.strokeStyle = "#483d33";
-    g.lineWidth = 1.8;
-    g.stroke();
-    g.restore();
-
-    // South Stone Stair (168 U wide >= 160 U)
-    const sx0 = SOUTH_STAIR.xMin, sx1 = SOUTH_STAIR.xMax;
-    const yt0 = southWallTopY(sx0), yb0 = southWallBaseY(sx0);
-    const yt1 = southWallTopY(sx1), yb1 = southWallBaseY(sx1);
-    const stepsCount = 6;
-    g.save();
-    for (let i = 0; i < stepsCount; i++) {
-      const t0 = i / stepsCount, t1 = (i + 1) / stepsCount;
-      const yL0 = yt0 + (yb0 - yt0) * t0, yR0 = yt1 + (yb1 - yt1) * t0;
-      const yL1 = yt0 + (yb0 - yt0) * t1, yR1 = yt1 + (yb1 - yt1) * t1;
-      g.fillStyle = i % 2 === 0 ? "#c7bea9" : "#b9b09a";
-      g.beginPath();
-      g.moveTo(sx0 + 6, yL0); g.lineTo(sx1 - 6, yR0);
-      g.lineTo(sx1 - 6, yR1); g.lineTo(sx0 + 6, yL1);
-      g.closePath();
-      g.fill();
-      g.strokeStyle = "#4e4338";
-      g.lineWidth = 1.5;
-      g.stroke();
-    }
-    g.fillStyle = "#8a8272";
-    g.strokeStyle = "#43382e";
-    g.lineWidth = 1.6;
-    g.fillRect(sx0 - 4, Math.min(yt0, yt1), 12, yb0 - yt0 + 4);
-    g.strokeRect(sx0 - 4, Math.min(yt0, yt1), 12, yb0 - yt0 + 4);
-    g.fillRect(sx1 - 8, Math.min(yt0, yt1), 12, yb1 - yt1 + 4);
-    g.strokeRect(sx1 - 8, Math.min(yt0, yt1), 12, yb1 - yt1 + 4);
-    g.restore();
-
-    // Wooden downspout flume (樋) overhanging retaining wall at x = 1200 into boat cove
-    g.save();
-    g.fillStyle = "#7c5838";
-    g.strokeStyle = "#3c2a1b";
-    g.lineWidth = 1.8;
-    g.beginPath();
-    g.roundRect(1192, 1478, 22, 34, 3);
+    g.filter = "blur(6px)";
     g.fill();
-    g.stroke();
-    g.fillStyle = "#92c4cc";
-    g.fillRect(1197, 1482, 12, 26);
     g.restore();
 
-    // Wide flat-stone / timber ford across south stream into S1
-    g.save();
-    g.fillStyle = "#b59a74";
-    g.strokeStyle = "#4a3827";
-    g.lineWidth = 1.8;
-    for (let y = SOUTH_FORD.yMin + 8; y <= SOUTH_FORD.yMax - 12; y += 18) {
-      g.beginPath();
-      g.roundRect(SOUTH_FORD.xMin + 4, y, SOUTH_FORD.xMax - SOUTH_FORD.xMin - 8, 14, 3);
-      g.fill();
-      g.stroke();
+    // 72 U Stone Retaining Wall via Muse batch10 terrace_stone_wall_72 (soft outer fades)
+    const wallImg = assets.terraceStoneWall72;
+    if (wallImg) {
+      const dw = 460, dh = 216;
+      const bufX0 = 920, bufY0 = 1350, bufW = 910, bufH = 280;
+      const wb = document.createElement("canvas");
+      wb.width = bufW; wb.height = bufH;
+      const wg = wb.getContext("2d");
+      wg.translate(-bufX0, -bufY0);
+
+      // Short western shoulder left of South Stair
+      wg.save();
+      wg.beginPath();
+      wg.rect(bufX0, bufY0, stairCx - bufX0, bufH);
+      wg.clip();
+      const lAngle = Math.atan2(southWallBaseY(1050) - southWallBaseY(940), 110);
+      drawTiledWallSegment(wg, wallImg, 920, southWallBaseY(920) + 4, dw, dh, lAngle, false);
+      wg.restore();
+
+      // Main retaining wall extending east of South Stair
+      wg.save();
+      wg.beginPath();
+      wg.rect(stairCx, bufY0, bufX0 + bufW - stairCx, bufH);
+      wg.clip();
+      const r1Angle = Math.atan2(southWallBaseY(1430) - southWallBaseY(1150), 280);
+      drawTiledWallSegment(wg, wallImg, 1280, southWallBaseY(1280) + 4, dw, dh, r1Angle, false);
+      const r2Angle = Math.atan2(southWallBaseY(1780) - southWallBaseY(1470), 310);
+      drawTiledWallSegment(wg, wallImg, 1605, southWallBaseY(1605) + 4, dw, dh, r2Angle, true);
+      wg.restore();
+
+      // Softly dissolve left/right wall terminations into grass & mossy boulders
+      wg.save();
+      wg.globalCompositeOperation = "destination-out";
+      const fadeL = wg.createLinearGradient(935, 0, 978, 0);
+      fadeL.addColorStop(0, "rgba(255,255,255,1)");
+      fadeL.addColorStop(1, "rgba(255,255,255,0)");
+      wg.fillStyle = fadeL;
+      wg.fillRect(920, bufY0, 62, bufH);
+      const fadeR = wg.createLinearGradient(1735, 0, 1815, 0);
+      fadeR.addColorStop(0, "rgba(255,255,255,0)");
+      fadeR.addColorStop(1, "rgba(255,255,255,1)");
+      wg.fillStyle = fadeR;
+      wg.fillRect(1735, bufY0, 95, bufH);
+      wg.restore();
+
+      g.drawImage(wb, bufX0, bufY0);
     }
-    g.restore();
+
+    // South Stone Stair via Muse batch10 terrace_stone_stair (width ~204 U matching 168 U walkable)
+    const stairImg = assets.terraceStoneStair;
+    if (stairImg) {
+      const stairW = 204, stairH = 192;
+      const sy = southWallBaseY(stairCx) + 6;
+      drawContactShadow(g, stairCx, sy + 4, 94, 15, 0.28);
+      g.drawImage(stairImg, stairCx - stairW * 0.5, sy - stairH * 0.9688, stairW, stairH);
+    }
+
+    // Weathered watercolor timber/stone ford across south stream into S1
+    const fordCx = (SOUTH_FORD.xMin + SOUTH_FORD.xMax) * 0.5;
+    const fordCy = (SOUTH_FORD.yMin + SOUTH_FORD.yMax) * 0.5;
+    const fordW = SOUTH_FORD.xMax - SOUTH_FORD.xMin;
+    const fordH = SOUTH_FORD.yMax - SOUTH_FORD.yMin;
+    drawContactShadow(g, fordCx + 2, fordCy + 6, fordW * 0.56, fordH * 0.44, 0.26);
+    if (assets.bridgeFloor) {
+      g.save();
+      g.drawImage(assets.bridgeFloor, SOUTH_FORD.xMin - 4, SOUTH_FORD.yMin + 12, fordW + 8, fordH - 24);
+      g.restore();
+    }
+    if (assets.flatStones) {
+      g.save();
+      g.globalAlpha = 0.85;
+      g.drawImage(assets.flatStones, fordCx - 42, SOUTH_FORD.yMin - 6, 84, 34);
+      g.drawImage(assets.flatStones, fordCx - 44, SOUTH_FORD.yMax - 28, 88, 34);
+      g.restore();
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -1218,8 +1330,16 @@
       state.floats[i].life -= dt;
       if (state.floats[i].life <= 0) state.floats.splice(i, 1);
     }
-    if (Math.random() < 0.08) {
-      state.ripples.push({ x: LANDMARKS.BOAT_PROW.x + (Math.random() - 0.5) * 26, y: LANDMARKS.BOAT_PROW.y + 10, r: 4, maxR: 26, life: 1.2, maxLife: 1.2 });
+    if (Math.random() < 0.11) {
+      const fromFlume = Math.random() < 0.55;
+      state.ripples.push({
+        x: fromFlume ? 1238 + (Math.random() - 0.5) * 14 : 1194 + (Math.random() - 0.5) * 34,
+        y: fromFlume ? 1568 + (Math.random() - 0.5) * 6 : 1592 + (Math.random() - 0.5) * 10,
+        r: 4,
+        maxR: fromFlume ? 24 : 30,
+        life: 1.15,
+        maxLife: 1.15,
+      });
     }
     for (let i = state.ripples.length - 1; i >= 0; i--) {
       const r = state.ripples[i];
@@ -1282,13 +1402,13 @@
     drawAnimatedWaterDetails();
     drawWestBridgeDeck();
 
-    // 3. Y-sorted Props, Placeholders, Courier, Enemies, and Player
+    // 3. Y-sorted Props, Muse Landmarks, Courier, Enemies, and Player
     const drawList = [];
     PROPS.forEach((p, idx) => drawList.push({ y: p.y, id: idx, fn: () => drawProp(p) }));
     drawList.push({ y: LANDMARKS.WIND_BANNER.y, id: 5001, fn: drawWindBanner });
-    drawList.push({ y: LANDMARKS.BOAT_PROW.y, id: 5002, fn: drawBoatProw });
-    drawList.push({ y: 1618, id: 5003, fn: drawDeliveryCartA });
-    drawList.push({ y: 1368, id: 5004, fn: drawCargoSacksT });
+    drawList.push({ y: 1580, id: 5002, fn: drawWaterFlume });
+    drawList.push({ y: 1602, id: 5003, fn: drawBoatProw });
+    drawList.push({ y: 1618, id: 5004, fn: drawDeliveryCartA });
     drawList.push({ y: WEST_BRIDGE.yTop + 26, id: 5101, fn: () => drawWestBridgeRail(WEST_BRIDGE.yTop + 18, false) });
     drawList.push({ y: WEST_BRIDGE.yBottom - 2, id: 5102, fn: () => drawWestBridgeRail(WEST_BRIDGE.yBottom - 6, true) });
     drawList.push({ y: state.courier.y, id: 6000, fn: drawCourier });
@@ -1348,7 +1468,9 @@
 
     ctx.restore(); // world space
 
-    // 5. Screen-space warm sunlight + paper unification + vignette
+    // 5. Screen-space 4-corner parallax foreground foliage + sunlight + paper unification + vignette
+    drawForegroundFoliage();
+
     const beam = ctx.createLinearGradient(0, 0, VIEW_W * 0.6, VIEW_H * 0.7);
     beam.addColorStop(0, "rgba(255, 244, 206, 0.10)");
     beam.addColorStop(1, "rgba(255, 244, 206, 0)");
@@ -1374,31 +1496,31 @@
   }
 
   function drawAnimatedWaterDetails() {
-    // Downspout falling water stream at (1203, 1506..1554)
+    // Animated splash streaks & foam ripples at south water flume drop (1238, 1510..1568)
     ctx.save();
-    const t = state.clock * 8;
-    ctx.strokeStyle = "rgba(226, 246, 250, 0.75)";
-    ctx.lineWidth = 3.2;
+    const t = state.clock * 8.5;
+    ctx.strokeStyle = "rgba(232, 249, 255, 0.72)";
+    ctx.lineWidth = 2.6;
     ctx.lineCap = "round";
     for (let i = 0; i < 3; i++) {
-      const off = ((t + i * 1.4) % 4) / 4;
-      const y0 = 1504 + off * 42;
+      const off = ((t + i * 1.35) % 4) / 4;
+      const y0 = 1516 + off * 40;
       ctx.beginPath();
-      ctx.moveTo(1198 + i * 4, y0);
-      ctx.lineTo(1197 + i * 4, Math.min(1552, y0 + 14));
+      ctx.moveTo(1234 + i * 4, y0);
+      ctx.lineTo(1233 + i * 4, Math.min(1568, y0 + 13));
       ctx.stroke();
     }
-    // Foam ring where flume hits water cove
-    const splashR = 10 + Math.sin(state.clock * 5) * 3;
-    ctx.strokeStyle = "rgba(240, 252, 255, 0.65)";
+    // Pulsing white spray ring where flume water hits cove
+    const splashR = 11 + Math.sin(state.clock * 5.2) * 3.2;
+    ctx.strokeStyle = "rgba(244, 253, 255, 0.68)";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.ellipse(1203, 1554, splashR, splashR * 0.45, 0, 0, Math.PI * 2);
+    ctx.ellipse(1238, 1568, splashR, splashR * 0.44, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Boat ripples
+    // Boat & cove ripples
     for (const r of state.ripples) {
-      ctx.strokeStyle = `rgba(232, 248, 252, ${(r.life / r.maxLife) * 0.55})`;
+      ctx.strokeStyle = `rgba(234, 249, 255, ${(r.life / r.maxLife) * 0.58})`;
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.ellipse(r.x, r.y, r.r, r.r * 0.42, 0, 0, Math.PI * 2);
@@ -1428,76 +1550,76 @@
     }
   }
 
-  // Canvas hand-drawn placeholder: North Wind Banner (1090, 1140) — split pennant fluttering downwind
+  // North Wind Banner (1090, 1140) — Muse batch10 terrace_split_flag with gentle downwind lean/sway
   function drawWindBanner() {
     const { x, y } = LANDMARKS.WIND_BANNER;
-    const sway1 = Math.sin(state.clock * 4.2) * 8;
-    const sway2 = Math.cos(state.clock * 5.6) * 11;
+    const img = assets.terraceSplitFlag;
     ctx.save();
-    // Contact shadow
-    ctx.fillStyle = "rgba(42, 54, 78, 0.34)";
-    ctx.beginPath(); ctx.ellipse(x + 8, y + 2, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
-    // Wooden pole
-    ctx.strokeStyle = "#4b3827";
-    ctx.lineWidth = 4.5;
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 122); ctx.stroke();
-    ctx.fillStyle = "#d9c296";
-    ctx.beginPath(); ctx.arc(x, y - 124, 4, 0, Math.PI * 2); ctx.fill();
-    // Split white/ecru pennant fluttering eastward (downwind)
-    ctx.fillStyle = "#faf4e4";
-    ctx.strokeStyle = "#6c5947";
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(x + 2, y - 118);
-    ctx.quadraticCurveTo(x + 34, y - 124 + sway1 * 0.5, x + 70, y - 112 + sway2);
-    ctx.lineTo(x + 48, y - 98 + sway1);
-    ctx.lineTo(x + 68, y - 84 + sway2 * 0.9);
-    ctx.quadraticCurveTo(x + 34, y - 88 + sway1 * 0.4, x + 2, y - 92);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    // Subtle vermilion stitch stripe along pennant base
-    ctx.strokeStyle = "#c85c38";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x + 6, y - 114);
-    ctx.lineTo(x + 6, y - 96);
-    ctx.stroke();
+    drawContactShadow(ctx, x + 8, y + 2, 18, 6, 0.34);
+    if (img) {
+      const h = 156;
+      const dw = img.width * (h / img.height);
+      const skew = 0.016 + Math.sin(state.clock * 3.2) * 0.015;
+      ctx.translate(x, y);
+      ctx.transform(1, 0, skew, 1, 0, 0);
+      ctx.drawImage(img, -dw * 0.5, -h * 0.9688, dw, h);
+    }
     ctx.restore();
   }
 
-  // Canvas hand-drawn placeholder: South Boat Prow (1180, 1540) — reddish-brown hull + mooring post
+  // South Water Flume (1238, 1580) — Muse batch10 terrace_water_flume overhanging retaining wall into cove
+  function drawWaterFlume() {
+    const img = assets.terraceWaterFlume;
+    if (!img) return;
+    const x = 1238, y = 1580;
+    const h = 124;
+    const dw = img.width * (h / img.height);
+    ctx.save();
+    ctx.drawImage(img, x - dw * 0.5, y - h * 0.9688, dw, h);
+    ctx.restore();
+  }
+
+  // South Boat Hull (1180, 1540 cove) — Muse batch10 terrace_boat_hull cradled cleanly in cove water
   function drawBoatProw() {
-    const { x, y } = LANDMARKS.BOAT_PROW;
-    const bob = Math.sin(state.clock * 2.1) * 2.0;
+    const img = assets.terraceBoatHull;
+    const x = 1194, y = 1602;
+    const bob = Math.sin(state.clock * 2.1) * 1.8;
     ctx.save();
     ctx.translate(x, y + bob);
-    // Water shadow
-    ctx.fillStyle = "rgba(28, 48, 56, 0.36)";
-    ctx.beginPath(); ctx.ellipse(4, 12, 46, 15, -0.15, 0, Math.PI * 2); ctx.fill();
-    // Reddish-brown wooden hull & upturned prow
-    ctx.fillStyle = "#8a422b";
-    ctx.strokeStyle = "#3a2218";
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.moveTo(-42, -4);
-    ctx.quadraticCurveTo(-8, -24, 34, -18);
-    ctx.quadraticCurveTo(48, -10, 38, 12);
-    ctx.quadraticCurveTo(0, 22, -40, 8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    // Interior warm deck planks
-    ctx.fillStyle = "#c49a6c";
-    ctx.beginPath();
-    ctx.ellipse(-4, -2, 26, 9, -0.1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    // Mooring post on stone rim
-    ctx.fillStyle = "#5c432d";
-    ctx.fillRect(-44, -22, 8, 22);
-    ctx.strokeRect(-44, -22, 8, 22);
+    // Soft underwater shadow
+    ctx.fillStyle = "rgba(28, 48, 56, 0.32)";
+    ctx.beginPath(); ctx.ellipse(2, -10, 48, 15, -0.15, 0, Math.PI * 2); ctx.fill();
+    if (img) {
+      const h = 122;
+      const dw = img.width * (h / img.height);
+      ctx.drawImage(img, -dw * 0.5, -h * 0.9688, dw, h);
+    }
     ctx.restore();
+  }
+
+  // 4-Corner Foreground Foliage (terrace_fg_foliage, 1.14..1.18 bounded parallax, unobstructed center & HUD)
+  function drawForegroundFoliage() {
+    const img = assets.terraceFgFoliage;
+    if (!img) return;
+    const corners = [
+      { x: -16, y: -14, sx: 1, sy: 1, size: 268, alpha: 0.60, parallax: 1.16, phase: 0.0 },
+      { x: VIEW_W + 16, y: -14, sx: -1, sy: 1, size: 268, alpha: 0.60, parallax: 1.15, phase: 1.7 },
+      { x: -16, y: VIEW_H + 14, sx: 1, sy: -1, size: 248, alpha: 0.48, parallax: 1.17, phase: 3.1 },
+      { x: VIEW_W + 16, y: VIEW_H + 14, sx: -1, sy: -1, size: 244, alpha: 0.45, parallax: 1.18, phase: 4.5 },
+    ];
+    const normX = Math.tanh((state.cam.x - 1100) / 260);
+    const normY = Math.tanh((state.cam.y - 1250) / 260);
+    for (const c of corners) {
+      const extra = (c.parallax - 1) * 145;
+      const px = -normX * extra + Math.sin(state.clock * 1.1 + c.phase) * 2.2;
+      const py = -normY * extra + Math.cos(state.clock * 0.9 + c.phase) * 1.6;
+      ctx.save();
+      ctx.globalAlpha = c.alpha;
+      ctx.translate(c.x + px, c.y + py);
+      ctx.scale(c.sx, c.sy);
+      ctx.drawImage(img, 0, 0, c.size, c.size);
+      ctx.restore();
+    }
   }
 
   // Canvas hand-drawn foreground cart at A (400, 1510) bottom-left
@@ -1523,82 +1645,18 @@
     ctx.restore();
   }
 
-  // Cargo sacks stacked beside Collection Tower T (1380, 1370)
-  function drawCargoSacksT() {
-    const baseX = 1432, baseY = 1364;
-    ctx.save();
-    ctx.fillStyle = "rgba(42, 54, 78, 0.28)";
-    ctx.beginPath(); ctx.ellipse(baseX, baseY + 3, 28, 10, 0, 0, Math.PI * 2); ctx.fill();
-    const sacks = [[-10, 0, "#d2bc93"], [10, 2, "#c6ae82"], [0, -12, "#c85c38"]];
-    ctx.strokeStyle = "#463526";
-    ctx.lineWidth = 1.6;
-    for (const [ox, oy, col] of sacks) {
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      ctx.ellipse(baseX + ox, baseY + oy - 8, 13, 10, 0.1, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // Collection Tower T: Muse tower + rotating white bifurcated sails + cargo hoist basket
+  // Collection Tower T: Muse tower + rotating white bifurcated sails (center strictly 256, 256)
   function drawCollectionTower(p, dw, dh) {
     const img = assets[p.img];
     if (img) ctx.drawImage(img, -dw * 0.5, -dh * p.anchorY, dw, dh);
 
-    // Side davit beam & hanging cargo hoist basket (distinguishes T from Wind Canal windmill)
-    ctx.save();
-    const beamY = -dh * 0.44;
-    ctx.strokeStyle = "#4b3826";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(28, beamY);
-    ctx.lineTo(74, beamY - 8);
-    ctx.stroke();
-    const sway = Math.sin(state.clock * 1.9) * 3;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(72, beamY - 8);
-    ctx.lineTo(72 + sway, beamY + 46);
-    ctx.stroke();
-    ctx.fillStyle = "#b58b56";
-    ctx.strokeStyle = "#3f2e1f";
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.roundRect(58 + sway, beamY + 46, 28, 22, 3);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    // Rotating white bifurcated sails (白い二股帆)
+    const sailImg = assets.terraceWindmillSailWhite;
+    if (!sailImg) return;
+    const sailSize = 316;
     ctx.save();
     ctx.translate(2, -dh * 0.62);
     ctx.rotate(state.sailAngle);
-    for (let i = 0; i < 4; i++) {
-      ctx.save();
-      ctx.rotate((i * Math.PI) / 2);
-      // Spar
-      ctx.strokeStyle = "#5c4532";
-      ctx.lineWidth = 3.5;
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -156); ctx.stroke();
-      // Bifurcated white-ecru sail cloth
-      ctx.fillStyle = "#faf3e3";
-      ctx.strokeStyle = "#6c5a49";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(4, -36);
-      ctx.lineTo(42, -52);
-      ctx.lineTo(36, -154);
-      ctx.lineTo(18, -134);
-      ctx.lineTo(4, -154);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.fillStyle = "#5a4431";
-    ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(sailImg, -sailSize * 0.5, -sailSize * 0.5, sailSize, sailSize);
     ctx.restore();
   }
 
