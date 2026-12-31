@@ -32,7 +32,7 @@ async function run(){
     const positions={start:'位置 -8.0, 1.5',bridge:'位置 0.0, 1.5',ridge:'位置 9.0, -6.0'};
     async function waitRendered(place,projection,avatar){
       const expected=projection==='ortho'?'平行':'透視';
-      const person=avatar==='model'?'3D':'2D';
+      const person=avatar==='model'?'3D':avatar==='sprite'?'骨格2D':'手描き2D';
       await page.waitForFunction(({position,label})=>{
         const stats=document.querySelector('#stats')?.textContent||'';
         return stats.includes(position)&&stats.includes(label);
@@ -40,13 +40,16 @@ async function run(){
     }
     await page.waitForFunction(()=>document.querySelector('#view')?.dataset.museProps==='ready',{},{timeout:20000});
     await page.waitForFunction(()=>document.querySelector('#view')?.dataset.rig==='ready',{},{timeout:30000});
+    await page.waitForFunction(()=>document.querySelector('#view')?.dataset.painted==='ready',{},{timeout:30000});
+    scene.painted=await page.locator('#view').getAttribute('data-painted');
     scene.rig=await page.locator('#view').getAttribute('data-rig');
     scene.environment=await page.locator('#view').getAttribute('data-environment');if(scene.environment!=='muse-batch2-candidate')throw Error('Environment candidate missing');
     scene.museProps=await page.locator('#view').getAttribute('data-muse-props');
     scene.masonry=await page.locator('#view').getAttribute('data-masonry');if(scene.masonry!=='continuous')throw Error('Continuous masonry not loaded');
     for(const place of ['start','bridge','ridge']){
      for(const projection of ['ortho','persp']){
-      for(const avatar of ['model','sprite']){
+      for(const avatar of ['model','sprite','painted']){
+       if(avatar==='painted'&&projection==='persp')continue;
        await page.locator('[data-place="'+place+'"]').click();
        await page.locator('#'+projection).click();
        await page.locator('#'+avatar).click();
@@ -103,6 +106,19 @@ async function run(){
       await page.waitForFunction(([x,z])=>{const p=window.mossvaleLayout.position();return Math.hypot(p.x-x,p.z-z)<.28;},[x,z],{timeout:30000});
       scene.route.push(await page.evaluate(()=>window.mossvaleLayout.position()));
     }
+    await page.locator('[data-place="ridge"]').click();
+    await page.locator('#painted').click();
+    await waitRendered('ridge','ortho','painted');
+    scene.paintedDirections=[];
+    for(const [keys,expected] of [[['KeyS'],'front'],[['KeyS','KeyD'],'front_right'],[['KeyD'],'right'],[['KeyD','KeyW'],'back_right'],[['KeyW'],'back'],[['KeyW','KeyA'],'back_left'],[['KeyA'],'left'],[['KeyA','KeyS'],'front_left']]){
+      await page.locator('[data-place="ridge"]').click();
+      for(const key of keys)await page.keyboard.down(key);
+      try{await page.waitForFunction(expected=>document.querySelector('#view')?.dataset.paintedDirection===expected,expected,{timeout:12000});scene.paintedDirections.push({direction:expected,frame:await page.locator('#view').getAttribute('data-painted-frame')});}
+      finally{for(const key of keys)await page.keyboard.up(key);}
+      await page.waitForTimeout(350);
+      const name=width+'x'+height+'-painted-'+expected+'.png';await page.screenshot({path:path.join(output,name)});scene.images.push(name);
+    }
+    await page.locator('#model').click();
     await page.locator('[data-place="start"]').click();
     await waitRendered('start','ortho','model');
     await page.keyboard.down('KeyW');try{await page.waitForTimeout(1700);}finally{await page.keyboard.up('KeyW');}
@@ -121,3 +137,4 @@ async function run(){
  if(report.status==='BLOCKED')process.exitCode=1;
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});
+

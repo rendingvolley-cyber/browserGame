@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {loadCourierRig} from './courier-rig.js';
+import {loadPaintedCourier} from './painted-courier.js';
 import {loadEnvironment} from './environment-art.js';
 import {SoftwareRenderer} from './software-renderer.js';
 const view=document.querySelector('#view'), status=document.querySelector('#status'), stats=document.querySelector('#stats');
@@ -72,7 +73,10 @@ let character=makeCourier(scene);
 const spriteScene=new T.Scene();spriteScene.add(new T.HemisphereLight(0xffeed7,0x617b89,2.1));const sl=new T.DirectionalLight(0xffdfab,3.1);sl.position.copy(sun.position);spriteScene.add(sl);let baked=makeCourier(spriteScene);const bakeType=!software&&renderer.extensions.has("EXT_color_buffer_float")?T.HalfFloatType:T.UnsignedByteType;const target=new T.WebGLRenderTarget(192,192,{depthBuffer:true,type:bakeType,colorSpace:T.LinearSRGBColorSpace});const spriteCam=new T.OrthographicCamera(-1.3,1.3,1.3,-1.3,.1,30);const spriteCache=new Map();
 const sprite=new T.Sprite(new T.SpriteMaterial({transparent:true,depthTest:true,depthWrite:false,alphaTest:.04}));sprite.scale.set(2.6,2.6,1);scene.add(sprite);sprite.visible=false;
 const shadow=mesh(new T.CircleGeometry(.32,24),new T.MeshBasicMaterial({color:0x203623,transparent:true,opacity:.25,depthWrite:false}),0,0,0,1,1,1);shadow.rotation.x=-Math.PI/2;shadow.castShadow=false;
-let mode='model',projection='ortho',paused=false;
+let mode='model',projection='ortho',paused=false,paintedCourier=null;
+const paintedButton=document.querySelector('#painted');paintedButton.disabled=true;
+view.dataset.painted='loading';
+if(!software)loadPaintedCourier(scene).then(c=>{paintedCourier=c;paintedButton.disabled=false;view.dataset.painted='ready';}).catch(e=>{view.dataset.painted='failed';console.error(e);});else view.dataset.painted='fallback';
 let probeClock=0, probeMotion='normal', weapon='sword', coat='default';
 function clearBakes(){for(const t of spriteCache.values())t.dispose();spriteCache.clear();}
 function updateGear(){character.setGear?.(weapon,coat);baked.setGear?.(weapon,coat);clearBakes();}
@@ -199,8 +203,8 @@ const right=new T.Vector3(),forward=new T.Vector3();const keys=new Set();const p
 function setPlace(k){let [x,z]=places[k];player.set(x,walkHeight(x,z),z);dest=null;updateCam();}
 document.querySelectorAll('[data-place]').forEach(b=>b.onclick=()=>setPlace(b.dataset.place));
 function setProjection(p){projection=p;cam=p==='ortho'?ortho:persp;for(let id of ['ortho','persp'])document.querySelector('#'+id).setAttribute('aria-pressed',id===p);updateCam();}
-function setMode(m){mode=m;for(let id of ['model','sprite'])document.querySelector('#'+id).setAttribute('aria-pressed',id===m);character.root.visible=m==='model';sprite.visible=m==='sprite';}
-document.querySelector('#ortho').onclick=()=>setProjection('ortho');document.querySelector('#persp').onclick=()=>setProjection('persp');document.querySelector('#model').onclick=()=>setMode('model');document.querySelector('#sprite').onclick=()=>setMode('sprite');
+function setMode(m){mode=m;for(let id of ['model','sprite','painted'])document.querySelector('#'+id).setAttribute('aria-pressed',id===m);character.root.visible=m==='model';sprite.visible=m==='sprite';if(paintedCourier)paintedCourier.sprite.visible=m==='painted';document.querySelector('#painted-note').hidden=m!=='painted';for(const id of ['weapon-probe','coat-probe'])document.querySelector('#'+id).disabled=m==='painted';view.dataset.characterMode=m;}
+document.querySelector('#ortho').onclick=()=>setProjection('ortho');document.querySelector('#persp').onclick=()=>setProjection('persp');document.querySelector('#model').onclick=()=>setMode('model');document.querySelector('#sprite').onclick=()=>setMode('sprite');paintedButton.onclick=()=>setMode('painted');
 function togglePause(p=!paused){paused=p;keys.clear();dest=null;document.querySelector('#pause').textContent=paused?'再開':'一時停止';status.textContent=paused?'一時停止中':'';}
 document.querySelector('#pause').onclick=()=>togglePause();
 window.addEventListener('keydown',e=>{if(['Space','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat)togglePause();if(e.code==='Space'&&!paused&&!e.repeat)atk=.001;keys.add(e.code);});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>togglePause(true));document.addEventListener('visibilitychange',()=>{if(document.hidden)togglePause(true);});
@@ -223,6 +227,7 @@ character.root.position.copy(player);character.root.rotation.y=yaw;
 if(character.setPose)character.setPose(motion,motionT);else pose(character,walk,moving,atk);
 shadow.position.set(player.x,player.y+.012,player.z);updateCam();
 if(mode==='sprite'){let d=((Math.round(yaw/(Math.PI/4))%8)+8)%8;const tex=bake(d,motion,motionT);if(sprite.material.map!==tex){sprite.material.map=tex;sprite.material.needsUpdate=true;}sprite.position.copy(player).add(new T.Vector3(0,.95,0));}
+if(mode==='painted'&&paintedCourier){const p=paintedCourier.update(player,yaw,azimuth,motion,motionT);view.dataset.paintedDirection=p.dir;view.dataset.paintedFrame=p.name;view.dataset.paintedUnsupported=String(p.unsupported);}
 for(const tree of treeTrunks){const dx=tree.x-player.x,dz=tree.z-player.z;const depth=dx* Math.sin(azimuth)+dz*Math.cos(azimuth),side=dx*Math.cos(azimuth)-dz*Math.sin(azimuth);const fade=depth>0.15&&depth<tree.s*3.2&&Math.abs(side)<tree.s*1.2;const trunkFade=depth>0.05&&depth<tree.s*3.2&&Math.abs(side)<tree.s*.60;
 const opacity=fade?.23:1;tree.g.visible=!(software&&fade);
 if(tree.painted){const o=fade?.16:1;if(tree.fade!==o){tree.fade=o;tree.painted.material.opacity=o;tree.painted.material.alphaTest=fade?.025:.12;tree.painted.material.transparent=fade;tree.painted.material.depthWrite=!fade;tree.painted.material.needsUpdate=true;}tree.trunkFade=trunkFade;continue;}
@@ -230,7 +235,7 @@ if(tree.trunkMat&&tree.trunkFade!==trunkFade){tree.trunkFade=trunkFade;tree.trun
 if(tree.fade!==opacity){tree.fade=opacity;(tree.foliage||tree.g).traverse(o=>{if(o.isMesh){o.material.opacity=opacity;o.material.alphaTest=fade?.045:.27;o.material.transparent=fade;o.material.depthWrite=!fade;o.material.needsUpdate=true;}});}}
 view.dataset.trunkFade=String(treeTrunks.filter(t=>t.trunkFade===true).length);
 renderer.render(scene,cam);
-if(Math.floor(now/350)!==Math.floor((now-raw)/350)){let sorted=frames.slice().sort((a,b)=>a-b);const med=sorted[Math.floor(sorted.length*.5)]||0,p95=sorted[Math.floor(sorted.length*.95)]||0;stats.textContent=`${med?Math.round(1000/med):0} fps · p95 ${p95.toFixed(1)} ms\n位置 ${player.x.toFixed(1)}, ${player.z.toFixed(1)} · 高さ ${player.y.toFixed(2)}m\n${projection==='ortho'?'平行':'透視'} / ${mode==='model'?'3D':'2D'}${pad?' · PAD':''}`;}
+if(Math.floor(now/350)!==Math.floor((now-raw)/350)){let sorted=frames.slice().sort((a,b)=>a-b);const med=sorted[Math.floor(sorted.length*.5)]||0,p95=sorted[Math.floor(sorted.length*.95)]||0;stats.textContent=`${med?Math.round(1000/med):0} fps · p95 ${p95.toFixed(1)} ms\n位置 ${player.x.toFixed(1)}, ${player.z.toFixed(1)} · 高さ ${player.y.toFixed(2)}m\n${projection==='ortho'?'平行':'透視'} / ${mode==='model'?'3D':mode==='sprite'?'骨格2D':'手描き2D'}${pad?' · PAD':''}`;}
 }
 if(!software)document.querySelector('#backend').textContent='WebGL 2';
 // Read-only geometry checks: future enemies and ground-level projectiles share this boundary.
