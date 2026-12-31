@@ -1673,6 +1673,13 @@
     ctx.restore();
   }
 
+  function drawGroundContactShadow(x, y, rx, ry, outerAlpha = 0.24, coreAlpha = 0.44) {
+    ctx.fillStyle = `rgba(38, 36, 54, ${outerAlpha})`;
+    ctx.beginPath(); ctx.ellipse(x + 2, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = `rgba(30, 26, 36, ${coreAlpha})`;
+    ctx.beginPath(); ctx.ellipse(x + 0.5, y, rx * 0.65, ry * 0.65, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
   function drawPlayer() {
     const p = state.player;
     let key = "p_idle_" + p.facing, flip = false;
@@ -1687,8 +1694,7 @@
     const h = 74, scale = h / img.height, dw = img.width * scale;
     const breathe = p.moving ? Math.abs(Math.sin(p.walkTime * Math.PI * 0.5)) * 2.2 : Math.sin(state.combatClock * 2.4) * 1.2;
     ctx.save();
-    ctx.fillStyle = "rgba(48, 44, 66, 0.30)";
-    ctx.beginPath(); ctx.ellipse(p.x + 2, p.y - 1, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
+    drawGroundContactShadow(p.x, p.y - 1, 17, 6, 0.24, 0.44);
     ctx.translate(p.x, p.y - breathe);
     if (p.downTimer > 0) {
       ctx.globalAlpha = 0.55;
@@ -1709,8 +1715,7 @@
     const img = assets["npc_idle_" + c.dir] || assets.npc_idle_se;
     const h = 77, scale = h / img.height, dw = img.width * scale, bob = Math.sin(c.bob) * 1.2;
     ctx.save();
-    ctx.fillStyle = "rgba(48, 44, 66, 0.28)";
-    ctx.beginPath(); ctx.ellipse(c.x + 2, c.y - 1, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
+    drawGroundContactShadow(c.x, c.y - 1, 17, 6, 0.24, 0.44);
     ctx.drawImage(img, c.x - dw * 0.5, c.y - h * 0.955 - bob, dw, h);
     if (c.joined || Math.hypot(c.x - state.player.x, c.y - state.player.y) < 220) {
       ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
@@ -1749,8 +1754,7 @@
     if (e.type === "dew_wisp") {
       const hover = 7 + Math.sin(e.hop) * 5.5;
       const shScale = 1 - (hover / 60);
-      ctx.fillStyle = "rgba(52, 48, 72, 0.24)";
-      ctx.beginPath(); ctx.ellipse(e.x + 2, e.y + 1, 17 * shScale, 6 * shScale, 0, 0, Math.PI * 2); ctx.fill();
+      drawGroundContactShadow(e.x, e.y + 1, 16 * shScale, 5.8 * shScale, 0.22, 0.40);
       // Soft translucent additive aura glow
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
@@ -1787,8 +1791,7 @@
       const lift = hopping ? ((sq - 0.25) / 0.75) * ((48 / 512) * h) : 0;
       const shScale = Math.max(0.76, 1 - lift / (isBoss ? 105 : 36));
 
-      ctx.fillStyle = "rgba(50, 46, 70, 0.28)";
-      ctx.beginPath(); ctx.ellipse(e.x + 2, e.y + 1, (isBoss ? 68 : 21) * sx * shScale, (isBoss ? 22 : 7.2) * shScale, 0, 0, Math.PI * 2); ctx.fill();
+      drawGroundContactShadow(e.x, e.y + 1, (isBoss ? 68 : 21) * sx * shScale, (isBoss ? 22 : 7.2) * shScale, 0.24, 0.44);
 
       if (isBoss) {
         const aura = ctx.createRadialGradient(e.x, e.y - 44, 10, e.x, e.y - 44, 96);
@@ -1922,7 +1925,7 @@
     const ox = Math.round((HALF_W - state.cam.x + sx) * 2) / 2;
     const oy = Math.round((HALF_H - state.cam.y + sy) * 2) / 2;
 
-    ctx.fillStyle = "#808967";
+    ctx.fillStyle = "#7e9176";
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
     ctx.save();
@@ -2023,7 +2026,7 @@
     // Screen-space unification passes over exact VIEW_W × VIEW_H
     if (mode === "day") {
       ctx.save(); const beam = ctx.createLinearGradient(0, 0, VIEW_W * 0.62, VIEW_H * 0.72);
-      beam.addColorStop(0, "rgba(255, 244, 206, 0.18)"); beam.addColorStop(0.5, "rgba(255, 242, 198, 0.05)"); beam.addColorStop(1, "rgba(255, 242, 198, 0)");
+      beam.addColorStop(0, "rgba(255, 244, 206, 0.10)"); beam.addColorStop(0.45, "rgba(255, 242, 198, 0.03)"); beam.addColorStop(1, "rgba(255, 242, 198, 0)");
       ctx.fillStyle = beam; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore();
     } else if (mode === "dusk") {
       ctx.save(); ctx.fillStyle = "rgba(196, 118, 68, 0.22)"; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore();
