@@ -405,7 +405,9 @@
     return PROPS;
   }
 
-  function isWalkable(x, y, radius = 16, mode = (typeof state !== "undefined" ? state.mode : "03b")) {
+  let state = null;
+
+  function isWalkable(x, y, radius = 16, mode = (state ? state.mode : "03b")) {
     // Check center + cardinal perimeter samples so player cannot clip into cliff edges or water
     const probes = radius > 0
       ? [[x, y], [x - radius * 0.7, y], [x + radius * 0.7, y], [x, y - radius * 0.7], [x, y + radius * 0.7]]
@@ -424,7 +426,7 @@
     return true;
   }
 
-  function canInteractAcross(x1, y1, x2, y2, mode = (typeof state !== "undefined" ? state.mode : "03b")) {
+  function canInteractAcross(x1, y1, x2, y2, mode = (state ? state.mode : "03b")) {
     const z1 = getZoneInfo(x1, y1);
     const z2 = getZoneInfo(x2, y2);
     if (z1.elev === null || z2.elev === null) return false;
@@ -517,7 +519,7 @@
   let collisionOverlayCanvas = null;
   let paperPattern = null;
 
-  const state = {
+  state = {
     started: false,
     mode: initialMode,
     bgCandidate: initialBg,
@@ -1627,10 +1629,11 @@
       if (state.floats[i].life <= 0) state.floats.splice(i, 1);
     }
     if (Math.random() < 0.11) {
+      const cove = getCoveLayout();
       const fromFlume = Math.random() < 0.55;
       state.ripples.push({
-        x: fromFlume ? 1238 + (Math.random() - 0.5) * 14 : 1194 + (Math.random() - 0.5) * 34,
-        y: fromFlume ? 1568 + (Math.random() - 0.5) * 6 : 1592 + (Math.random() - 0.5) * 10,
+        x: fromFlume ? cove.splashX + (Math.random() - 0.5) * 14 : cove.boatX + (Math.random() - 0.5) * 34,
+        y: fromFlume ? cove.splashBotY + (Math.random() - 0.5) * 6 : cove.boatY + cove.shadowOy + (Math.random() - 0.5) * 10,
         r: 4,
         maxR: fromFlume ? 24 : 30,
         life: 1.15,
@@ -1685,7 +1688,10 @@
     if (bgCache[key]) return bgCache[key];
     const entry = { img: new Image(), status: "loading" };
     bgCache[key] = entry;
-    entry.img.onload = () => { entry.status = "ready"; };
+    entry.img.onload = () => {
+      entry.status = "ready";
+      if (state.started) draw();
+    };
     entry.img.onerror = () => {
       entry.status = "error";
       if (key !== "layout") ensureBgLoaded("layout");
@@ -1737,11 +1743,12 @@
 
   function buildCollisionOverlayCanvas() {
     if (collisionOverlayCanvas) return collisionOverlayCanvas;
-    const oc = document.createElement("canvas");
-    oc.width = VIEW_W;
-    oc.height = VIEW_H;
-    const og = oc.getContext("2d");
-    const imgData = og.createImageData(VIEW_W, VIEW_H);
+    const SCALE = 1.5; // 1920x1080 crisp plate-matched resolution
+    const base = document.createElement("canvas");
+    base.width = VIEW_W;
+    base.height = VIEW_H;
+    const bg = base.getContext("2d");
+    const imgData = bg.createImageData(VIEW_W, VIEW_H);
     const data = imgData.data;
 
     for (let sy = 0; sy < VIEW_H; sy++) {
@@ -1749,43 +1756,53 @@
       for (let sx = 0; sx < VIEW_W; sx++) {
         const wx = F_VIEW_BOUNDS.xMin + sx;
         const zi = getZoneInfo(wx, wy);
-        let r = 160, g = 70, b = 62, a = 150;
+        let r = 224, g = 46, b = 48, a = 236;
         if (zi.zone === "water_brook" || zi.zone === "water_south") {
-          r = 52; g = 138; b = 212; a = 175;
+          r = 36; g = 136; b = 242; a = 236;
         } else if (zi.zone === "stair_north" || zi.zone === "stair_south") {
-          r = 236; g = 178; b = 60; a = 175;
+          r = 246; g = 184; b = 38; a = 240;
         } else if (isWalkable(wx, wy, 16, "04a")) {
-          r = 128; g = 218; b = 92; a = 130;
+          r = 68; g = 218; b = 92; a = 216;
         } else if (isWalkable(wx, wy, 0, "04a")) {
-          r = 54; g = 148; b = 68; a = 155;
+          r = 36; g = 148; b = 66; a = 232;
         }
         const idx = (sy * VIEW_W + sx) * 4;
         data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = a;
       }
     }
-    og.putImageData(imgData, 0, 0);
+    bg.putImageData(imgData, 0, 0);
 
-    // Outline active 04A prop collision ellipses & key landmarks
+    const oc = document.createElement("canvas");
+    oc.width = Math.round(VIEW_W * SCALE);
+    oc.height = Math.round(VIEW_H * SCALE);
+    const og = oc.getContext("2d");
+    og.imageSmoothingEnabled = false;
+    og.drawImage(base, 0, 0, oc.width, oc.height);
+
+    // Crisp 1920x1080 prop collision ellipses & key landmarks
     og.save();
+    og.scale(SCALE, SCALE);
     og.translate(-F_VIEW_BOUNDS.xMin, -F_VIEW_BOUNDS.yMin);
     for (const p of activeProps("04a")) {
       if (!p.collide) continue;
       const cx = p.x + (p.collide.ox || 0);
       const cy = p.y + (p.collide.oy || 0);
-      og.strokeStyle = "#fff4b8";
-      og.lineWidth = 2;
+      og.strokeStyle = "#fff6b8";
+      og.lineWidth = 2.2;
       og.beginPath();
       og.ellipse(cx, cy, p.collide.rx, p.collide.ry, 0, 0, Math.PI * 2);
       og.stroke();
     }
     for (const [label, pt] of [["F(950,1350)", LANDMARKS.F], ["T(1380,1370)", LANDMARKS.T]]) {
       og.strokeStyle = "#ffffff";
-      og.lineWidth = 1.6;
+      og.lineWidth = 1.8;
       og.beginPath();
       og.moveTo(pt.x - 10, pt.y); og.lineTo(pt.x + 10, pt.y);
       og.moveTo(pt.x, pt.y - 10); og.lineTo(pt.x, pt.y + 10);
       og.stroke();
-      og.font = "bold 11px monospace";
+      og.font = "bold 12px monospace";
+      og.fillStyle = "#000000";
+      og.fillText(label, pt.x + 13, pt.y - 3);
       og.fillStyle = "#ffffff";
       og.fillText(label, pt.x + 12, pt.y - 4);
     }
@@ -1840,11 +1857,12 @@
     drawAnimatedWaterDetails();
 
     // L4: Y-sorted active dynamic/occluding objects
+    const cove = getCoveLayout();
     const drawList = [];
     activeProps("04a").forEach((p, idx) => drawList.push({ y: p.y, id: idx, fn: () => drawProp(p) }));
     drawList.push({ y: LANDMARKS.WIND_BANNER.y, id: 5001, fn: drawWindBanner });
-    drawList.push({ y: 1580, id: 5002, fn: drawWaterFlume });
-    drawList.push({ y: 1602, id: 5003, fn: drawBoatProw });
+    drawList.push({ y: cove.flumeY, id: 5002, fn: drawWaterFlume });
+    drawList.push({ y: cove.boatY, id: 5003, fn: drawBoatProw });
     drawList.push({ y: state.courier.y, id: 6000, fn: drawCourier });
     if (state.showPlayer) {
       drawList.push({ y: state.player.y, id: 8000, fn: drawPlayer });
@@ -1881,7 +1899,7 @@
     // Optional live collision & elevation overlay ([C])
     if (state.collisionOverlay) {
       ctx.save();
-      ctx.globalAlpha = 0.56;
+      ctx.globalAlpha = 0.48;
       ctx.drawImage(buildCollisionOverlayCanvas(), 0, 0, VIEW_W, VIEW_H);
       ctx.restore();
     }
@@ -1903,11 +1921,12 @@
     drawWestBridgeDeck();
 
     // 3. Y-sorted Props, Muse Landmarks, Courier, Enemies, and Player
+    const cove = getCoveLayout();
     const drawList = [];
     PROPS.forEach((p, idx) => drawList.push({ y: p.y, id: idx, fn: () => drawProp(p) }));
     drawList.push({ y: LANDMARKS.WIND_BANNER.y, id: 5001, fn: drawWindBanner });
-    drawList.push({ y: 1580, id: 5002, fn: drawWaterFlume });
-    drawList.push({ y: 1602, id: 5003, fn: drawBoatProw });
+    drawList.push({ y: cove.flumeY, id: 5002, fn: drawWaterFlume });
+    drawList.push({ y: cove.boatY, id: 5003, fn: drawBoatProw });
     drawList.push({ y: 1618, id: 5004, fn: drawDeliveryCartA });
     drawList.push({ y: WEST_BRIDGE.yTop + 26, id: 5101, fn: () => drawWestBridgeRail(WEST_BRIDGE.yTop + 18, false) });
     drawList.push({ y: WEST_BRIDGE.yBottom - 2, id: 5102, fn: () => drawWestBridgeRail(WEST_BRIDGE.yBottom - 6, true) });
@@ -1994,7 +2013,8 @@
   }
 
   function drawAnimatedWaterDetails() {
-    // Animated splash streaks & foam ripples at south water flume drop (1238, 1510..1568)
+    // Animated splash streaks & foam ripples at south water flume drop
+    const cove = getCoveLayout();
     ctx.save();
     const t = state.clock * 8.5;
     ctx.strokeStyle = "rgba(232, 249, 255, 0.72)";
@@ -2002,10 +2022,10 @@
     ctx.lineCap = "round";
     for (let i = 0; i < 3; i++) {
       const off = ((t + i * 1.35) % 4) / 4;
-      const y0 = 1516 + off * 40;
+      const y0 = cove.splashTopY + off * 40;
       ctx.beginPath();
-      ctx.moveTo(1234 + i * 4, y0);
-      ctx.lineTo(1233 + i * 4, Math.min(1568, y0 + 13));
+      ctx.moveTo(cove.splashX - 4 + i * 4, y0);
+      ctx.lineTo(cove.splashX - 5 + i * 4, Math.min(cove.splashBotY, y0 + 13));
       ctx.stroke();
     }
     // Pulsing white spray ring where flume water hits cove
@@ -2013,7 +2033,7 @@
     ctx.strokeStyle = "rgba(244, 253, 255, 0.68)";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.ellipse(1238, 1568, splashR, splashR * 0.44, 0, 0, Math.PI * 2);
+    ctx.ellipse(cove.splashX, cove.splashBotY, splashR, splashR * 0.44, 0, 0, Math.PI * 2);
     ctx.stroke();
 
     // Gentle animated ripple/shimmer lines along West Brook & South Stream
@@ -2098,32 +2118,48 @@
     ctx.restore();
   }
 
-  // South Water Flume (1238, 1580) — Muse batch10 terrace_water_flume overhanging retaining wall into cove
+  // Mode-specific cove alignment: 03b preserves procedural cove; 04a aligns cleanly to painted plate
+  function getCoveLayout(mode = state.mode) {
+    if (mode === "04a") {
+      return {
+        flumeX: 1250, flumeY: 1574, flumeH: 124,
+        splashX: 1250, splashTopY: 1510, splashBotY: 1562,
+        boatX: 1218, boatY: 1606, boatH: 100,
+        shadowRx: 40, shadowRy: 12.5, shadowOy: -8,
+      };
+    }
+    return {
+      flumeX: 1238, flumeY: 1580, flumeH: 124,
+      splashX: 1238, splashTopY: 1516, splashBotY: 1568,
+      boatX: 1194, boatY: 1602, boatH: 122,
+      shadowRx: 48, shadowRy: 15, shadowOy: -10,
+    };
+  }
+
+  // South Water Flume — Muse batch10 terrace_water_flume overhanging retaining wall into cove
   function drawWaterFlume() {
     const img = assets.terraceWaterFlume;
     if (!img) return;
-    const x = 1238, y = 1580;
-    const h = 124;
-    const dw = img.width * (h / img.height);
+    const cove = getCoveLayout();
+    const dw = img.width * (cove.flumeH / img.height);
     ctx.save();
-    ctx.drawImage(img, x - dw * 0.5, y - h * 0.9688, dw, h);
+    ctx.drawImage(img, cove.flumeX - dw * 0.5, cove.flumeY - cove.flumeH * 0.9688, dw, cove.flumeH);
     ctx.restore();
   }
 
-  // South Boat Hull (1180, 1540 cove) — Muse batch10 terrace_boat_hull cradled cleanly in cove water
+  // South Boat Hull — Muse batch10 terrace_boat_hull cradled cleanly in cove water
   function drawBoatProw() {
     const img = assets.terraceBoatHull;
-    const x = 1194, y = 1602;
+    const cove = getCoveLayout();
     const bob = Math.sin(state.clock * 2.1) * 1.8;
     ctx.save();
-    ctx.translate(x, y + bob);
+    ctx.translate(cove.boatX, cove.boatY + bob);
     // Soft underwater shadow
     ctx.fillStyle = "rgba(28, 48, 56, 0.32)";
-    ctx.beginPath(); ctx.ellipse(2, -10, 48, 15, -0.15, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(2, cove.shadowOy, cove.shadowRx, cove.shadowRy, -0.15, 0, Math.PI * 2); ctx.fill();
     if (img) {
-      const h = 122;
-      const dw = img.width * (h / img.height);
-      ctx.drawImage(img, -dw * 0.5, -h * 0.9688, dw, h);
+      const dw = img.width * (cove.boatH / img.height);
+      ctx.drawImage(img, -dw * 0.5, -cove.boatH * 0.9688, dw, cove.boatH);
     }
     ctx.restore();
   }
@@ -2331,11 +2367,13 @@
       state.cam = clampCam(x, y);
     }
     syncHud();
+    if (state.started) draw();
   }
 
   function setHud(visible) {
     state.hudVisible = Boolean(visible);
     ui.hud.classList.toggle("hud-off", !state.hudVisible);
+    if (state.started) draw();
     return state.hudVisible;
   }
 
@@ -2370,6 +2408,7 @@
     }
     syncToolbarUI();
     syncHud();
+    if (state.started) draw();
     return state.mode;
   }
 
@@ -2378,28 +2417,45 @@
     state.bgCandidate = nextKey;
     if (state.mode === "04a") ensureBgLoaded(nextKey);
     syncToolbarUI();
+    if (state.started) draw();
     return state.bgCandidate;
   }
 
   function setCollisionOverlay(on) {
     state.collisionOverlay = Boolean(on);
     syncToolbarUI();
+    if (state.started) draw();
     return state.collisionOverlay;
   }
 
   function setShowPlayer(on) {
     state.showPlayer = Boolean(on);
     syncToolbarUI();
+    if (state.started) draw();
     return state.showPlayer;
+  }
+
+  function matchesKey(e, code, ch) {
+    if (e.code === code) return true;
+    return !e.ctrlKey && !e.metaKey && !e.altKey && typeof e.key === "string" && e.key.toLowerCase() === ch;
   }
 
   window.addEventListener("keydown", (e) => {
     keys.add(e.code);
     if (e.code === "Digit1" || e.code === "Numpad1") holdAttackKey = true;
     if (e.code === "Space") { e.preventDefault(); triggerDodge(); }
-    if (e.code === "KeyH" && !e.repeat) setHud(!state.hudVisible);
-    if (e.code === "KeyC" && !e.repeat && state.mode === "04a") setCollisionOverlay(!state.collisionOverlay);
-    if (e.code === "KeyP" && !e.repeat && state.mode === "04a") setShowPlayer(!state.showPlayer);
+    if (matchesKey(e, "KeyH", "h") && !e.repeat) {
+      e.preventDefault();
+      setHud(!state.hudVisible);
+    }
+    if (matchesKey(e, "KeyC", "c") && !e.repeat && state.mode === "04a") {
+      e.preventDefault();
+      setCollisionOverlay(!state.collisionOverlay);
+    }
+    if (matchesKey(e, "KeyP", "p") && !e.repeat && state.mode === "04a") {
+      e.preventDefault();
+      setShowPlayer(!state.showPlayer);
+    }
   });
   window.addEventListener("keyup", (e) => {
     keys.delete(e.code);
