@@ -80,6 +80,17 @@
     bridgeBackRail: ASSET_ROOT + "batch8/bridge_parts_b_back_rail.webp",
     bridgeFrontRail: ASSET_ROOT + "batch8/bridge_parts_b_front_rail.webp",
     bridgeLantern: ASSET_ROOT + "batch8/bridge_lantern_post_a.webp",
+    // Batch9 painterly grass tiles, props, pebbles & doll characters
+    grassPainterlySun: ASSET_ROOT + "batch9/grass_painterly_sun_a.webp",
+    grassPainterlyShade: ASSET_ROOT + "batch9/grass_painterly_shade_a.webp",
+    slatePebblesA: ASSET_ROOT + "batch9/slate_pebble_clusters_a.webp",
+    slatePebblesC: ASSET_ROOT + "batch9/slate_pebble_clusters_c.webp",
+    fenceBroken: ASSET_ROOT + "batch9/wooden_fence_broken_b.webp",
+    stump: ASSET_ROOT + "batch9/stump_a.webp",
+    logsA: ASSET_ROOT + "batch9/logs_a.webp",
+    logsB: ASSET_ROOT + "batch9/logs_b.webp",
+    playerDoll: ASSET_ROOT + "batch9/player_doll_v2_b.webp",
+    mielDoll: ASSET_ROOT + "batch9/companion_miel_v2_a.webp",
   };
 
   const WORLD_W = 1920;
@@ -185,6 +196,31 @@
     { type: "plant", img: "bush", x: 540, y: 764, h: 78, anchorY: 0.92, sway: 0.8 },
     { type: "plant", img: "leafLarge", x: 320, y: 814, h: 80, anchorY: 0.92, sway: 0.85 },
     { type: "plant", img: "fernFlower", x: 748, y: 862, h: 78, anchorY: 0.92, sway: 1.0 },
+
+    // Rustic boundary fences, stumps & woodcraft props (batch9, clear of all roads & onBridge)
+    { type: "fence", img: "fenceBroken", x: 362, y: 602, h: 72, anchorY: 0.9688, collide: { rx: 24, ry: 10, ox: 0, oy: -4 } },
+    { type: "fence", img: "fenceBroken", x: 598, y: 588, h: 72, anchorY: 0.9688, collide: { rx: 24, ry: 10, ox: 0, oy: -4 } },
+    { type: "fence", img: "fenceBroken", x: 584, y: 734, h: 72, anchorY: 0.9688, collide: { rx: 24, ry: 10, ox: 0, oy: -4 } },
+    { type: "fence", img: "fenceBroken", x: 1486, y: 520, h: 72, anchorY: 0.9688, collide: { rx: 24, ry: 10, ox: 0, oy: -4 } },
+
+    { type: "stump", img: "stump", x: 364, y: 576, h: 68, anchorY: 0.9688, collide: { rx: 22, ry: 10, ox: 0, oy: -4 } },
+    { type: "stump", img: "stump", x: 642, y: 448, h: 66, anchorY: 0.9688, collide: { rx: 20, ry: 10, ox: 0, oy: -4 } },
+    { type: "stump", img: "stump", x: 1376, y: 782, h: 70, anchorY: 0.9688, collide: { rx: 22, ry: 10, ox: 0, oy: -4 } },
+
+    { type: "logs", img: "logsB", x: 568, y: 522, h: 84, anchorY: 0.9688, collide: { rx: 24, ry: 10, ox: 0, oy: -4 } },
+    { type: "logs", img: "logsA", x: 1454, y: 462, h: 74, anchorY: 0.9688, collide: { rx: 22, ry: 10, ox: 0, oy: -4 } },
+    { type: "logs", img: "logsA", x: 1132, y: 372, h: 72, anchorY: 0.9688, collide: { rx: 22, ry: 10, ox: 0, oy: -4 } },
+
+    // Natural slate pebble clusters along road edges, riverbanks, boulders & stumps (9 subtle placements)
+    { type: "pebble", img: "slatePebblesA", x: 674, y: 608, h: 42, anchorY: 0.9688 },
+    { type: "pebble", img: "slatePebblesC", x: 704, y: 728, h: 40, anchorY: 0.9688 },
+    { type: "pebble", img: "slatePebblesA", x: 386, y: 594, h: 38, anchorY: 0.9688 },
+    { type: "pebble", img: "slatePebblesC", x: 478, y: 696, h: 38, anchorY: 0.9688 },
+    { type: "pebble", img: "slatePebblesA", x: 776, y: 476, h: 42, anchorY: 0.9688 },
+    { type: "pebble", img: "slatePebblesC", x: 1074, y: 722, h: 40, anchorY: 0.9688 },
+    { type: "pebble", img: "slatePebblesA", x: 1178, y: 598, h: 38, anchorY: 0.9688 },
+    { type: "pebble", img: "slatePebblesC", x: 1398, y: 512, h: 40, anchorY: 0.9688 },
+    { type: "pebble", img: "slatePebblesA", x: 1356, y: 796, h: 42, anchorY: 0.9688 },
   ];
 
   // Warm oil lanterns around the hut and bridge for twilight/night glow
@@ -405,56 +441,6 @@
     }
   }
 
-  function drawRoundedPebble(g, x, y, rx, ry, rot, rnd) {
-    // Contact AO beneath stone
-    g.save();
-    g.fillStyle = "rgba(38, 46, 62, 0.34)";
-    traceOrganicBlob(g, x + 1.4, y + 1.6, rx * 1.08, ry * 1.04, rot, 7, rnd, 0.14);
-    g.fill();
-
-    // Rounded slate-grey stone body (#6c7880)
-    traceOrganicBlob(g, x, y, rx, ry, rot, 8, rnd, 0.13);
-    g.fillStyle = rnd() > 0.4 ? "#6c7880" : "#64727c";
-    g.fill();
-    g.strokeStyle = "rgba(44, 54, 66, 0.36)";
-    g.lineWidth = 0.9;
-    g.stroke();
-
-    // Clip highlights & cool underside shadow inside stone silhouette
-    g.clip();
-    g.fillStyle = "rgba(182, 188, 180, 0.72)";
-    g.beginPath();
-    g.ellipse(x - rx * 0.26, y - ry * 0.28, rx * 0.68, ry * 0.52, rot, 0, Math.PI * 2);
-    g.fill();
-
-    g.fillStyle = "rgba(60, 75, 88, 0.80)";
-    g.beginPath();
-    g.ellipse(x + rx * 0.28, y + ry * 0.36, rx * 0.76, ry * 0.58, rot, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
-  }
-
-  function drawGrassSprout(g, x, y, scale, rnd) {
-    const blades = 3 + (rnd() > 0.45 ? 1 : 0);
-    g.save();
-    g.lineCap = "round";
-    for (let i = 0; i < blades; i++) {
-      const spread = (i - (blades - 1) * 0.5) * 0.42 + (rnd() - 0.5) * 0.14;
-      const len = (7 + rnd() * 5.5) * scale;
-      const tipX = x + Math.sin(spread) * len * 1.15;
-      const tipY = y - Math.cos(spread * 0.6) * len;
-      const ctrlX = x + Math.sin(spread) * len * 0.45;
-      const ctrlY = y - len * 0.65;
-      g.strokeStyle = i % 2 === 0 ? "#43635b" : (rnd() > 0.35 ? "#aebc78" : "#627d63");
-      g.lineWidth = (1.6 + rnd() * 0.6) * scale;
-      g.beginPath();
-      g.moveTo(x + (i - 1) * 1.6, y);
-      g.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
-      g.stroke();
-    }
-    g.restore();
-  }
-
   // Bake cohesive base terrain ONCE onto an offscreen canvas at terrainScale (default 1.5 px/U = Full HD crisp!)
   function bakeTerrain(assets, terrainScale = 1.5) {
     const c = document.createElement("canvas");
@@ -507,30 +493,65 @@
       drawPainterlyBlob(g, x, y, 85 + rnd() * 95, 52 + rnd() * 68, rnd() * Math.PI, 9, rnd, col, 0.28 + rnd() * 0.14, 18, 0.28);
     }
 
-    // 2. Primary meadow texture: broad-brush grassSoil (selected/grass_soil.webp) masked organically
-    stampMaskedTexture(g, assets.grassSoil, 0.64, 6, 40, 80, 0.72, (mg) => {
+    // 2. Primary meadow textures: broad-brush batch9 grassPainterlySun & grassPainterlyShade (2 layers each, no tiling seams)
+    const sunGrass = assets.grassPainterlySun || assets.grassSoil;
+    const shadeGrass = assets.grassPainterlyShade || assets.grassSoil;
+
+    stampMaskedTexture(g, sunGrass, 0.46, 7, 36, 68, 0.84, (mg) => {
       mg.save();
-      mg.filter = "blur(14px)";
-      mg.fillStyle = "rgba(255,255,255,0.72)";
-      for (const [pts, w] of [[ROAD_MAIN, 148], [ROAD_NORTH, 108], [ROAD_SOUTH, 118], [ROAD_WEST_HUT, 112]]) {
+      mg.filter = "blur(16px)";
+      mg.fillStyle = "rgba(255,255,255,0.86)";
+      for (const [pts, w] of [[ROAD_MAIN, 180], [ROAD_NORTH, 128], [ROAD_SOUTH, 136], [ROAD_WEST_HUT, 130]]) {
         mg.lineCap = "round"; mg.lineJoin = "round";
         mg.lineWidth = w; strokeSmoothPath(mg, pts); mg.stroke();
       }
       mg.restore();
-      drawPainterlyBlob(mg, 515, 500, 195, 138, 0.1, 10, rnd, "rgba(255,255,255,0.88)", 1, 16, 0.22);
-      drawPainterlyBlob(mg, 1286, 488, 225, 135, -0.08, 10, rnd, "rgba(255,255,255,0.86)", 1, 16, 0.22);
-      for (const p of PROPS) {
-        if (p.type === "tree") drawPainterlyBlob(mg, p.x, p.y + 4, 96, 66, rnd() * Math.PI, 8, rnd, "rgba(255,255,255,0.74)", 1, 12, 0.25);
-        else if (p.type === "boulder") drawPainterlyBlob(mg, p.x, p.y + 2, p.h * 0.85, p.h * 0.56, 0.2, 8, rnd, "rgba(255,255,255,0.68)", 1, 10, 0.22);
-      }
-      for (let i = 0; i < 16; i++) {
-        drawPainterlyBlob(mg, rnd() * WORLD_W, rnd() * WORLD_H, 95 + rnd() * 90, 62 + rnd() * 58, rnd() * Math.PI, 9, rnd, "rgba(255,255,255,0.46)", 1, 16, 0.26);
+      drawPainterlyBlob(mg, 640, 650, 310, 195, -0.10, 10, rnd, "rgba(255,255,255,0.94)", 1, 20, 0.22);
+      drawPainterlyBlob(mg, 340, 640, 230, 150, 0.14, 10, rnd, "rgba(255,255,255,0.86)", 1, 18, 0.24);
+      drawPainterlyBlob(mg, 515, 515, 200, 140, 0.08, 10, rnd, "rgba(255,255,255,0.88)", 1, 16, 0.22);
+      drawPainterlyBlob(mg, 1275, 645, 340, 205, -0.10, 10, rnd, "rgba(255,255,255,0.94)", 1, 20, 0.22);
+      drawPainterlyBlob(mg, 1265, 860, 210, 135, 0.20, 9, rnd, "rgba(255,255,255,0.74)", 1, 20, 0.24);
+    });
+    stampMaskedTexture(g, sunGrass, 0.72, -16, 310, 195, 0.44, (mg) => {
+      for (let i = 0; i < 14; i++) {
+        const x = 220 + rnd() * 1440;
+        const y = 390 + rnd() * 520;
+        drawPainterlyBlob(mg, x, y, 135 + rnd() * 105, 88 + rnd() * 68, rnd() * Math.PI, 9, rnd, "rgba(255,255,255,0.72)", 1, 22, 0.26);
       }
     });
-    stampMaskedTexture(g, assets.grassSoil, 0.90, -14, 310, 190, 0.34, (mg) => {
-      for (let i = 0; i < 14; i++) {
-        drawPainterlyBlob(mg, rnd() * WORLD_W, rnd() * WORLD_H, 135 + rnd() * 110, 88 + rnd() * 75, rnd() * Math.PI, 9, rnd, "rgba(255,255,255,0.62)", 1, 20, 0.28);
+
+    // Cool shaded & forest-edge painterly grass (2 layers at distinct scale & rotation)
+    stampMaskedTexture(g, shadeGrass, 0.48, -9, 124, 88, 0.84, (mg) => {
+      // Forest perimeter & north/south margin bands
+      drawPainterlyBlob(mg, 200, 240, 360, 260, 0.20, 10, rnd, "rgba(255,255,255,0.92)", 1, 24, 0.24);
+      drawPainterlyBlob(mg, 740, 240, 340, 230, -0.14, 10, rnd, "rgba(255,255,255,0.90)", 1, 24, 0.24);
+      drawPainterlyBlob(mg, 1280, 290, 330, 220, 0.08, 10, rnd, "rgba(255,255,255,0.88)", 1, 24, 0.24);
+      drawPainterlyBlob(mg, 1710, 300, 350, 260, -0.20, 10, rnd, "rgba(255,255,255,0.94)", 1, 24, 0.24);
+      drawPainterlyBlob(mg, 1750, 770, 290, 250, 0.16, 10, rnd, "rgba(255,255,255,0.88)", 1, 24, 0.24);
+      drawPainterlyBlob(mg, 260, 990, 370, 250, -0.16, 10, rnd, "rgba(255,255,255,0.92)", 1, 24, 0.24);
+      drawPainterlyBlob(mg, 620, 1040, 290, 195, 0.12, 10, rnd, "rgba(255,255,255,0.84)", 1, 24, 0.24);
+      drawPainterlyBlob(mg, 1650, 1050, 370, 250, 0.20, 10, rnd, "rgba(255,255,255,0.92)", 1, 24, 0.24);
+      // Tree & riverbank cool pools
+      for (const p of PROPS) {
+        if (p.type === "tree") drawPainterlyBlob(mg, p.x + 12, p.y + 8, 130, 88, rnd() * Math.PI, 9, rnd, "rgba(255,255,255,0.82)", 1, 18, 0.25);
+        else if (p.type === "stump") drawPainterlyBlob(mg, p.x, p.y + 2, 74, 50, 0.1, 8, rnd, "rgba(255,255,255,0.62)", 1, 14, 0.24);
       }
+      drawPainterlyBlob(mg, 910, 440, 180, 130, 0.05, 9, rnd, "rgba(255,255,255,0.68)", 1, 18, 0.24);
+      drawPainterlyBlob(mg, 930, 830, 185, 135, -0.08, 9, rnd, "rgba(255,255,255,0.68)", 1, 18, 0.24);
+    });
+    stampMaskedTexture(g, shadeGrass, 0.76, 18, 430, 260, 0.42, (mg) => {
+      for (let i = 0; i < 14; i++) {
+        const outer = i % 3 !== 0;
+        const x = outer ? (i % 2 === 0 ? rnd() * 440 : 1480 + rnd() * 440) : 440 + rnd() * 1040;
+        const y = outer ? rnd() * WORLD_H : (i % 2 === 0 ? rnd() * 410 : 830 + rnd() * 390);
+        drawPainterlyBlob(mg, x, y, 130 + rnd() * 105, 86 + rnd() * 68, rnd() * Math.PI, 9, rnd, "rgba(255,255,255,0.68)", 1, 22, 0.26);
+      }
+    });
+
+    // Subtle earthy transition only beneath hut & windmill bases
+    stampMaskedTexture(g, assets.grassSoil, 0.56, 6, 40, 80, 0.26, (mg) => {
+      drawPainterlyBlob(mg, 515, 505, 150, 96, 0.1, 9, rnd, "rgba(255,255,255,0.85)", 1, 16, 0.22);
+      drawPainterlyBlob(mg, 1286, 488, 175, 96, -0.08, 9, rnd, "rgba(255,255,255,0.85)", 1, 16, 0.22);
     });
 
     // 3. Organic dirt roads with inlets ("入り江"), grass peninsulas ("食い込み"), and grass islands ("草の小島")
@@ -616,13 +637,13 @@
     g.drawImage(roadPaint, 0, 0);
     g.restore();
 
-    // Re-kiss grass islands & peninsulas with grassSoil brushwork so edges blend naturally
-    stampMaskedTexture(g, assets.grassSoil, 0.56, 12, 90, 50, 0.76, (mg) => {
+    // Re-kiss grass islands & peninsulas with painterly sun-grass brushwork so edges blend naturally
+    stampMaskedTexture(g, sunGrass, 0.48, 12, 90, 50, 0.84, (mg) => {
       for (const [ix, iy, rx, ry, rot] of grassIslands) {
         drawPainterlyBlob(mg, ix, iy, rx + 5, ry + 4, rot, 8, rnd, "rgba(255,255,255,0.95)", 1, 3, 0.22);
       }
       for (const [px, py, rx, ry, rot] of grassPeninsulas) {
-        drawPainterlyBlob(mg, px, py, rx + 4, ry + 4, rot, 8, rnd, "rgba(255,255,255,0.85)", 1, 4, 0.22);
+        drawPainterlyBlob(mg, px, py, rx + 4, ry + 4, rot, 8, rnd, "rgba(255,255,255,0.88)", 1, 4, 0.22);
       }
     });
 
@@ -749,37 +770,22 @@
       } else if (p.type === "sign") {
         drawShadowEllipse(g, p.x + 9, p.y + 2, 26, 9, 0.24);
         drawShadowEllipse(g, p.x + 2, p.y, 14, 5, 0.38);
+      } else if (p.type === "fence") {
+        drawShadowEllipse(g, p.x + 9, p.y + 3, p.h * 0.46, p.h * 0.15, 0.24);
+        drawShadowEllipse(g, p.x + 2, p.y + 1, p.h * 0.34, p.h * 0.11, 0.38);
+      } else if (p.type === "stump") {
+        drawShadowEllipse(g, p.x + 10, p.y + 3, p.h * 0.48, p.h * 0.16, 0.24);
+        drawShadowEllipse(g, p.x + 2, p.y + 1, p.h * 0.36, p.h * 0.12, 0.40);
+      } else if (p.type === "logs") {
+        drawShadowEllipse(g, p.x + 11, p.y + 3, p.h * 0.48, p.h * 0.16, 0.24);
+        drawShadowEllipse(g, p.x + 2, p.y + 1, p.h * 0.36, p.h * 0.12, 0.40);
+      } else if (p.type === "pebble") {
+        drawShadowEllipse(g, p.x + 5, p.y + 2, p.h * 0.46, p.h * 0.16, 0.22);
+        drawShadowEllipse(g, p.x + 1, p.y + 0.5, p.h * 0.34, p.h * 0.12, 0.34);
       }
     }
 
-    // 8. Border-only rounded slate-grey pebble clusters (1 large + 1-2 small) & 3-4 leaf sprouts
-    const borderClusters = [
-      [412, 608], [472, 686], [568, 616], [610, 706],
-      [692, 622], [714, 718], [382, 766], [758, 468],
-      [1072, 606], [1078, 724], [1162, 526], [1198, 594],
-      [1242, 572], [1342, 532], [1164, 718], [1268, 712],
-      [1392, 658], [1446, 542], [1476, 676], [1228, 812],
-      [1338, 916], [1548, 604],
-    ];
-    for (const [cx, cy] of borderClusters) {
-      const sc = 0.88 + rnd() * 0.26;
-      const mainAng = (rnd() - 0.5) * 0.6;
-      drawRoundedPebble(g, cx, cy, 7.6 * sc, 5.1 * sc, mainAng, rnd);
-      const smallCount = 1 + (rnd() > 0.35 ? 1 : 0);
-      for (let s = 0; s < smallCount; s++) {
-        const ang = (s === 0 ? 0.5 : 2.3) + (rnd() - 0.5) * 0.7;
-        const dist = (8.5 + rnd() * 4.5) * sc;
-        drawRoundedPebble(g, cx + Math.cos(ang) * dist, cy + Math.sin(ang) * dist * 0.65, (3.6 + rnd() * 1.4) * sc, (2.5 + rnd() * 0.9) * sc, ang, rnd);
-      }
-      drawGrassSprout(g, cx - 7 * sc, cy + 2, sc, rnd);
-    }
-    // Additional understated 3-4 leaf sprouts on grass islands & roadside borders
-    for (const [ix, iy] of grassIslands) {
-      drawGrassSprout(g, ix - 3, iy + 1, 0.95, rnd);
-      drawGrassSprout(g, ix + 5, iy - 1, 0.80, rnd);
-    }
-
-    // 9. Bridge mossy stone abutments textured with stoneWallMoss
+    // 8. Bridge mossy stone abutments textured with stoneWallMoss
     drawAbutment(g, assets.stoneWallMoss, BRIDGE.xLeft - 14, BRIDGE.yTop - 4, 28, BRIDGE.yBottom - BRIDGE.yTop + 8);
     drawAbutment(g, assets.stoneWallMoss, BRIDGE.xRight - 14, BRIDGE.yTop - 4, 28, BRIDGE.yBottom - BRIDGE.yTop + 8);
 

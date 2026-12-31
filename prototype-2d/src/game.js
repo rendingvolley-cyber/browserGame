@@ -129,7 +129,7 @@
     },
     companion: {
       name: "ミエル", title: "ミエル・風の運び手", lv: 1,
-      x: 626, y: 618, dir: "se", joined: false,
+      x: 626, y: 618, dir: "se", joined: false, moving: false, walkTime: 0,
       attackCd: 0, healCd: 0, manualHealCd: 0, bob: 0,
     },
     enemies: [],
@@ -1308,6 +1308,10 @@
         if (!isBlocked(nx, c.y, 12)) c.x = nx;
         if (!isBlocked(c.x, ny, 12)) c.y = ny;
         c.dir = dx >= 0 ? (dy > 16 ? "se" : "ne") : (dy > 16 ? "sw" : "nw");
+        c.moving = true;
+        c.walkTime = (c.walkTime || 0) + dt * 7.2;
+      } else {
+        c.moving = false;
       }
       c.attackCd -= dt; c.healCd -= dt;
       if (c.healCd <= 0 && p.downTimer <= 0 && p.hp <= p.maxHp * 0.50) {
@@ -1542,31 +1546,70 @@
       wPat.setTransform(new DOMMatrix().translate(driftX, driftY).scale(0.62, 0.62));
       ctx.globalAlpha = 0.78; ctx.fillStyle = wPat; ctx.fillRect(680, 0, 440, WORLD_H);
 
-      wPat.setTransform(new DOMMatrix().translate(-driftX * 0.6 + 80, driftY * 1.35 + 90).scale(0.45, 0.45));
-      ctx.globalAlpha = 0.26; ctx.fillStyle = wPat; ctx.fillRect(680, 0, 440, WORLD_H);
+      ctx.save();
+      ctx.globalCompositeOperation = "multiply";
+      wPat.setTransform(new DOMMatrix().translate(-driftX * 0.7 + 96, driftY * 1.32 + 90).rotate(14).scale(0.46, 0.46));
+      ctx.globalAlpha = 0.30; ctx.fillStyle = wPat; ctx.fillRect(680, 0, 440, WORLD_H);
+      ctx.restore();
     }
 
-    // Center water depth gradient (lighter edges, deeper blue-green mid-channel)
+    // Center water depth gradient & gentle sunlit mid-channel sheen
     ctx.globalAlpha = 1;
     const depthGrad = ctx.createLinearGradient(780, 0, 1000, 0);
-    depthGrad.addColorStop(0, "rgba(74, 112, 104, 0.12)");
-    depthGrad.addColorStop(0.5, "rgba(24, 52, 60, 0.40)");
-    depthGrad.addColorStop(1, "rgba(74, 112, 104, 0.12)");
+    depthGrad.addColorStop(0, "rgba(74, 112, 104, 0.14)");
+    depthGrad.addColorStop(0.5, "rgba(20, 46, 56, 0.44)");
+    depthGrad.addColorStop(1, "rgba(74, 112, 104, 0.14)");
     ctx.fillStyle = depthGrad;
     ctx.fillRect(720, 0, 340, WORLD_H);
 
-    // Subtle soft shoreline foam shimmer & drifting surface ripples
-    ctx.globalAlpha = 0.30; ctx.strokeStyle = "#eef0dc"; ctx.lineWidth = 3.8; ctx.lineCap = "round";
+    // Subtle mid-stream watercolor light drift
+    ctx.save();
+    ctx.globalAlpha = 0.09;
+    ctx.strokeStyle = "#e8f0d8";
+    ctx.lineWidth = 22;
+    ctx.lineCap = "round";
+    ctx.setLineDash([48, 56]);
+    ctx.lineDashOffset = -state.combatClock * 16;
+    ctx.beginPath();
+    for (let y = -20; y <= WORLD_H + 20; y += 22) {
+      const wx = riverCenterX(y) + Math.sin(y * 0.02 + state.combatClock * 0.7) * 10 - 6;
+      if (y === -20) ctx.moveTo(wx, y); else ctx.lineTo(wx, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // Organic broken shoreline foam shimmer & drifting surface ripples
+    ctx.save();
+    ctx.strokeStyle = "#eef0dc";
+    ctx.lineCap = "round";
     for (const side of [-1, 1]) {
+      ctx.globalAlpha = 0.22;
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([16, 14, 8, 18]);
+      ctx.lineDashOffset = -state.combatClock * (side > 0 ? 13 : 11);
+      ctx.beginPath();
+      for (let y = 0; y <= WORLD_H; y += 16) {
+        const wave = Math.sin(y * 0.052 + state.combatClock * 1.8 + side * 1.7) * 3.2
+                   + Math.cos(y * 0.11 - state.combatClock * 0.9 + side) * 1.5;
+        const x = riverCenterX(y) + side * (riverHalfW(y) - 10) + wave;
+        if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.13;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([9, 24]);
+      ctx.lineDashOffset = -state.combatClock * 17 + side * 19;
       ctx.beginPath();
       for (let y = 0; y <= WORLD_H; y += 18) {
-        const wave = Math.sin(y * 0.045 + state.combatClock * 1.9 + side) * 3.5;
-        const x = riverCenterX(y) + side * (riverHalfW(y) - 9) + wave;
+        const wave = Math.cos(y * 0.06 + state.combatClock * 1.5 + side) * 2.8;
+        const x = riverCenterX(y) + side * (riverHalfW(y) - 17) + wave;
         if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.stroke();
     }
-    ctx.strokeStyle = "rgba(248, 250, 232, 0.34)"; ctx.lineWidth = 1.8;
+    ctx.restore();
+    ctx.strokeStyle = "rgba(248, 250, 232, 0.32)"; ctx.lineWidth = 1.8;
     for (let i = 0; i < 16; i++) {
       const yy = ((i * 84 + state.combatClock * 30) % (WORLD_H + 60)) - 30;
       const xx = riverCenterX(yy) + Math.sin(i * 2.3 + state.combatClock * 0.6) * (riverHalfW(yy) * 0.45);
@@ -1683,6 +1726,36 @@
 
   function drawPlayer() {
     const p = state.player;
+    const doll = assets.playerDoll;
+    ctx.save();
+    drawGroundContactShadow(p.x, p.y - 1, 17, 6, 0.24, 0.44);
+
+    if (doll) {
+      const h = 82, scale = h / doll.height, dw = doll.width * scale;
+      const flip = p.dir === "e" || (p.dir !== "w" && p.facing.includes("e"));
+      const breathPhase = state.combatClock * 2.4;
+      const bob = p.moving ? Math.abs(Math.sin(p.walkTime * Math.PI)) * 3.0 : Math.sin(breathPhase) * 0.9;
+      const tilt = p.moving ? Math.sin(p.walkTime * Math.PI) * 0.055 : 0;
+      const sy = p.moving ? 1 + Math.cos(p.walkTime * Math.PI * 2) * 0.025 : 1 + Math.sin(breathPhase) * 0.014;
+      const sx = 1 / Math.sqrt(sy);
+
+      ctx.translate(p.x, p.y - bob);
+      if (p.downTimer > 0) {
+        ctx.globalAlpha = 0.55;
+        ctx.rotate(0.32);
+      } else if (p.invuln > 0 && Math.floor(state.combatClock * 14) % 2 === 0) {
+        ctx.globalAlpha = 0.65;
+      }
+      if (flip) ctx.scale(-1, 1);
+      ctx.rotate(tilt + (p.attackAnim > 0 ? p.attackAnim * 0.45 : 0));
+      ctx.scale(sx, sy);
+      if (p.hurtFlash > 0) ctx.filter = "brightness(1.5)";
+      ctx.drawImage(doll, -dw * 0.5, -h * 0.9688, dw, h);
+      ctx.filter = "none";
+      ctx.restore();
+      return;
+    }
+
     let key = "p_idle_" + p.facing, flip = false;
     if (p.moving) {
       const frame = (Math.floor(p.walkTime) % 4) + 1;
@@ -1694,8 +1767,6 @@
     const img = assets[key] || assets.p_idle_se;
     const h = 74, scale = h / img.height, dw = img.width * scale;
     const breathe = p.moving ? Math.abs(Math.sin(p.walkTime * Math.PI * 0.5)) * 2.2 : Math.sin(state.combatClock * 2.4) * 1.2;
-    ctx.save();
-    drawGroundContactShadow(p.x, p.y - 1, 17, 6, 0.24, 0.44);
     ctx.translate(p.x, p.y - breathe);
     if (p.downTimer > 0) {
       ctx.globalAlpha = 0.55;
@@ -1713,18 +1784,41 @@
 
   function drawCompanion() {
     const c = state.companion;
-    const img = assets["npc_idle_" + c.dir] || assets.npc_idle_se;
-    const h = 77, scale = h / img.height, dw = img.width * scale, bob = Math.sin(c.bob) * 1.2;
+    const doll = assets.mielDoll;
     ctx.save();
     drawGroundContactShadow(c.x, c.y - 1, 17, 6, 0.24, 0.44);
-    ctx.drawImage(img, c.x - dw * 0.5, c.y - h * 0.955 - bob, dw, h);
+
+    let labelTop = c.y - 92;
+    if (doll) {
+      const h = 85, scale = h / doll.height, dw = doll.width * scale;
+      const flip = c.dir === "e" || c.dir === "se" || c.dir === "ne";
+      const bob = c.moving ? Math.abs(Math.sin(c.walkTime * Math.PI)) * 2.6 : Math.sin(c.bob) * 0.9;
+      const tilt = c.moving ? Math.sin(c.walkTime * Math.PI) * 0.048 : 0;
+      const sy = c.moving ? 1 + Math.cos(c.walkTime * Math.PI * 2) * 0.022 : 1 + Math.sin(c.bob) * 0.012;
+      const sx = 1 / Math.sqrt(sy);
+
+      ctx.save();
+      ctx.translate(c.x, c.y - bob);
+      if (flip) ctx.scale(-1, 1);
+      ctx.rotate(tilt);
+      ctx.scale(sx, sy);
+      ctx.drawImage(doll, -dw * 0.5, -h * 0.9688, dw, h);
+      ctx.restore();
+      labelTop = c.y - 98;
+    } else {
+      const img = assets["npc_idle_" + c.dir] || assets.npc_idle_se;
+      const h = 77, scale = h / img.height, dw = img.width * scale, bob = Math.sin(c.bob) * 1.2;
+      ctx.drawImage(img, c.x - dw * 0.5, c.y - h * 0.955 - bob, dw, h);
+      labelTop = c.y - h - 15;
+    }
+
     if (c.joined || Math.hypot(c.x - state.player.x, c.y - state.player.y) < 220) {
       ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
       ctx.fillStyle = "rgba(251,246,234,0.9)";
       const tw = ctx.measureText(c.name).width + 12;
       ctx.strokeStyle = "#3b2f26"; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.roundRect(c.x - tw / 2, c.y - h - 15, tw, 18, 3); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#342921"; ctx.fillText(c.name, c.x, c.y - h - 2);
+      ctx.beginPath(); ctx.roundRect(c.x - tw / 2, labelTop, tw, 18, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#342921"; ctx.fillText(c.name, c.x, labelTop + 13);
     }
     ctx.restore();
   }
