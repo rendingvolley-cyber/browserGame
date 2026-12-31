@@ -41,6 +41,7 @@
     atk: document.getElementById("stat-atk"),
     def: document.getElementById("stat-def"),
     copper: document.getElementById("stat-copper"),
+    potionCount: document.getElementById("slot-potion-count"),
     toasts: document.getElementById("toast-stack"),
     edgeInd: document.getElementById("edge-indicators"),
     saveInd: document.getElementById("save-indicator"),
@@ -115,8 +116,9 @@
       cds: [0, 0, 0, 0],
       dest: null,
       copper: 0, herbs: 0, jelly: 0,
+      potions: 0, weaponTier: 0, cardSlots: 1,
       cardsOwned: [],
-      equippedCard: null,
+      equippedCards: [],
     },
     companion: {
       name: "ミエル", title: "ミエル・風の運び手", lv: 1,
@@ -140,8 +142,11 @@
   };
 
   function getAtk() {
-    const c = state.player.equippedCard ? CARD_DEFS[state.player.equippedCard] : null;
-    return state.player.baseAtk + (c ? c.atk : 0);
+    let cardAtk = 0;
+    for (const cid of state.player.equippedCards) {
+      if (CARD_DEFS[cid]) cardAtk += CARD_DEFS[cid].atk;
+    }
+    return state.player.baseAtk + state.player.weaponTier * 6 + cardAtk;
   }
   function getDef() {
     return state.player.baseDef;
@@ -253,7 +258,8 @@
         mp: Math.floor(p.mp), maxMp: p.maxMp,
         baseAtk: p.baseAtk, baseDef: p.baseDef, gold: p.gold,
         copper: p.copper, herbs: p.herbs, jelly: p.jelly,
-        cardsOwned: [...p.cardsOwned], equippedCard: p.equippedCard,
+        potions: p.potions, weaponTier: p.weaponTier, cardSlots: p.cardSlots,
+        cardsOwned: [...p.cardsOwned], equippedCards: [...p.equippedCards],
       },
       companion: { joined: state.companion.joined, x: Math.round(state.companion.x), y: Math.round(state.companion.y) },
       quests: state.quests,
@@ -283,6 +289,18 @@
       Object.assign(state.player, d.player);
       state.player.cds = [0, 0, 0, 0];
       state.player.dest = null;
+      state.player.downTimer = 0;
+      state.player.potions = Number.isFinite(d.player.potions) ? Math.max(0, d.player.potions) : 0;
+      state.player.weaponTier = Number.isFinite(d.player.weaponTier) ? Math.max(0, Math.min(1, d.player.weaponTier)) : 0;
+      state.player.cardSlots = Number.isFinite(d.player.cardSlots) ? Math.max(1, Math.min(2, d.player.cardSlots)) : 1;
+      if (Array.isArray(d.player.equippedCards)) {
+        state.player.equippedCards = d.player.equippedCards.filter(id => CARD_DEFS[id]).slice(0, state.player.cardSlots);
+      } else if (d.player.equippedCard && CARD_DEFS[d.player.equippedCard]) {
+        state.player.equippedCards = [d.player.equippedCard];
+      } else {
+        state.player.equippedCards = [];
+      }
+      delete state.player.equippedCard;
       // Safety check: if saved position ended up blocked, recover to safe spawn
       if (isBlocked(state.player.x, state.player.y)) {
         state.player.x = 696; state.player.y = 668;
@@ -485,6 +503,7 @@
     if (e.code === "Digit2" && !e.repeat) { useSkill(1); return; }
     if (e.code === "Digit3" && !e.repeat) { useSkill(2); return; }
     if (e.code === "Digit4" && !e.repeat) { useSkill(3); return; }
+    if (e.code === "Digit5" && !e.repeat) { usePotion(); return; }
     if (e.code === "Space" && !e.repeat) { triggerDodge(); return; }
     keys.add(e.code);
     state.player.dest = null; // Clear click target when keyboard takes over
@@ -594,6 +613,7 @@
       if (state.paused) return;
       const s = btn.dataset.slot;
       if (s === "dodge") triggerDodge();
+      else if (s === "potion") usePotion();
       else useSkill(Number(s));
     };
   });
@@ -604,14 +624,32 @@
     ui.btnSound.textContent = window.AUDIO.muted ? "🔇" : "🔊";
   }
 
+  function usePotion() {
+    const p = state.player;
+    if (p.downTimer > 0) return;
+    if (p.potions <= 0) { toast("露草の霊薬がありません"); return; }
+    if (p.hp >= p.maxHp) { toast("HPはすでに満タンです"); return; }
+    p.potions--;
+    const heal = Math.round(p.maxHp * 0.55);
+    p.hp = Math.min(p.maxHp, p.hp + heal);
+    window.AUDIO.play("heal");
+    spawnRipple(p.x, p.y - 6, "#88d47c", 64);
+    addFloat(p.x, p.y - 64, `+${heal}`, "#3f8c35", 16);
+    addLog(`露草の霊薬で HP を ${heal} 回復しました（残り ${p.potions}）。`, "quest");
+    toast(`🧪 露草の霊薬を使用（HP +${heal}）`);
+    saveGame(false);
+    syncHud();
+  }
+
   function openBagModal() {
     window.AUDIO.unlock(); window.AUDIO.play("ui");
+    const p = state.player;
     ui.modalTitle.textContent = "持ち物・精霊カード";
-    const cardsHtml = state.player.cardsOwned.length === 0
+    const cardsHtml = p.cardsOwned.length === 0
       ? `<p style="color:#847262;">まだカードを持っていません。橋の東のスライムや露ボタルを浄化するとドロップすることがあります。</p>`
-      : `<div class="bag-grid">${state.player.cardsOwned.map(cid => {
+      : `<div class="bag-grid">${p.cardsOwned.map(cid => {
           const d = CARD_DEFS[cid];
-          const eq = state.player.equippedCard === cid;
+          const eq = p.equippedCards.includes(cid);
           return `<div class="bag-card rare">
             <strong>🃏 ${d.name}</strong>
             <p>${d.desc}</p>
@@ -619,20 +657,97 @@
           </div>`;
         }).join("")}</div>`;
     ui.modalBody.innerHTML = `
-      <p><strong>素材</strong>：銅鉱石 <strong>${state.player.copper}</strong> ／ 川辺の露草 <strong>${state.player.herbs}</strong> ／ 苔ゼリー <strong>${state.player.jelly}</strong></p>
+      <p><strong>素材</strong>：銅鉱石 <strong>${p.copper}</strong> ／ 川辺の露草 <strong>${p.herbs}</strong> ／ 苔ゼリー <strong>${p.jelly}</strong></p>
+      <p style="margin-top:4px;"><strong>装備</strong>：${p.weaponTier >= 1 ? "銅の刃 (ATK +6)" : "見習いの剣"} ／ <strong>露草の霊薬</strong>：<strong>${p.potions}</strong> 個 <button class="mini-btn" id="btn-bag-potion" ${p.potions <= 0 || p.hp >= p.maxHp || p.downTimer > 0 ? "disabled" : ""}>使う (HP 55%回復)</button></p>
       <hr style="margin:10px 0;border:none;border-top:1px dashed rgba(52,41,33,.3);" />
-      <p><strong>精霊カード</strong></p>
+      <p><strong>精霊カード</strong>（装着枠：<strong>${p.equippedCards.length}/${p.cardSlots}</strong>）</p>
       ${cardsHtml}
     `;
+    const potBtn = document.getElementById("btn-bag-potion");
+    if (potBtn) {
+      potBtn.onclick = () => {
+        usePotion();
+        openBagModal();
+      };
+    }
     ui.modalBody.querySelectorAll("[data-equip]").forEach(btn => {
       btn.onclick = () => {
         const cid = btn.dataset.equip;
-        state.player.equippedCard = state.player.equippedCard === cid ? null : cid;
+        const idx = p.equippedCards.indexOf(cid);
+        if (idx >= 0) {
+          p.equippedCards.splice(idx, 1);
+          toast("カードを外しました");
+        } else {
+          if (p.equippedCards.length >= p.cardSlots) p.equippedCards.shift();
+          p.equippedCards.push(cid);
+          toast(`🃏 ${CARD_DEFS[cid].name}を装着しました！`);
+        }
         window.AUDIO.play("ui");
-        toast(state.player.equippedCard ? `🃏 ${CARD_DEFS[cid].name}を装着しました！` : "カードを外しました");
         saveGame(false);
         openBagModal();
         syncHud();
+      };
+    });
+    ui.modal.classList.remove("hidden");
+  }
+
+  function openWorkshopModal(playSfx = true) {
+    if (playSfx) {
+      window.AUDIO.unlock();
+      window.AUDIO.play("ui");
+    }
+    setPaused(true, "workshop", false);
+    const p = state.player;
+    ui.modalTitle.textContent = "小屋の工房（安全クラフト）";
+    const canPotion = p.herbs >= 2 && p.jelly >= 1;
+    const canBlade = p.weaponTier < 1 && p.copper >= 5 && p.gold >= 100;
+    const canSlot = p.cardSlots < 2 && p.copper >= 3 && p.jelly >= 4 && p.gold >= 80;
+
+    ui.modalBody.innerHTML = `
+      <p><strong>所持</strong>：${p.gold} G ／ 銅鉱石 <strong>${p.copper}</strong> ／ 川辺の露草 <strong>${p.herbs}</strong> ／ 苔ゼリー <strong>${p.jelly}</strong></p>
+      <div class="bag-grid">
+        <div class="bag-card">
+          <strong>🧪 露草の霊薬（所持: ${p.potions}）</strong>
+          <p>HP 55% 回復（[5]キー・持ち物から使用）</p>
+          <p>必要：露草 2 ＋ 苔ゼリー 1</p>
+          <button class="mini-btn" data-craft="potion" ${canPotion ? "" : "disabled"}>調合する (+1)</button>
+        </div>
+        <div class="bag-card">
+          <strong>🗡 銅の刃（${p.weaponTier >= 1 ? "作成済み" : "ATK +6"}）</strong>
+          <p>攻撃力を永続 +6（最大1回）</p>
+          <p>必要：銅鉱石 5 ＋ 100 G</p>
+          <button class="mini-btn ${p.weaponTier >= 1 ? "off" : ""}" data-craft="blade" ${canBlade ? "" : "disabled"}>${p.weaponTier >= 1 ? "作成済み" : "鍛える"}</button>
+        </div>
+        <div class="bag-card">
+          <strong>🃏 カード枠拡張（${p.cardSlots}/2 枠）</strong>
+          <p>精霊カードの同時装着枠を 2枠へ拡張</p>
+          <p>必要：銅鉱石 3 ＋ 苔ゼリー 4 ＋ 80 G</p>
+          <button class="mini-btn ${p.cardSlots >= 2 ? "off" : ""}" data-craft="slot" ${canSlot ? "" : "disabled"}>${p.cardSlots >= 2 ? "拡張済み" : "拡張する"}</button>
+        </div>
+      </div>
+    `;
+    ui.modalBody.querySelectorAll("[data-craft]").forEach(btn => {
+      btn.onclick = () => {
+        const kind = btn.dataset.craft;
+        if (kind === "potion" && p.herbs >= 2 && p.jelly >= 1) {
+          p.herbs -= 2; p.jelly -= 1; p.potions++;
+          window.AUDIO.play("pickup");
+          toast("🧪 露草の霊薬を調合しました！");
+          addLog("工房で「露草の霊薬」を調合しました。", "loot");
+        } else if (kind === "blade" && p.weaponTier < 1 && p.copper >= 5 && p.gold >= 100) {
+          p.copper -= 5; p.gold -= 100; p.weaponTier = 1;
+          window.AUDIO.play("rare");
+          toast("🗡 銅の刃を鍛えました！（ATK +6）", "rare");
+          addLog("工房で「銅の刃」を作成！ ATK が +6 上がりました。", "quest");
+        } else if (kind === "slot" && p.cardSlots < 2 && p.copper >= 3 && p.jelly >= 4 && p.gold >= 80) {
+          p.copper -= 3; p.jelly -= 4; p.gold -= 80; p.cardSlots = 2;
+          window.AUDIO.play("rare");
+          toast("🃏 精霊カード装着枠が 2 枠になりました！", "rare");
+          addLog("工房で「カード枠拡張」を完了！ 2枚まで装着できます。", "quest");
+        }
+        saveGame(true);
+        syncHud();
+        openWorkshopModal(false);
       };
     });
     ui.modal.classList.remove("hidden");
@@ -765,9 +880,15 @@
         life: 0.42, maxLife: 0.42, color: e.type === "dew_wisp" ? "#9de0eb" : "#b8e08d", r: 3.5 + Math.random() * 2.5,
       });
     }
-    const card = state.player.equippedCard ? CARD_DEFS[state.player.equippedCard] : null;
-    if (card?.leech) state.player.hp = Math.min(state.player.maxHp, state.player.hp + card.leech);
-    if (card?.chain && Math.random() < 0.30) {
+    let totalLeech = 0;
+    let hasChain = false;
+    for (const cid of state.player.equippedCards) {
+      const card = CARD_DEFS[cid];
+      if (card?.leech) totalLeech += card.leech;
+      if (card?.chain) hasChain = true;
+    }
+    if (totalLeech > 0) state.player.hp = Math.min(state.player.maxHp, state.player.hp + totalLeech);
+    if (hasChain && Math.random() < 0.30) {
       const other = state.enemies.find(o => !o.dead && o.id !== e.id && Math.hypot(o.x - e.x, o.y - e.y) < 170);
       if (other) {
         state.slashes.push({ x: e.x, y: e.y - 24, tx: other.x, ty: other.y - 24, beam: true, t: 0, maxT: 0.2, color: "#9ee2f5" });
@@ -831,7 +952,9 @@
     if (state.player.downTimer > 0) return;
     const inter = state.nearestInteract;
     if (!inter) return;
-    if (inter.type === "npc") {
+    if (inter.type === "workshop") {
+      openWorkshopModal(true);
+    } else if (inter.type === "npc") {
       const c = state.companion;
       if (!c.joined) {
         c.joined = true;
@@ -1178,6 +1301,11 @@
       const d = Math.hypot(n.x - p.x, n.y - p.y);
       if (d < bestD) { best = { type: "node", label: `[F] ${n.name}を${n.kind === "herb" ? "採取" : "採掘"}する`, ref: n }; bestD = d; }
     }
+    const dHut = Math.hypot(520 - p.x, 520 - p.y);
+    if (p.downTimer <= 0 && dHut <= 90 && (!best || dHut < bestD)) {
+      best = { type: "workshop", label: "[F] 小屋の工房を使う" };
+      bestD = dHut;
+    }
     state.nearestInteract = best;
     syncHud();
   }
@@ -1194,6 +1322,7 @@
     ui.atk.textContent = getAtk();
     ui.def.textContent = getDef();
     ui.copper.textContent = p.copper;
+    if (ui.potionCount) ui.potionCount.textContent = p.potions;
 
     for (let i = 0; i < 4; i++) {
       const el = document.getElementById(`slot-cd-${i}`), cd = p.cds[i];

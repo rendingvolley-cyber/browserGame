@@ -455,6 +455,7 @@ html, body {
 }
 
 .skill-slot:hover { background: #fffdf7; }
+.skill-potion { width: 66px; background: #f6f3e4; }
 .skill-dodge { width: 56px; background: #ebe2ce; border-width: 1.5px; }
 
 .slot-key { position: absolute; top: 2px; left: 4px; font-size: 10px; color: var(--ink-soft); font-weight: 700; }
@@ -621,6 +622,11 @@ html, body {
 .mini-btn.off {
   background: var(--paper-warm);
   color: var(--ink);
+}
+
+.mini-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* Mobile touch layer (Astra §5: hidden on desktop mouse, compact on <= 500px height or touch) */
