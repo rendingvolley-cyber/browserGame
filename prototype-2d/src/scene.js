@@ -122,12 +122,10 @@
     { type: "hut", img: "hut", x: 515, y: 500, h: 352, anchorY: 0.90, collide: { rx: 112, ry: 50, ox: 0, oy: -38 }, fade: true },
     // Signpost right at the bridge west approach
     { type: "sign", img: "sign", x: 716, y: 604, h: 96, anchorY: 0.94, collide: { rx: 14, ry: 10, ox: 0, oy: -4 } },
-    // Cohesive terraced rocky outcrop beneath the east windmill (cliffLeft + cliff + cliffRight + moss stone terrace)
-    { type: "cliff", img: "cliffLeft", x: 1210, y: 480, h: 204, anchorY: 0.88, collide: { rx: 52, ry: 30, ox: 0, oy: -48 } },
-    { type: "cliff", img: "cliff", x: 1286, y: 484, h: 212, anchorY: 0.88, collide: { rx: 84, ry: 32, ox: 0, oy: -50 } },
-    { type: "cliff", img: "cliffRight", x: 1362, y: 486, h: 204, anchorY: 0.88, collide: { rx: 52, ry: 30, ox: 0, oy: -48 } },
-    // Windmill landmark crowning the east ridge (5.3x player; framed so roof eaves & blades read from bridge & start)
-    { type: "windmill", img: "tower", x: 1286, y: 462, h: 376, anchorY: 0.92, collide: { rx: 68, ry: 32, ox: 0, oy: -34 }, fade: true },
+    // Windmill landmark crowning the east meadow directly (removed blocky 3-piece cliff wall that obscured the tower!)
+    { type: "windmill", img: "tower", x: 1286, y: 472, h: 376, anchorY: 0.92, collide: { rx: 68, ry: 34, ox: 0, oy: -28 }, fade: true },
+    { type: "boulder", img: "boulders", x: 1158, y: 472, h: 92, anchorY: 0.90, collide: { rx: 38, ry: 18, ox: 0, oy: -10 } },
+    { type: "boulder", img: "boulders", x: 1404, y: 480, h: 96, anchorY: 0.90, collide: { rx: 40, ry: 19, ox: 0, oy: -10 } },
     // Flat stepping boulders along meadow edges & riverbank accents (clear of bridge!)
     { type: "flatStones", img: "flatStones", x: 636, y: 766, h: 66, anchorY: 0.86 },
     { type: "flatStones", img: "flatStones", x: 1142, y: 752, h: 64, anchorY: 0.86 },
@@ -637,20 +635,9 @@
     drawPainterlyBlob(g, 1270, 646, 165, 86, -0.08, 8, rnd, "rgba(244, 228, 190, 0.20)", 1, 16, 0.18);
     g.restore();
 
-    // 4. Cohesive east ridge stone-wall & cliff backing (bridges rock_left/front/right seamlessly)
-    stampMaskedTexture(g, assets.cliffSeamless, 0.36, 0, 1115, 340, 0.88, (mg) => {
-      mg.filter = "blur(10px)";
-      mg.fillStyle = "rgba(255,255,255,0.95)";
-      mg.beginPath();
-      mg.ellipse(1286, 448, 152, 58, 0, 0, Math.PI * 2);
-      mg.fill();
-    });
-    stampMaskedTexture(g, assets.stoneWallMoss, 0.28, 0, 1135, 448, 0.82, (mg) => {
-      mg.filter = "blur(7px)";
-      mg.fillStyle = "rgba(255,255,255,0.92)";
-      mg.beginPath();
-      mg.roundRect(1152, 464, 268, 38, 16);
-      mg.fill();
+    // 4. Subtle stone & mossy ground apron hugging the east windmill base (replaces blocky cliff pedestal)
+    stampMaskedTexture(g, assets.grassSoil, 0.54, -8, 1180, 410, 0.68, (mg) => {
+      drawPainterlyBlob(mg, 1286, 468, 152, 54, -0.04, 9, rnd, "rgba(255,255,255,0.92)", 1, 14, 0.24);
     });
 
     // 5. Riverbed depth gradient, undercut wet soil & masked watersideRock shoreline
