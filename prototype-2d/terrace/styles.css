@@ -232,6 +232,10 @@ html, body {
   top: 10px;
   right: 12px;
   pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
 }
 
 .hud-toolbar {
@@ -242,6 +246,19 @@ html, body {
   border: 1.5px solid var(--ink);
   padding: 4px 6px;
   box-shadow: var(--shadow);
+}
+
+.hud-modebar {
+  padding: 3px 6px;
+}
+
+.tool-btn.active {
+  background: var(--ink);
+  color: #fffaf0;
+}
+
+.tool-btn.hud-04a-only.is-hidden {
+  display: none;
 }
 
 .tool-btn,

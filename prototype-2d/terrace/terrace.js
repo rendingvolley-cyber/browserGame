@@ -62,6 +62,22 @@
     terraceFgFoliage: ASSET_ROOT + "batch10/terrace_fg_foliage.webp",
   };
 
+  // Option 2 Hybrid (TERRACE-04A) fixed F-view background plates (loaded lazily)
+  const F_VIEW_CAM = { x: 950, y: 1350 };
+  const F_VIEW_BOUNDS = {
+    xMin: F_VIEW_CAM.x - HALF_W,
+    xMax: F_VIEW_CAM.x + HALF_W,
+    yMin: F_VIEW_CAM.y - HALF_H,
+    yMax: F_VIEW_CAM.y + HALF_H,
+  };
+  const BG_CANDIDATES = {
+    layout: "./guides/terrace04a_layout.png",
+    a: ASSET_ROOT + "batch11/terrace04a_bg_a.webp",
+    b: ASSET_ROOT + "batch11/terrace04a_bg_b.webp",
+    c: ASSET_ROOT + "batch11/terrace04a_bg_c.webp",
+  };
+  const ACTIVE_04A_PROP_TYPES = new Set(["collection_tower", "hut", "cargo_sacks"]);
+
   // Key design landmarks (WORLD_AND_LEVEL_DESIGN.md exact U coordinates)
   const LANDMARKS = {
     A: { x: 400, y: 1510, label: "着き場 A" },
@@ -382,7 +398,14 @@
     return getZoneInfo(x, y).elev;
   }
 
-  function isWalkable(x, y, radius = 16) {
+  function activeProps(mode = "03b") {
+    if (mode === "04a") {
+      return PROPS.filter((p) => ACTIVE_04A_PROP_TYPES.has(p.type));
+    }
+    return PROPS;
+  }
+
+  function isWalkable(x, y, radius = 16, mode = (typeof state !== "undefined" ? state.mode : "03b")) {
     // Check center + cardinal perimeter samples so player cannot clip into cliff edges or water
     const probes = radius > 0
       ? [[x, y], [x - radius * 0.7, y], [x + radius * 0.7, y], [x, y - radius * 0.7], [x, y + radius * 0.7]]
@@ -390,7 +413,7 @@
     for (const [px, py] of probes) {
       if (!getZoneInfo(px, py).walkable) return false;
     }
-    for (const p of PROPS) {
+    for (const p of activeProps(mode)) {
       if (!p.collide) continue;
       const cx = p.x + (p.collide.ox || 0);
       const cy = p.y + (p.collide.oy || 0);
@@ -401,7 +424,7 @@
     return true;
   }
 
-  function canInteractAcross(x1, y1, x2, y2) {
+  function canInteractAcross(x1, y1, x2, y2, mode = (typeof state !== "undefined" ? state.mode : "03b")) {
     const z1 = getZoneInfo(x1, y1);
     const z2 = getZoneInfo(x2, y2);
     if (z1.elev === null || z2.elev === null) return false;
@@ -410,6 +433,7 @@
     // Also verify straight segment does not pass through cliff/wall or boulders
     const dist = Math.hypot(x2 - x1, y2 - y1);
     const steps = Math.max(2, Math.ceil(dist / 16));
+    const props = activeProps(mode);
     for (let i = 1; i < steps; i++) {
       const t = i / steps;
       const sx = x1 + (x2 - x1) * t;
@@ -418,7 +442,7 @@
       if (sz.zone === "cliff_north" || sz.zone === "wall_south" || sz.zone === "border" || sz.zone === "void") {
         return false;
       }
-      for (const p of PROPS) {
+      for (const p of props) {
         if (!p.collide || p.type === "sign") continue;
         const cx = p.x + (p.collide.ox || 0);
         const cy = p.y + (p.collide.oy || 0);
@@ -439,10 +463,12 @@
 
   // Export geometry helpers immediately for Node verification when loaded in non-DOM test contexts
   global.__TERRACE_GEO__ = {
-    WORLD_W, WORLD_H, LANDMARKS, PROPS, MANIFEST,
+    WORLD_W, WORLD_H, VIEW_W, VIEW_H, LANDMARKS, PROPS, MANIFEST,
+    BG_CANDIDATES, F_VIEW_CAM, F_VIEW_BOUNDS, ACTIVE_04A_PROP_TYPES,
     NORTH_STAIR, SOUTH_STAIR, SOUTH_FORD, WEST_BRIDGE,
     northCliffBaseY, northCliffTopY, southWallTopY, southWallBaseY,
-    getZoneInfo, getElevation, isWalkable, canInteractAcross, isInSafeZone,
+    westBrookCenterX, westBrookHalfW, southStreamCenterX, isInSouthWater,
+    activeProps, getZoneInfo, getElevation, isWalkable, canInteractAcross, isInSafeZone,
   };
 
   if (typeof document === "undefined" || !document.getElementById("game-canvas")) {
@@ -466,21 +492,41 @@
     hpFill: document.getElementById("hud-hp-fill"),
     hpText: document.getElementById("hud-hp-text"),
     btnHud: document.getElementById("btn-hud-toggle"),
+    btnCollision: document.getElementById("btn-collision-toggle"),
+    btnPlayer: document.getElementById("btn-player-toggle"),
+    modeBtns: Array.from(document.querySelectorAll("[data-mode]")),
+    o4aOnlyBtns: Array.from(document.querySelectorAll(".hud-04a-only")),
     cdAttack: document.getElementById("cd-attack"),
     cdDodge: document.getElementById("cd-dodge"),
   };
 
+  const urlParams = (typeof location !== "undefined" && location.search)
+    ? new URLSearchParams(location.search)
+    : new URLSearchParams();
+  const paramMode = urlParams.get("mode");
+  const paramBg = urlParams.get("bg");
+  const initialBg = (paramBg && ["none", "layout", "a", "b", "c"].includes(paramBg)) ? paramBg : "layout";
+  const initialMode = (paramMode === "04a" || paramMode === "03b")
+    ? paramMode
+    : (paramBg && ["none", "layout", "a", "b", "c"].includes(paramBg) ? "04a" : "03b");
+
   const display = { cssW: VIEW_W, cssH: VIEW_H, bufW: VIEW_W, bufH: VIEW_H, dpr: 1, scale: 1 };
   const assets = {};
+  const bgCache = {};
   let terrainCanvas = null;
+  let collisionOverlayCanvas = null;
   let paperPattern = null;
 
   const state = {
     started: false,
+    mode: initialMode,
+    bgCandidate: initialBg,
+    collisionOverlay: false,
+    showPlayer: true,
     hudVisible: true,
     clock: 0,
     sailAngle: 0,
-    cam: { x: LANDMARKS.A.x, y: LANDMARKS.A.y },
+    cam: initialMode === "04a" ? { x: F_VIEW_CAM.x, y: F_VIEW_CAM.y } : { x: LANDMARKS.A.x, y: LANDMARKS.A.y },
     player: {
       x: LANDMARKS.A.x,
       y: LANDMARKS.A.y,
@@ -1450,14 +1496,24 @@
       let moved = false;
       if (isWalkable(nx, p.y, 16)) { p.x = nx; moved = true; }
       if (isWalkable(p.x, ny, 16)) { p.y = ny; moved = true; }
+      if (state.mode === "04a") {
+        p.x = clamp(p.x, F_VIEW_BOUNDS.xMin + 18, F_VIEW_BOUNDS.xMax - 18);
+        p.y = clamp(p.y, F_VIEW_BOUNDS.yMin + 18, F_VIEW_BOUNDS.yMax - 18);
+      }
       if (!moved && p.dest) p.dest = null;
     }
 
-    // Smooth camera follow clamped inside WORLD
-    const targetCam = clampCam(p.x, p.y);
-    const camLerp = 1 - Math.exp(-8.5 * dt);
-    state.cam.x += (targetCam.x - state.cam.x) * camLerp;
-    state.cam.y += (targetCam.y - state.cam.y) * camLerp;
+    if (state.mode === "04a") {
+      state.cam.x = F_VIEW_CAM.x;
+      state.cam.y = F_VIEW_CAM.y;
+      updatePropFades04A(dt);
+    } else {
+      // Smooth camera follow clamped inside WORLD
+      const targetCam = clampCam(p.x, p.y);
+      const camLerp = 1 - Math.exp(-8.5 * dt);
+      state.cam.x += (targetCam.x - state.cam.x) * camLerp;
+      state.cam.y += (targetCam.y - state.cam.y) * camLerp;
+    }
 
     // Courier idle bob at A
     state.courier.bob += dt * 2.4;
@@ -1538,7 +1594,7 @@
       const z = getZoneInfo(pr.x, pr.y);
       let blocked = z.zone === "cliff_north" || z.zone === "wall_south" || z.zone === "void";
       if (!blocked) {
-        for (const prop of PROPS) {
+        for (const prop of activeProps(state.mode)) {
           if (!prop.collide || prop.type === "sign") continue;
           const cx = prop.x + (prop.collide.ox || 0);
           const cy = prop.y + (prop.collide.oy || 0);
@@ -1624,11 +1680,215 @@
   // ---------------------------------------------------------------------------
   // Rendering (Canvas 2D Hand-Painted Landmarks + Muse Sprites + Y-Sorted Depth)
   // ---------------------------------------------------------------------------
+  function ensureBgLoaded(key) {
+    if (!key || key === "none" || !BG_CANDIDATES[key]) return null;
+    if (bgCache[key]) return bgCache[key];
+    const entry = { img: new Image(), status: "loading" };
+    bgCache[key] = entry;
+    entry.img.onload = () => { entry.status = "ready"; };
+    entry.img.onerror = () => {
+      entry.status = "error";
+      if (key !== "layout") ensureBgLoaded("layout");
+    };
+    entry.img.src = BG_CANDIDATES[key];
+    return entry;
+  }
+
+  function getActiveBgImage() {
+    if (state.bgCandidate === "none") return null;
+    const entry = ensureBgLoaded(state.bgCandidate);
+    if (entry && entry.status === "ready") return entry.img;
+    if (state.bgCandidate !== "layout") {
+      const fb = ensureBgLoaded("layout");
+      if (fb && fb.status === "ready") return fb.img;
+    }
+    return null;
+  }
+
+  function updatePropFades04A(dt) {
+    const H = 12; // 12 U hysteresis
+    for (const p of activeProps("04a")) {
+      if (!p.fade) continue;
+      const img = assets[p.img];
+      const dw = img ? img.width * (p.h / img.height) : p.h;
+      const dh = p.h;
+      const halfSpan = dw * 0.42;
+      const topSpan = dh * 0.9;
+      const px = state.player.x;
+      const py = state.player.y;
+      if (p._occluding) {
+        if (py >= p.y - 6 + H || Math.abs(px - p.x) >= halfSpan + H || (p.y - py) >= topSpan + H) {
+          p._occluding = false;
+        }
+      } else {
+        if (py < p.y - 6 && Math.abs(px - p.x) < halfSpan && (p.y - py) < topSpan) {
+          p._occluding = true;
+        }
+      }
+      const targetAlpha = (state.showPlayer && p._occluding) ? 0.35 : 1.0;
+      if (p._fadeAlpha === undefined) p._fadeAlpha = 1.0;
+      if (p._fadeAlpha > targetAlpha) {
+        p._fadeAlpha = Math.max(targetAlpha, p._fadeAlpha - (0.65 / 0.20) * dt);
+      } else if (p._fadeAlpha < targetAlpha) {
+        p._fadeAlpha = Math.min(targetAlpha, p._fadeAlpha + (0.65 / 0.12) * dt);
+      }
+    }
+  }
+
+  function buildCollisionOverlayCanvas() {
+    if (collisionOverlayCanvas) return collisionOverlayCanvas;
+    const oc = document.createElement("canvas");
+    oc.width = VIEW_W;
+    oc.height = VIEW_H;
+    const og = oc.getContext("2d");
+    const imgData = og.createImageData(VIEW_W, VIEW_H);
+    const data = imgData.data;
+
+    for (let sy = 0; sy < VIEW_H; sy++) {
+      const wy = F_VIEW_BOUNDS.yMin + sy;
+      for (let sx = 0; sx < VIEW_W; sx++) {
+        const wx = F_VIEW_BOUNDS.xMin + sx;
+        const zi = getZoneInfo(wx, wy);
+        let r = 160, g = 70, b = 62, a = 150;
+        if (zi.zone === "water_brook" || zi.zone === "water_south") {
+          r = 52; g = 138; b = 212; a = 175;
+        } else if (zi.zone === "stair_north" || zi.zone === "stair_south") {
+          r = 236; g = 178; b = 60; a = 175;
+        } else if (isWalkable(wx, wy, 16, "04a")) {
+          r = 128; g = 218; b = 92; a = 130;
+        } else if (isWalkable(wx, wy, 0, "04a")) {
+          r = 54; g = 148; b = 68; a = 155;
+        }
+        const idx = (sy * VIEW_W + sx) * 4;
+        data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = a;
+      }
+    }
+    og.putImageData(imgData, 0, 0);
+
+    // Outline active 04A prop collision ellipses & key landmarks
+    og.save();
+    og.translate(-F_VIEW_BOUNDS.xMin, -F_VIEW_BOUNDS.yMin);
+    for (const p of activeProps("04a")) {
+      if (!p.collide) continue;
+      const cx = p.x + (p.collide.ox || 0);
+      const cy = p.y + (p.collide.oy || 0);
+      og.strokeStyle = "#fff4b8";
+      og.lineWidth = 2;
+      og.beginPath();
+      og.ellipse(cx, cy, p.collide.rx, p.collide.ry, 0, 0, Math.PI * 2);
+      og.stroke();
+    }
+    for (const [label, pt] of [["F(950,1350)", LANDMARKS.F], ["T(1380,1370)", LANDMARKS.T]]) {
+      og.strokeStyle = "#ffffff";
+      og.lineWidth = 1.6;
+      og.beginPath();
+      og.moveTo(pt.x - 10, pt.y); og.lineTo(pt.x + 10, pt.y);
+      og.moveTo(pt.x, pt.y - 10); og.lineTo(pt.x, pt.y + 10);
+      og.stroke();
+      og.font = "bold 11px monospace";
+      og.fillStyle = "#ffffff";
+      og.fillText(label, pt.x + 12, pt.y - 4);
+    }
+    og.restore();
+
+    collisionOverlayCanvas = oc;
+    return oc;
+  }
+
   function draw() {
     ctx.save();
     ctx.setTransform(display.bufW / VIEW_W, 0, 0, display.bufH / VIEW_H, 0, 0);
     ctx.clearRect(0, 0, VIEW_W, VIEW_H);
 
+    if (state.mode === "04a") {
+      draw04A();
+    } else {
+      draw03B();
+    }
+    ctx.restore();
+  }
+
+  function draw04A() {
+    // L1: Integrated hand-painted plate drawn directly at main canvas resolution (preserves native 1920x1080)
+    const bgImg = getActiveBgImage();
+    if (bgImg) {
+      ctx.drawImage(bgImg, 0, 0, VIEW_W, VIEW_H);
+    } else {
+      ctx.fillStyle = state.bgCandidate === "none" ? "#efe7d3" : "#e5dcc5";
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    }
+
+    const camLeft = F_VIEW_CAM.x - HALF_W;
+    const camTop = F_VIEW_CAM.y - HALF_H;
+
+    ctx.save();
+    ctx.translate(-camLeft, -camTop);
+
+    // L2: Contact shadows under active 04A structures
+    for (const p of activeProps("04a")) {
+      if (p.type === "collection_tower") {
+        drawContactShadow(ctx, p.x + 2, p.y + 2, 74, 24, 0.36);
+        drawContactShadow(ctx, p.x + 18, p.y + 8, 92, 30, 0.20);
+      } else if (p.type === "hut") {
+        drawContactShadow(ctx, p.x + 2, p.y + 2, 114, 38, 0.34);
+      } else if (p.type === "cargo_sacks") {
+        drawContactShadow(ctx, p.x + 6, p.y + 3, 28, 10, 0.28);
+      }
+    }
+
+    // L3: Animated water ripples, shimmer & flume spray
+    drawAnimatedWaterDetails();
+
+    // L4: Y-sorted active dynamic/occluding objects
+    const drawList = [];
+    activeProps("04a").forEach((p, idx) => drawList.push({ y: p.y, id: idx, fn: () => drawProp(p) }));
+    drawList.push({ y: LANDMARKS.WIND_BANNER.y, id: 5001, fn: drawWindBanner });
+    drawList.push({ y: 1580, id: 5002, fn: drawWaterFlume });
+    drawList.push({ y: 1602, id: 5003, fn: drawBoatProw });
+    drawList.push({ y: state.courier.y, id: 6000, fn: drawCourier });
+    if (state.showPlayer) {
+      drawList.push({ y: state.player.y, id: 8000, fn: drawPlayer });
+    }
+    drawList.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.id - b.id));
+    for (const item of drawList) item.fn();
+
+    for (const s of state.slashes) {
+      const p = s.t / s.maxT;
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      ctx.strokeStyle = `rgba(255, 246, 214, ${(1 - p) * 0.9})`;
+      ctx.lineWidth = 6 * (1 - p * 0.4);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(0, 0, 48 + p * 18, -0.75, 0.75);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const m of state.motes) {
+      ctx.fillStyle = "rgba(255, 250, 232, 0.40)";
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore(); // world space
+
+    // L5: Subtle 4-corner foreground foliage
+    drawForegroundFoliage();
+
+    // Optional live collision & elevation overlay ([C])
+    if (state.collisionOverlay) {
+      ctx.save();
+      ctx.globalAlpha = 0.56;
+      ctx.drawImage(buildCollisionOverlayCanvas(), 0, 0, VIEW_W, VIEW_H);
+      ctx.restore();
+    }
+  }
+
+  function draw03B() {
+    if (!terrainCanvas) terrainCanvas = bakeTerrain();
     const camLeft = state.cam.x - HALF_W;
     const camTop = state.cam.y - HALF_H;
 
@@ -1731,8 +1991,6 @@
     vig.addColorStop(1, "rgba(52, 42, 32, 0.18)");
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-
-    ctx.restore();
   }
 
   function drawAnimatedWaterDetails() {
@@ -1943,8 +2201,12 @@
     if (right < state.cam.x - HALF_W || left > state.cam.x + HALF_W || bot < state.cam.y - HALF_H || top > state.cam.y + HALF_H) return;
 
     let alpha = 1;
-    if (p.fade && state.player.y < p.y - 6 && Math.abs(state.player.x - p.x) < dw * 0.42 && p.y - state.player.y < dh * 0.9) {
-      alpha = 0.56;
+    if (p.fade) {
+      if (state.mode === "04a") {
+        alpha = p._fadeAlpha !== undefined ? p._fadeAlpha : 1;
+      } else if (state.player.y < p.y - 6 && Math.abs(state.player.x - p.x) < dw * 0.42 && p.y - state.player.y < dh * 0.9) {
+        alpha = 0.56;
+      }
     }
 
     ctx.save();
@@ -2061,7 +2323,13 @@
     state.player.x = x;
     state.player.y = y;
     state.player.dest = null;
-    state.cam = clampCam(x, y);
+    if (state.mode === "04a") {
+      state.player.x = clamp(state.player.x, F_VIEW_BOUNDS.xMin + 18, F_VIEW_BOUNDS.xMax - 18);
+      state.player.y = clamp(state.player.y, F_VIEW_BOUNDS.yMin + 18, F_VIEW_BOUNDS.yMax - 18);
+      state.cam = { x: F_VIEW_CAM.x, y: F_VIEW_CAM.y };
+    } else {
+      state.cam = clampCam(x, y);
+    }
     syncHud();
   }
 
@@ -2071,11 +2339,67 @@
     return state.hudVisible;
   }
 
+  function syncToolbarUI() {
+    for (const btn of ui.modeBtns) {
+      const m = btn.getAttribute("data-mode");
+      const b = btn.getAttribute("data-bg");
+      const active = m === "03b" ? state.mode === "03b" : (state.mode === "04a" && b === state.bgCandidate);
+      btn.classList.toggle("active", active);
+    }
+    for (const btn of ui.o4aOnlyBtns) {
+      btn.classList.toggle("is-hidden", state.mode !== "04a");
+    }
+    if (ui.btnCollision) ui.btnCollision.classList.toggle("active", state.mode === "04a" && state.collisionOverlay);
+    if (ui.btnPlayer) ui.btnPlayer.classList.toggle("active", state.mode === "04a" && state.showPlayer);
+  }
+
+  function setMode(mode) {
+    const nextMode = mode === "04a" ? "04a" : "03b";
+    state.mode = nextMode;
+    if (nextMode === "04a") {
+      ensureBgLoaded(state.bgCandidate);
+      if (state.player.x < F_VIEW_BOUNDS.xMin + 18 || state.player.x > F_VIEW_BOUNDS.xMax - 18 ||
+          state.player.y < F_VIEW_BOUNDS.yMin + 18 || state.player.y > F_VIEW_BOUNDS.yMax - 18) {
+        goTo(LANDMARKS.F.x, LANDMARKS.F.y);
+      } else {
+        state.cam = { x: F_VIEW_CAM.x, y: F_VIEW_CAM.y };
+      }
+    } else {
+      if (!terrainCanvas) terrainCanvas = bakeTerrain();
+      state.cam = clampCam(state.player.x, state.player.y);
+    }
+    syncToolbarUI();
+    syncHud();
+    return state.mode;
+  }
+
+  function setBgCandidate(key) {
+    const nextKey = (key === "none" || BG_CANDIDATES[key]) ? key : "layout";
+    state.bgCandidate = nextKey;
+    if (state.mode === "04a") ensureBgLoaded(nextKey);
+    syncToolbarUI();
+    return state.bgCandidate;
+  }
+
+  function setCollisionOverlay(on) {
+    state.collisionOverlay = Boolean(on);
+    syncToolbarUI();
+    return state.collisionOverlay;
+  }
+
+  function setShowPlayer(on) {
+    state.showPlayer = Boolean(on);
+    syncToolbarUI();
+    return state.showPlayer;
+  }
+
   window.addEventListener("keydown", (e) => {
     keys.add(e.code);
     if (e.code === "Digit1" || e.code === "Numpad1") holdAttackKey = true;
     if (e.code === "Space") { e.preventDefault(); triggerDodge(); }
     if (e.code === "KeyH" && !e.repeat) setHud(!state.hudVisible);
+    if (e.code === "KeyC" && !e.repeat && state.mode === "04a") setCollisionOverlay(!state.collisionOverlay);
+    if (e.code === "KeyP" && !e.repeat && state.mode === "04a") setShowPlayer(!state.showPlayer);
   });
   window.addEventListener("keyup", (e) => {
     keys.delete(e.code);
@@ -2097,10 +2421,24 @@
     });
   });
   ui.btnHud.addEventListener("click", () => setHud(!state.hudVisible));
+  for (const btn of ui.modeBtns) {
+    btn.addEventListener("click", () => {
+      const m = btn.getAttribute("data-mode");
+      const b = btn.getAttribute("data-bg");
+      if (b) setBgCandidate(b);
+      setMode(m);
+    });
+  }
+  if (ui.btnCollision) ui.btnCollision.addEventListener("click", () => setCollisionOverlay(!state.collisionOverlay));
+  if (ui.btnPlayer) ui.btnPlayer.addEventListener("click", () => setShowPlayer(!state.showPlayer));
 
   window.__TERRACE_TEST__ = {
     goTo,
     setHud,
+    setMode,
+    setBgCandidate,
+    setCollisionOverlay,
+    setShowPlayer,
     getElevation,
     isWalkable,
     canInteractAcross,
@@ -2108,6 +2446,10 @@
       const p = state.player;
       const z = getZoneInfo(p.x, p.y);
       return {
+        mode: state.mode,
+        bgCandidate: state.bgCandidate,
+        collisionOverlay: state.collisionOverlay,
+        showPlayer: state.showPlayer,
         player: { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, elev: z.elev, zone: z.zone, hp: p.hp, maxHp: p.maxHp },
         cam: { x: Math.round(state.cam.x * 10) / 10, y: Math.round(state.cam.y * 10) / 10 },
         hudVisible: state.hudVisible,
@@ -2141,17 +2483,27 @@
   }
 
   updateLayout();
+  syncToolbarUI();
   window.addEventListener("resize", updateLayout);
 
   loadAll((pct) => {
     ui.loadFill.style.width = `${Math.round(pct * 100)}%`;
   }).then(() => {
-    ui.loadText.textContent = "水彩地形を焼き付けています…";
-    terrainCanvas = bakeTerrain();
-    paperPattern = ctx.createPattern(createPaperCanvas(), "repeat");
-    if (paperPattern) paperPattern.setTransform(new DOMMatrix().scale(1.6, 1.6));
+    if (state.mode === "04a") {
+      ui.loadText.textContent = "ハイブリッド背景を準備しています…";
+      ensureBgLoaded(state.bgCandidate);
+    } else {
+      ui.loadText.textContent = "水彩地形を焼き付けています…";
+      terrainCanvas = bakeTerrain();
+      paperPattern = ctx.createPattern(createPaperCanvas(), "repeat");
+      if (paperPattern) paperPattern.setTransform(new DOMMatrix().scale(1.6, 1.6));
+    }
     spawnInitialEntities();
-    goTo(LANDMARKS.A.x, LANDMARKS.A.y);
+    if (state.mode === "04a") {
+      goTo(LANDMARKS.F.x, LANDMARKS.F.y);
+    } else {
+      goTo(LANDMARKS.A.x, LANDMARKS.A.y);
+    }
     state.started = true;
     ui.veil.classList.add("fade");
     setTimeout(() => ui.veil.classList.add("hidden"), 400);
