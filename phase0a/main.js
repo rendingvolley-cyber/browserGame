@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {loadCourierRig} from './courier-rig.js';
+import {paintedShadow} from './painted-shadows.js';
 import {loadPaintedCourier} from './painted-courier.js';
 import {loadEnvironment} from './environment-art.js';
 import {SoftwareRenderer} from './software-renderer.js';
@@ -156,6 +157,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
      const spr=paintProp(map,t.x,ground(t.x,t.z)+.02,t.z,h,0);
      spr.material.color.setHex(0xf3eddb);
      t.painted=spr;t.fade=-1;t.trunkFade=-1;
+     t.softShadow=paintedShadow(scene,ground,map,t.x,t.z,h*map.image.width/map.image.height*.81,h*.64,.32);
    }
    // Moss-covered rock groups and water-edge plants replace the uniformly spaced grey eggs.
    for(const [i,r] of riverRocks.entries()){
@@ -166,10 +168,10 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
       paintProp(map,x,y+.015,z,h,0);
       if(i%3===1){const plant=art.banks[i%11===0?0:i%2?1:2];paintProp(plant,x+Math.sign(x)*.19,y+.01,z+.36,.46+r.s*.48,0);}
    }
-   view.dataset.environment='muse-batch2-candidate';
+   view.dataset.environment='muse-batch2-candidate';view.dataset.propShadow='alpha-draped-candidate';
 
  }
- function shadowProxy(o){if(!o.isMesh)return;const m=o.material.clone();m.colorWrite=false;m.depthWrite=false;o.material=m;o.receiveShadow=false;}
+ function shadowProxy(o){if(!o.isMesh)return;const m=o.material.clone();m.colorWrite=false;m.depthWrite=false;o.material=m;o.receiveShadow=false;o.castShadow=false;}
  view.dataset.museProps='loading';
  if(!software){
   const loader=new T.TextureLoader();
@@ -178,6 +180,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
    environment=art;applyEnvironment(art);
    mill.traverse(shadowProxy);
    paintProp(t.tower,12,ground(12,-8),-8,4.8);
+   paintedShadow(scene,ground,t.tower,12,-8,3.3,4.1,.31);
    const hub=new T.Vector3(12,ground(12,-8)+4.2,-8).addScaledVector(viewOffset,1.45);
    paintedBlades=paintProp(t.blades,hub.x,hub.y,hub.z,4.1,.50);
    makeMasonryWall(art.stone);
