@@ -79,6 +79,8 @@
     c: ASSET_ROOT + "batch11/terrace04a_bg_c.webp",
     east: ASSET_ROOT + "batch12/terrace04c_bg_east.webp",
     eastLayout: "./guides/terrace04c_east_layout.png",
+    north: ASSET_ROOT + "batch14/terrace05_bg_north.webp",
+    northLayout: "./guides/terrace05_north_layout.png",
   };
   const EAST_VIEW_BOUNDS = {
     xMin: 1120,
@@ -86,18 +88,27 @@
     yMin: F_VIEW_BOUNDS.yMin,
     yMax: F_VIEW_BOUNDS.yMax,
   };
+  const NORTH_VIEW_BOUNDS = {
+    xMin: F_VIEW_BOUNDS.xMin,
+    xMax: F_VIEW_BOUNDS.xMax,
+    yMin: 520,
+    yMax: 1240,
+  };
   const PAN_04C_BOUNDS = {
     xMin: F_VIEW_BOUNDS.xMin,
     xMax: EAST_VIEW_BOUNDS.xMax,
-    yMin: F_VIEW_BOUNDS.yMin,
+    yMin: NORTH_VIEW_BOUNDS.yMin,
     yMax: F_VIEW_BOUNDS.yMax,
   };
   const PAN_04C_CAM = {
-    xMin: F_VIEW_CAM.x, // 950 -> shows X: 310..1590 (pure 04A-A)
+    xMin: F_VIEW_CAM.x, // 950 -> shows X: 310..1590 (pure 04A-A / North)
     xMax: 1760,         // 1760 -> shows X: 1120..2400 (pure East)
+    yMin: 880,          // 880 -> shows Y: 520..1240 (pure North)
+    yMax: F_VIEW_CAM.y, // 1350 -> shows Y: 990..1710 (pure 04A-A / East)
     y: F_VIEW_CAM.y,
   };
   const DEFAULT_SEAM_FEATHER = { xStart: 1480, xEnd: 1580 };
+  const DEFAULT_NORTH_SEAM_FEATHER = { yStart: 1030, yEnd: 1120 };
   const ACTIVE_04A_PROP_TYPES = new Set(["collection_tower", "hut", "cargo_sacks"]);
 
   // Key design landmarks (WORLD_AND_LEVEL_DESIGN.md exact U coordinates)
@@ -364,7 +375,8 @@
     // 1. North Upper Terrace (+96 U) and North Stair
     const nTop = northCliffTopY(x);
     const nBase = northCliffBaseY(x);
-    if (x >= 840 && x <= 1700 && y >= 560 && y <= nBase) {
+    const northMaxX = mode === "04c" ? F_VIEW_BOUNDS.xMax : 1700;
+    if (x >= 840 && x <= northMaxX && y >= 560 && y <= nBase) {
       if (y <= nTop) {
         return { zone: "upper_N1", elev: 96, walkable: true };
       }
@@ -374,7 +386,7 @@
       }
       return { zone: "cliff_north", elev: null, walkable: false };
     }
-    if (mode === "04c" && x > 1700 && x <= WORLD_W && y >= nTop && y <= nBase) {
+    if (mode === "04c" && x > northMaxX && x <= WORLD_W && y >= nTop && y <= nBase) {
       return { zone: "cliff_north", elev: null, walkable: false };
     }
 
@@ -495,8 +507,9 @@
   // Export geometry helpers immediately for Node verification when loaded in non-DOM test contexts
   global.__TERRACE_GEO__ = {
     WORLD_W, WORLD_H, VIEW_W, VIEW_H, LANDMARKS, PROPS, MANIFEST,
-    BG_CANDIDATES, F_VIEW_CAM, F_VIEW_BOUNDS, EAST_VIEW_BOUNDS, PAN_04C_BOUNDS, PAN_04C_CAM,
-    DEFAULT_SEAM_FEATHER, ACTIVE_04A_PROP_TYPES,
+    BG_CANDIDATES, F_VIEW_CAM, F_VIEW_BOUNDS, EAST_VIEW_BOUNDS, NORTH_VIEW_BOUNDS,
+    PAN_04C_BOUNDS, PAN_04C_CAM, DEFAULT_SEAM_FEATHER, DEFAULT_NORTH_SEAM_FEATHER,
+    ACTIVE_04A_PROP_TYPES,
     NORTH_STAIR, SOUTH_STAIR, SOUTH_FORD, WEST_BRIDGE,
     northCliffBaseY, northCliffTopY, southWallTopY, southWallBaseY,
     westBrookCenterX, westBrookHalfW, southStreamCenterX, isInSouthWater,
@@ -540,8 +553,8 @@
   const paramMode = urlParams.get("mode");
   const paramBg = urlParams.get("bg");
   const initialBg = (paramBg && ["none", "layout", "a", "b", "c"].includes(paramBg)) ? paramBg : "layout";
-  const initialMode = (paramMode === "04a" || paramMode === "04c" || paramMode === "03b")
-    ? paramMode
+  const initialMode = (paramMode === "04a" || paramMode === "04c" || paramMode === "05" || paramMode === "03b")
+    ? (paramMode === "05" ? "04c" : paramMode)
     : (paramBg && ["none", "layout", "a", "b", "c"].includes(paramBg) ? "04a" : "03b");
 
   const display = { cssW: VIEW_W, cssH: VIEW_H, bufW: VIEW_W, bufH: VIEW_H, dpr: 1, scale: 1 };
@@ -552,6 +565,8 @@
   let collisionOverlay04CCanvas = null;
   let eastMaskedCanvas = null;
   let eastMaskedKey = "";
+  let northMaskedCanvas = null;
+  let northMaskedKey = "";
   let paperPattern = null;
 
   state = {
@@ -1625,10 +1640,10 @@
       state.cam.y = F_VIEW_CAM.y;
       updatePropFades04A(dt);
     } else if (state.mode === "04c") {
-      const targetCamX = clamp(p.x, PAN_04C_CAM.xMin, PAN_04C_CAM.xMax);
+      const targetCam = compute04CTargetCam(p.x, p.y, state.cam.y);
       const camLerp = 1 - Math.exp(-8.5 * dt);
-      state.cam.x += (targetCamX - state.cam.x) * camLerp;
-      state.cam.y = PAN_04C_CAM.y;
+      state.cam.x += (targetCam.x - state.cam.x) * camLerp;
+      state.cam.y += (targetCam.y - state.cam.y) * camLerp;
       updatePropFades04A(dt);
     } else {
       // Smooth camera follow clamped inside WORLD
@@ -1830,7 +1845,9 @@
       entry.status = "error";
       if (key === "east") {
         ensureBgLoaded("eastLayout");
-      } else if (key !== "layout" && key !== "eastLayout") {
+      } else if (key === "north") {
+        ensureBgLoaded("northLayout");
+      } else if (key !== "layout" && key !== "eastLayout" && key !== "northLayout") {
         ensureBgLoaded("layout");
       }
       syncToolbarUI();
@@ -1932,6 +1949,76 @@
     mg.globalCompositeOperation = "source-over";
     eastMaskedKey = key;
     return eastMaskedCanvas;
+  }
+
+  function getNorthBgResolution() {
+    const entry = ensureBgLoaded("north");
+    if (entry && entry.status === "ready") {
+      return { img: entry.img, isFallback: false, status: "ready" };
+    }
+    if (entry && entry.status === "error") {
+      const fb = ensureBgLoaded("northLayout");
+      return {
+        img: (fb && fb.status === "ready") ? fb.img : null,
+        isFallback: true,
+        status: fb ? fb.status : "loading",
+      };
+    }
+    return { img: null, isFallback: false, status: entry ? entry.status : "loading" };
+  }
+
+  function getMaskedNorthCanvas(northImg, isFallback) {
+    if (!northImg) return null;
+    const w = northImg.naturalWidth || northImg.width || 1920;
+    const h = northImg.naturalHeight || northImg.height || 1080;
+    const { yStart, yEnd } = DEFAULT_NORTH_SEAM_FEATHER;
+    const key = `${isFallback ? "fb" : "b14"}:${w}x${h}:${yStart}:${yEnd}`;
+    if (northMaskedCanvas && northMaskedKey === key) return northMaskedCanvas;
+
+    if (!northMaskedCanvas) northMaskedCanvas = document.createElement("canvas");
+    northMaskedCanvas.width = w;
+    northMaskedCanvas.height = h;
+    const mg = northMaskedCanvas.getContext("2d");
+    mg.clearRect(0, 0, w, h);
+    mg.globalCompositeOperation = "source-over";
+    mg.drawImage(northImg, 0, 0, w, h);
+
+    // Feathered horizontal alpha blend across Y: 1030..1120 inside the Y: 990..1240 overlap
+    const spanU = NORTH_VIEW_BOUNDS.yMax - NORTH_VIEW_BOUNDS.yMin; // 720 U
+    const t0 = clamp((yStart - NORTH_VIEW_BOUNDS.yMin) / spanU, 0, 1);
+    const t1 = clamp((yEnd - NORTH_VIEW_BOUNDS.yMin) / spanU, t0, 1);
+    mg.globalCompositeOperation = "destination-in";
+    const grad = mg.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "rgba(255,255,255,1)");
+    if (t0 > 0) grad.addColorStop(t0, "rgba(255,255,255,1)");
+    for (const s of [0.2, 0.4, 0.5, 0.6, 0.8]) {
+      const smoothAlpha = 1 - s * s * (3 - 2 * s);
+      grad.addColorStop(t0 + (t1 - t0) * s, `rgba(255,255,255,${smoothAlpha.toFixed(4)})`);
+    }
+    if (t1 < 1) grad.addColorStop(t1, "rgba(255,255,255,0)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    mg.fillStyle = grad;
+    mg.fillRect(0, 0, w, h);
+    mg.globalCompositeOperation = "source-over";
+    northMaskedKey = key;
+    return northMaskedCanvas;
+  }
+
+  function compute04CTargetCam(px, py, refCamY = PAN_04C_CAM.yMax) {
+    const zi = getZoneInfo(px, py, "04c");
+    const onNorthZone = zi.zone === "upper_N1" || zi.zone === "stair_north" || (px <= F_VIEW_BOUNDS.xMax && py < 1100);
+    let targetY = PAN_04C_CAM.yMax;
+    if (onNorthZone) {
+      const t = clamp((1122 - py) / (1122 - PAN_04C_CAM.yMin), 0, 1);
+      targetY = PAN_04C_CAM.yMax - (PAN_04C_CAM.yMax - PAN_04C_CAM.yMin) * t;
+    }
+    const yForClamp = refCamY !== null ? refCamY : targetY;
+    const eastMix = yForClamp >= 1345 ? 1 : smoothstep(1180, 1345, yForClamp);
+    const maxCamX = PAN_04C_CAM.xMin + (PAN_04C_CAM.xMax - PAN_04C_CAM.xMin) * eastMix;
+    return {
+      x: clamp(px, PAN_04C_CAM.xMin, maxCamX),
+      y: targetY,
+    };
   }
 
   function getActiveBgImage() {
@@ -2049,7 +2136,7 @@
   function buildCollisionOverlay04CCanvas() {
     if (collisionOverlay04CCanvas) return collisionOverlay04CCanvas;
     const totalW = PAN_04C_BOUNDS.xMax - PAN_04C_BOUNDS.xMin; // 2090 U
-    const totalH = VIEW_H; // 720 U
+    const totalH = PAN_04C_BOUNDS.yMax - PAN_04C_BOUNDS.yMin; // 1190 U (520..1710)
     const oc = document.createElement("canvas");
     oc.width = totalW;
     oc.height = totalH;
@@ -2092,7 +2179,7 @@
       og.ellipse(cx, cy, p.collide.rx, p.collide.ry, 0, 0, Math.PI * 2);
       og.stroke();
     }
-    for (const [label, pt] of [["F(950,1350)", LANDMARKS.F], ["T(1380,1370)", LANDMARKS.T], ["E(1920,1315)", { x: 1920, y: 1315 }]]) {
+    for (const [label, pt] of [["F(950,1350)", LANDMARKS.F], ["T(1380,1370)", LANDMARKS.T], ["N1(1250,790)", LANDMARKS.N1], ["E(1920,1315)", { x: 1920, y: 1315 }]]) {
       og.strokeStyle = "#ffffff";
       og.lineWidth = 1.8;
       og.beginPath();
@@ -2210,7 +2297,7 @@
 
   function draw04C() {
     const camLeft = state.cam.x - HALF_W;
-    const camTop = PAN_04C_CAM.y - HALF_H;
+    const camTop = state.cam.y - HALF_H;
 
     ctx.save();
     ctx.translate(-camLeft, -camTop);
@@ -2218,16 +2305,25 @@
     ctx.fillStyle = "#e5dcc5";
     ctx.fillRect(camLeft, camTop, VIEW_W, VIEW_H);
 
-    // L1: Composite 04A-A (X: 310..1590) + East (X: 1120..2400) with feathered horizontal seam mask
+    // L1: Composite 04A-A (X: 310..1590, Y: 990..1710) + East (X: 1120..2400, Y: 990..1710) + North (X: 310..1590, Y: 520..1240)
     const leftImg = getLeft04CImage();
-    if (leftImg && camLeft < F_VIEW_BOUNDS.xMax) {
+    if (leftImg && camLeft < F_VIEW_BOUNDS.xMax && camTop + VIEW_H > F_VIEW_BOUNDS.yMin) {
       ctx.drawImage(leftImg, F_VIEW_BOUNDS.xMin, F_VIEW_BOUNDS.yMin, VIEW_W, VIEW_H);
     }
     const eastRes = getEastBgResolution();
-    if (eastRes.img && camLeft + VIEW_W > EAST_VIEW_BOUNDS.xMin) {
+    if (eastRes.img && state.cam.y >= 1200 && camLeft + VIEW_W > EAST_VIEW_BOUNDS.xMin) {
       const maskedEast = getMaskedEastCanvas(eastRes.img, eastRes.isFallback);
       if (maskedEast) {
         ctx.drawImage(maskedEast, EAST_VIEW_BOUNDS.xMin, EAST_VIEW_BOUNDS.yMin, VIEW_W, VIEW_H);
+      }
+    }
+    if (camTop < NORTH_VIEW_BOUNDS.yMax) {
+      const northRes = getNorthBgResolution();
+      if (northRes.img) {
+        const maskedNorth = getMaskedNorthCanvas(northRes.img, northRes.isFallback);
+        if (maskedNorth) {
+          ctx.drawImage(maskedNorth, NORTH_VIEW_BOUNDS.xMin, NORTH_VIEW_BOUNDS.yMin, VIEW_W, VIEW_H);
+        }
       }
     }
 
@@ -2242,7 +2338,7 @@
         PAN_04C_BOUNDS.xMin,
         PAN_04C_BOUNDS.yMin,
         PAN_04C_BOUNDS.xMax - PAN_04C_BOUNDS.xMin,
-        VIEW_H
+        PAN_04C_BOUNDS.yMax - PAN_04C_BOUNDS.yMin
       );
       ctx.globalAlpha = 0.85;
       ctx.strokeStyle = "#fff6b8";
@@ -2250,8 +2346,14 @@
       ctx.setLineDash([8, 6]);
       for (const sx of [state.seamFeather.xStart, state.seamFeather.xEnd]) {
         ctx.beginPath();
-        ctx.moveTo(sx, PAN_04C_BOUNDS.yMin);
-        ctx.lineTo(sx, PAN_04C_BOUNDS.yMax);
+        ctx.moveTo(sx, EAST_VIEW_BOUNDS.yMin);
+        ctx.lineTo(sx, EAST_VIEW_BOUNDS.yMax);
+        ctx.stroke();
+      }
+      for (const sy of [DEFAULT_NORTH_SEAM_FEATHER.yStart, DEFAULT_NORTH_SEAM_FEATHER.yEnd]) {
+        ctx.beginPath();
+        ctx.moveTo(NORTH_VIEW_BOUNDS.xMin, sy);
+        ctx.lineTo(NORTH_VIEW_BOUNDS.xMax, sy);
         ctx.stroke();
       }
       ctx.restore();
@@ -2729,7 +2831,7 @@
     } else if (state.mode === "04c") {
       state.player.x = clamp(state.player.x, PAN_04C_BOUNDS.xMin + 18, PAN_04C_BOUNDS.xMax - 18);
       state.player.y = clamp(state.player.y, PAN_04C_BOUNDS.yMin + 18, PAN_04C_BOUNDS.yMax - 18);
-      state.cam = { x: clamp(state.player.x, PAN_04C_CAM.xMin, PAN_04C_CAM.xMax), y: PAN_04C_CAM.y };
+      state.cam = compute04CTargetCam(state.player.x, state.player.y, null);
     } else {
       state.cam = clampCam(x, y);
     }
@@ -2754,20 +2856,33 @@
       if (!btn.dataset.baseLabel) btn.dataset.baseLabel = btn.textContent;
       if (!btn.dataset.baseTitle) btn.dataset.baseTitle = btn.title || "";
       let isFallbackBtn = false;
+      let fallbackTag = "(代替)";
+      let fallbackDetail = "ガイド代替";
       let active = false;
       if (m === "03b") {
         active = state.mode === "03b";
       } else if (m === "04c") {
-        isFallbackBtn = Boolean(bgCache.east && bgCache.east.status === "error");
+        const eastFb = Boolean(bgCache.east && bgCache.east.status === "error");
+        const northFb = Boolean(bgCache.north && bgCache.north.status === "error");
+        isFallbackBtn = eastFb || northFb;
+        if (northFb && !eastFb) {
+          fallbackTag = "(北ガイド)";
+          fallbackDetail = "北側ガイド代替";
+        } else if (eastFb && !northFb) {
+          fallbackTag = "(東ガイド)";
+          fallbackDetail = "東側ガイド代替";
+        } else if (isFallbackBtn) {
+          fallbackDetail = "延長ガイド代替";
+        }
         active = state.mode === "04c";
       } else {
         isFallbackBtn = Boolean(b && b !== "none" && b !== "layout" && bgCache[b] && bgCache[b].status === "error");
         active = state.mode === "04a" && bgRes && b === bgRes.activeKey && !isFallbackBtn;
       }
       btn.classList.toggle("is-fallback", isFallbackBtn);
-      btn.textContent = isFallbackBtn ? `${btn.dataset.baseLabel}(代替)` : btn.dataset.baseLabel;
+      btn.textContent = isFallbackBtn ? `${btn.dataset.baseLabel}${fallbackTag}` : btn.dataset.baseLabel;
       btn.title = isFallbackBtn
-        ? `${btn.dataset.baseTitle}（未読込のため${m === "04c" ? "延長ガイド" : "ガイド"}代替）`
+        ? `${btn.dataset.baseTitle}（未読込のため${fallbackDetail}）`
         : btn.dataset.baseTitle;
       btn.classList.toggle("active", active);
     }
@@ -2795,7 +2910,9 @@
   }
 
   function setMode(mode) {
-    const nextMode = (mode === "04a" || mode === "04c") ? mode : "03b";
+    const nextMode = (mode === "04a" || mode === "04c" || mode === "05")
+      ? (mode === "05" ? "04c" : mode)
+      : "03b";
     state.mode = nextMode;
     state.ripples = [];
     if (nextMode === "04a") {
@@ -2815,11 +2932,18 @@
       for (const e of state.enemies) e.telegraph = 0;
       ensureBgLoaded("a");
       ensureBgLoaded("east");
+      ensureBgLoaded("north");
       if (state.player.x < PAN_04C_BOUNDS.xMin + 18 || state.player.x > PAN_04C_BOUNDS.xMax - 18 ||
           state.player.y < PAN_04C_BOUNDS.yMin + 18 || state.player.y > PAN_04C_BOUNDS.yMax - 18) {
         goTo(LANDMARKS.F.x, LANDMARKS.F.y);
       } else {
-        state.cam = { x: clamp(state.player.x, PAN_04C_CAM.xMin, PAN_04C_CAM.xMax), y: PAN_04C_CAM.y };
+        if (!isWalkable(state.player.x, state.player.y, 16, "04c")) {
+          const safePt = findNearestWalkable(state.player.x, state.player.y, "04c");
+          state.player.x = safePt.x;
+          state.player.y = safePt.y;
+          state.player.dest = null;
+        }
+        state.cam = compute04CTargetCam(state.player.x, state.player.y, null);
       }
     } else {
       if (!terrainCanvas) terrainCanvas = bakeTerrain();
@@ -2954,11 +3078,14 @@
       const p = state.player;
       const z = getZoneInfo(p.x, p.y);
       const eastRes = state.mode === "04c" ? getEastBgResolution() : null;
+      const northRes = state.mode === "04c" ? getNorthBgResolution() : null;
       return {
         mode: state.mode,
         bgCandidate: state.bgCandidate,
         seamFeather: { ...state.seamFeather },
+        northSeamFeather: { ...DEFAULT_NORTH_SEAM_FEATHER },
         eastPlate: eastRes ? (eastRes.isFallback ? "fallback_layout" : (eastRes.img ? "batch12" : eastRes.status)) : null,
+        northPlate: northRes ? (northRes.isFallback ? "fallback_layout" : (northRes.img ? "batch14" : northRes.status)) : null,
         collisionOverlay: state.collisionOverlay,
         showPlayer: state.showPlayer,
         hasPaperPattern: Boolean(paperPattern),
@@ -3010,9 +3137,10 @@
       ui.loadText.textContent = "ハイブリッド背景を準備しています…";
       ensureBgLoaded(state.bgCandidate);
     } else if (state.mode === "04c") {
-      ui.loadText.textContent = "東側延長背景と継ぎ目マスクを準備しています…";
+      ui.loadText.textContent = "東側・北側延長背景と継ぎ目マスクを準備しています…";
       ensureBgLoaded("a");
       ensureBgLoaded("east");
+      ensureBgLoaded("north");
     } else {
       ui.loadText.textContent = "水彩地形を焼き付けています…";
       terrainCanvas = bakeTerrain();
