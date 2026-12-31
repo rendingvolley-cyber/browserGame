@@ -949,8 +949,11 @@
   let holdAttackKey = false;
   let holdAttackPad = false;
   let holdAttackTouchId = null;
+  let inUpdateTick = false;
+  let skipSlot0CdTick = false;
   const padAim = { active: false, angle: 0 };
-  let prevPadConnected = false;
+  let activePadIndex = null;
+  let activePadId = null;
   const prevPadBtns = {};
   let padFocusIndex = 0;
   let padNavDir = 0;
@@ -980,6 +983,14 @@
     holdAttackPad = false;
     holdAttackTouchId = null;
     padAim.active = false;
+  }
+
+  function syncPadButtonsHeld(pad) {
+    for (const k in prevPadBtns) delete prevPadBtns[k];
+    if (!pad?.buttons) return;
+    for (let i = 0; i < pad.buttons.length; i++) {
+      prevPadBtns[i] = !!pad.buttons[i]?.pressed;
+    }
   }
 
   function syncPauseState() {
@@ -1511,6 +1522,7 @@
     if (p.downTimer > 0 || p.cds[slot] > 0) return;
     if (slot === 0) {
       p.cds[0] = 0.34;
+      if (!inUpdateTick) skipSlot0CdTick = true;
       const ang = getAimAngle(wx, wy);
       p.attackAnim = 0.22; p.attackAngle = ang;
       updateFacingFromVec(Math.cos(ang), Math.sin(ang));
@@ -1868,19 +1880,31 @@
     p.facing = (ay + ax) || "s";
   }
 
-  // Standard Gamepad polling (full gameplay + modal navigation; disconnect triggers auto-pause per Astra §5!)
+  // Standard Gamepad polling (tracks active pad identity; disconnect triggers auto-pause per Astra §5!)
   function pollGamepad(dt = 0.016) {
-    const pad = Array.from(navigator.getGamepads?.() || []).find(p => p?.connected);
-    if (prevPadConnected && !pad) {
-      prevPadConnected = false;
-      for (const k in prevPadBtns) delete prevPadBtns[k];
-      padNavDir = 0; padNavTimer = 0; padFocusIndex = 0;
-      clearInputs();
-      setPaused(true, "gamepad_disconnect", true);
-      return null;
+    const rawPads = Array.from(navigator.getGamepads?.() || []);
+    let pad = null;
+    if (activePadIndex !== null) {
+      const candidate = rawPads[activePadIndex];
+      if (candidate && candidate.connected && (candidate.id || "") === activePadId) {
+        pad = candidate;
+      } else {
+        activePadIndex = null;
+        activePadId = null;
+        for (const k in prevPadBtns) delete prevPadBtns[k];
+        padNavDir = 0; padNavTimer = 0; padFocusIndex = 0;
+        clearInputs();
+        setPaused(true, "gamepad_disconnect", !display.portrait && ui.modal.classList.contains("hidden"));
+        return null;
+      }
+    } else {
+      const idx = rawPads.findIndex(p => p?.connected);
+      if (idx < 0) return null;
+      pad = rawPads[idx];
+      activePadIndex = idx;
+      activePadId = pad.id || "";
+      syncPadButtonsHeld(pad);
     }
-    prevPadConnected = !!pad;
-    if (!pad) return null;
 
     const btnPressed = (idx) => {
       const now = !!pad.buttons[idx]?.pressed;
@@ -1901,6 +1925,22 @@
     }
 
     const startEdge = btnPressed(9); // Menu / Start
+    if (startEdge) {
+      if (!ui.modal.classList.contains("hidden")) {
+        if (state.activeModalReason === "pause") resumeFromExplicitAction();
+        else closeModal();
+      } else if (state.paused) {
+        resumeFromExplicitAction();
+      } else {
+        setPaused(true, "pad", true);
+      }
+      return null;
+    }
+
+    if (ui.modal.classList.contains("hidden") && !state.paused && state.hitstop > 0) {
+      return null;
+    }
+
     const aEdge = btnPressed(0);
     const bEdge = btnPressed(1);
     const xEdge = btnPressed(2);
@@ -1915,18 +1955,6 @@
     const dDown = !!pad.buttons[13]?.pressed;
     const dLeft = !!pad.buttons[14]?.pressed;
     const dRight = !!pad.buttons[15]?.pressed;
-
-    if (startEdge) {
-      if (!ui.modal.classList.contains("hidden")) {
-        if (state.activeModalReason === "pause") resumeFromExplicitAction();
-        else closeModal();
-      } else if (state.paused) {
-        resumeFromExplicitAction();
-      } else {
-        setPaused(true, "pad", true);
-      }
-      return null;
-    }
 
     // Modal navigation mode (D-pad / left stick + A confirm + B close)
     if (!ui.modal.classList.contains("hidden")) {
@@ -1968,22 +1996,22 @@
       return null;
     }
 
-    if (selectEdge) { openBagModal(); return null; }
-    if (rtEdge || l3Edge) { openQuestModal(); return null; }
-    if (ltEdge) usePotion();
-    if (xEdge) {
-      holdAttackPad = true;
-      useSkill(0);
-    } else if (!pad.buttons[2]?.pressed) {
-      holdAttackPad = false;
-    }
-    if (lbEdge) useSkill(1);
-    if (rbEdge) useSkill(2);
-    if (yEdge) useSkill(3);
-    if (bEdge) triggerDodge(lx, ly);
-    if (aEdge) triggerInteract();
     if (lx || ly) state.player.dest = null;
-    return { lx, ly };
+    return {
+      lx, ly,
+      actions: {
+        selectEdge,
+        questEdge: rtEdge || l3Edge,
+        ltEdge,
+        xEdge,
+        xHeld: !!pad.buttons[2]?.pressed,
+        lbEdge,
+        rbEdge,
+        yEdge,
+        bEdge,
+        aEdge,
+      },
+    };
   }
 
   function update(dt) {
@@ -2009,11 +2037,45 @@
     p.hurtFlash = Math.max(0, p.hurtFlash - dt);
     p.dodgeCd = Math.max(0, p.dodgeCd - dt);
     p.attackAnim = Math.max(0, p.attackAnim - dt);
-    for (let i = 0; i < 4; i++) p.cds[i] = Math.max(0, p.cds[i] - dt);
+    if (skipSlot0CdTick) {
+      skipSlot0CdTick = false;
+    } else {
+      p.cds[0] = Math.max(0, p.cds[0] - dt);
+    }
+    for (let i = 1; i < 4; i++) p.cds[i] = Math.max(0, p.cds[i] - dt);
 
-    // 0R-C: Hold-to-attack across keyboard/pad/touch (strictly >= 0.34s CD via p.cds[0])
-    if ((holdAttackKey || holdAttackPad || holdAttackTouchId !== null) && !state.paused && ui.modal.classList.contains("hidden") && p.downTimer <= 0 && p.cds[0] <= 0) {
-      useSkill(0);
+    // 0R-C2: Execute gamepad actions & hold-to-attack AFTER CD decrement so slot 0 never loses a frame of its 0.34s CD
+    inUpdateTick = true;
+    try {
+      if (padInput?.actions) {
+        const act = padInput.actions;
+        if (act.selectEdge) {
+          openBagModal();
+          if (state.paused) return;
+        } else if (act.questEdge) {
+          openQuestModal();
+          if (state.paused) return;
+        } else {
+          if (act.ltEdge) usePotion();
+          if (act.xEdge) {
+            holdAttackPad = true;
+            useSkill(0);
+          } else if (!act.xHeld) {
+            holdAttackPad = false;
+          }
+          if (act.lbEdge) useSkill(1);
+          if (act.rbEdge) useSkill(2);
+          if (act.yEdge) useSkill(3);
+          if (act.bEdge) triggerDodge(padInput.lx, padInput.ly);
+          if (act.aEdge) triggerInteract();
+        }
+      }
+
+      if ((holdAttackKey || holdAttackPad || holdAttackTouchId !== null) && !state.paused && ui.modal.classList.contains("hidden") && p.downTimer <= 0 && p.cds[0] <= 0) {
+        useSkill(0);
+      }
+    } finally {
+      inUpdateTick = false;
     }
 
     if (p.downTimer > 0) {
