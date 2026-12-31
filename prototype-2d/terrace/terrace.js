@@ -1416,11 +1416,11 @@
     }
   }
 
-  function triggerDodge() {
+  function triggerDodge(padDx = 0, padDy = 0) {
     const p = state.player;
     if (p.dodgeCd > 0 || p.dodgeTimer > 0) return;
-    let dx = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
-    let dy = (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0);
+    let dx = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + padDx;
+    let dy = (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) + padDy;
     if (dx === 0 && dy === 0) {
       const v = dirToVector(p.facing);
       dx = v.x; dy = v.y;
@@ -1450,6 +1450,66 @@
     return names[oct] || "se";
   }
 
+  // Standard Gamepad polling (matches prototype-2d/src/game.js deadzone & bindings)
+  let activePadIndex = null;
+  let activePadId = null;
+  const prevPadBtns = Object.create(null);
+
+  function resetPadState() {
+    activePadIndex = null;
+    activePadId = null;
+    for (const k of Object.keys(prevPadBtns)) delete prevPadBtns[k];
+  }
+
+  function pollGamepad() {
+    const rawPads = typeof navigator !== "undefined" && navigator.getGamepads
+      ? Array.from(navigator.getGamepads() || [])
+      : [];
+    let pad = null;
+    if (activePadIndex !== null) {
+      const candidate = rawPads[activePadIndex];
+      if (candidate && candidate.connected && (candidate.id || "") === activePadId) {
+        pad = candidate;
+      } else {
+        resetPadState();
+        return null;
+      }
+    } else {
+      const idx = rawPads.findIndex((p) => p && p.connected);
+      if (idx < 0) return null;
+      pad = rawPads[idx];
+      activePadIndex = idx;
+      activePadId = pad.id || "";
+      // Seed held buttons so connecting mid-press does not fire spurious edge actions
+      if (pad.buttons) {
+        pad.buttons.forEach((b, i) => { prevPadBtns[i] = Boolean(b && b.pressed); });
+      }
+    }
+
+    const btnEdge = (idx) => {
+      const now = Boolean(pad.buttons && pad.buttons[idx] && pad.buttons[idx].pressed);
+      const edge = now && !prevPadBtns[idx];
+      prevPadBtns[idx] = now;
+      return edge;
+    };
+
+    const rawLx = pad.axes && pad.axes[0] ? pad.axes[0] : 0;
+    const rawLy = pad.axes && pad.axes[1] ? pad.axes[1] : 0;
+    let mx = Math.abs(rawLx) > 0.2 ? rawLx : 0;
+    let my = Math.abs(rawLy) > 0.2 ? rawLy : 0;
+    if (pad.buttons && pad.buttons[14] && pad.buttons[14].pressed) mx -= 1; // D-pad left
+    if (pad.buttons && pad.buttons[15] && pad.buttons[15].pressed) mx += 1; // D-pad right
+    if (pad.buttons && pad.buttons[12] && pad.buttons[12].pressed) my -= 1; // D-pad up
+    if (pad.buttons && pad.buttons[13] && pad.buttons[13].pressed) my += 1; // D-pad down
+
+    if (btnEdge(8)) setHud(!state.hudVisible); // Select / View -> HUD
+    if (btnEdge(3) && state.mode === "04a") setCollisionOverlay(!state.collisionOverlay); // Y -> Collision
+    const dodgeEdge = btnEdge(1); // B -> Dodge
+    const xHeld = Boolean(pad.buttons && pad.buttons[2] && pad.buttons[2].pressed); // X -> Hold Attack
+    btnEdge(2);
+    return { mx, my, dodgeEdge, xHeld };
+  }
+
   function update(dt) {
     state.clock += dt;
     state.sailAngle += dt * 0.72;
@@ -1461,17 +1521,27 @@
     p.invuln = Math.max(0, p.invuln - dt);
     p.hurtFlash = Math.max(0, p.hurtFlash - dt);
 
-    if (holdAttackKey && p.attackCd <= 0) {
+    const padInput = pollGamepad();
+    if (padInput && padInput.dodgeEdge) {
+      triggerDodge(padInput.mx, padInput.my);
+    }
+
+    if ((holdAttackKey || (padInput && padInput.xHeld)) && p.attackCd <= 0) {
       triggerAttack();
     }
 
-    // Movement (WASD / Arrows / Click-to-move)
+    // Movement (WASD / Arrows / Gamepad Left Stick & D-pad / Click-to-move)
     let mx = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
     let my = (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0);
-    if (mx !== 0 || my !== 0) {
+    if (padInput) {
+      mx += padInput.mx;
+      my += padInput.my;
+    }
+    if (Math.abs(mx) > 0.01 || Math.abs(my) > 0.01) {
       p.dest = null;
       const len = Math.hypot(mx, my);
-      mx /= len; my /= len;
+      mx /= Math.max(1, len);
+      my /= Math.max(1, len);
     } else if (p.dest) {
       const dx = p.dest.x - p.x;
       const dy = p.dest.y - p.y;
@@ -2538,7 +2608,8 @@
     keys.delete(e.code);
     if (e.code === "Digit1" || e.code === "Numpad1") holdAttackKey = false;
   });
-  window.addEventListener("blur", () => { keys.clear(); holdAttackKey = false; });
+  window.addEventListener("blur", () => { keys.clear(); holdAttackKey = false; resetPadState(); });
+  window.addEventListener("gamepaddisconnected", resetPadState);
 
   canvas.addEventListener("pointerdown", (e) => {
     if (!state.started) return;
