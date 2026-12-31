@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>MOSSVALE RIG-01 検証ビューア — 左腕・左脚 6パーツ試作</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="viewer-root">
+    <header class="topbar hud-card">
+      <div class="title-group">
+        <span class="badge-rig">RIG-01</span>
+        <h1>主人公 6パーツリグ検証ビューア</h1>
+        <span class="scale-pill">512×512 / root(256,496) / 82U</span>
+      </div>
+      <div class="notice-pill" title="現在のカプセル仮形状は座標・追従・反転の数学検証専用です">
+        仮形状は数学・接続検証専用（最終美術判定は batch13 6点分割原画後）
+      </div>
+      <a class="back-link" href="../index.html">水路へ戻る</a>
+    </header>
+
+    <section class="controls-bar hud-card" aria-label="リグ検証操作">
+      <div class="ctrl-group" role="group" aria-label="向き">
+        <span class="ctrl-label">向き</span>
+        <button class="pill-btn active" id="btn-dir-left" data-mirrored="false">左前</button>
+        <button class="pill-btn" id="btn-dir-right" data-mirrored="true">右前 (x'=512-x)</button>
+      </div>
+
+      <div class="ctrl-group" role="group" aria-label="動作モード">
+        <span class="ctrl-label">動作</span>
+        <button class="pill-btn active" id="btn-mode-stop" data-mode="stop">静止</button>
+        <button class="pill-btn" id="btn-mode-walk" data-mode="walk">歩行</button>
+        <button class="pill-btn" id="btn-mode-flex" data-mode="flex">屈曲テスト (肘0..110° 膝0..65°)</button>
+      </div>
+
+      <div class="ctrl-group" role="group" aria-label="再生と時間">
+        <button class="pill-btn pill-accent" id="btn-play-toggle">再生</button>
+        <label class="slider-wrap" for="time-slider">
+          <span class="ctrl-label">時間</span>
+          <input id="time-slider" type="range" min="0" max="4" step="0.01" value="0" />
+          <span class="mono-val" id="time-readout">0.00s</span>
+        </label>
+      </div>
+
+      <div class="ctrl-group" role="group" aria-label="表示切替">
+        <button class="pill-btn" id="btn-overlay-toggle" aria-pressed="false">原画重畳</button>
+        <button class="pill-btn active" id="btn-crosshair-toggle" aria-pressed="true">関節十字</button>
+        <button class="pill-btn active" id="btn-rod-toggle" aria-pressed="true">試験棒</button>
+      </div>
+    </section>
+
+    <main class="stage-grid">
+      <article class="stage-panel hud-card">
+        <div class="panel-head">
+          <h2>原画参照 <span class="sub-tag">batch9 / player_doll_v2_b.webp</span></h2>
+          <span class="panel-meta" id="ref-meta">root(256, 496) ・ 82/512 U/px</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="ref-canvas"></canvas>
+        </div>
+      </article>
+
+      <article class="stage-panel hud-card">
+        <div class="panel-head">
+          <h2>稼働リグ <span class="sub-tag">upper/fore/hand + thigh/shin/foot_L</span></h2>
+          <span class="panel-meta" id="rig-meta">停止 ・ 左前</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="rig-canvas"></canvas>
+        </div>
+      </article>
+    </main>
+
+    <footer class="telemetry-bar hud-card" aria-label="数値検測">
+      <span class="tele-item"><strong>root</strong> <code id="val-root">(256.0, 496.0)</code></span>
+      <span class="tele-item"><strong>elbow_L</strong> <code id="val-elbow">(277.0, 251.0)</code></span>
+      <span class="tele-item"><strong>wrist_L</strong> <code id="val-wrist">(278.0, 316.0)</code></span>
+      <span class="tele-item"><strong>grip_L</strong> <code id="val-grip">(278.0, 329.0)</code></span>
+      <span class="tele-item"><strong>knee_L</strong> <code id="val-knee">(256.0, 371.0)</code></span>
+      <span class="tele-item"><strong>肘 / 膝</strong> <code id="val-angles">0.0° / 0.0°</code></span>
+      <span class="tele-item"><strong>棒誤差</strong> <code id="val-rod-err">0.000 px</code></span>
+      <span class="tele-note" id="ref-load-status">原画読込中…</span>
+    </footer>
+  </div>
+
+  <script src="../src/char-rig.js"></script>
+  <script src="viewer.js"></script>
+</body>
+</html>

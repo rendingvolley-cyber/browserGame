@@ -1,0 +1,382 @@
+:root {
+  --ink: #342921;
+  --ink-soft: #5f4f42;
+  --paper: rgba(251, 246, 234, 0.94);
+  --paper-margin: #e4dbc5;
+  --paper-canvas: #f7f1e1;
+  --accent: #c85c38;
+  --accent-dark: #a64628;
+  --teal: #3f7a88;
+  --gold: #b87c36;
+  --shadow: 0 2px 0 rgba(52, 41, 33, 0.12), 0 6px 14px rgba(42, 32, 22, 0.14);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(250, 244, 228, 0.5), rgba(146, 130, 104, 0.28)),
+    var(--paper-margin);
+  color: var(--ink);
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#viewer-root {
+  width: 100%;
+  height: 100%;
+  padding: 8px 10px;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 8px;
+}
+
+.hud-card {
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+}
+
+.topbar {
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.badge-rig {
+  background: var(--accent);
+  color: #fbf6ea;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--ink);
+  flex-shrink: 0;
+}
+
+.topbar h1 {
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.scale-pill {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: rgba(228, 219, 197, 0.65);
+  border: 1px solid rgba(52, 41, 33, 0.25);
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.notice-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7b351f;
+  background: rgba(200, 92, 56, 0.12);
+  border: 1px solid rgba(200, 92, 56, 0.45);
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+
+.back-link {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+  background: #ede3cc;
+  border: 1.5px solid var(--ink);
+  padding: 3px 9px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.back-link:hover {
+  background: #e2d4b5;
+}
+
+.controls-bar {
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ctrl-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.ctrl-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  margin-right: 2px;
+}
+
+.pill-btn {
+  appearance: none;
+  border: 1.4px solid var(--ink);
+  background: #f5eedc;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s ease, transform 0.08s ease;
+}
+
+.pill-btn:hover {
+  background: #ebe0c6;
+}
+
+.pill-btn:active {
+  transform: translateY(1px);
+}
+
+.pill-btn.active {
+  background: var(--ink);
+  color: #fbf6ea;
+}
+
+.pill-btn.pill-accent {
+  background: var(--accent);
+  color: #fbf6ea;
+}
+
+.pill-btn.pill-accent:hover {
+  background: var(--accent-dark);
+}
+
+.pill-btn.pill-accent.playing {
+  background: var(--teal);
+}
+
+.slider-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#time-slider {
+  width: 140px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.mono-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  min-width: 44px;
+}
+
+.stage-grid {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.stage-panel {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+}
+
+.panel-head {
+  padding: 5px 10px;
+  border-bottom: 1px solid rgba(52, 41, 33, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.panel-head h2 {
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sub-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  margin-left: 4px;
+}
+
+.panel-meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--teal);
+  white-space: nowrap;
+}
+
+.canvas-wrap {
+  position: relative;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(circle at 50% 52%, #fcf8ed, var(--paper-canvas));
+}
+
+.canvas-wrap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.telemetry-bar {
+  padding: 5px 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 11px;
+}
+
+.tele-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.tele-item code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+  color: #244b55;
+  background: rgba(63, 122, 136, 0.1);
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+
+.tele-note {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+/* Mobile landscape compact fit (844x390 and similar short viewports) */
+@media (max-height: 500px), (max-width: 920px) {
+  #viewer-root {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+
+  .topbar {
+    padding: 3px 8px;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .topbar h1 {
+    font-size: 12px;
+  }
+
+  .scale-pill {
+    display: none;
+  }
+
+  .notice-pill {
+    font-size: 10px;
+    padding: 2px 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .back-link {
+    font-size: 10px;
+    padding: 2px 6px;
+  }
+
+  .controls-bar {
+    padding: 3px 8px;
+    gap: 6px;
+  }
+
+  .ctrl-label {
+    display: none;
+  }
+
+  .pill-btn {
+    font-size: 10.5px;
+    padding: 2px 6px;
+  }
+
+  #time-slider {
+    width: 90px;
+  }
+
+  .mono-val {
+    font-size: 10.5px;
+    min-width: 36px;
+  }
+
+  .stage-grid {
+    gap: 6px;
+  }
+
+  .panel-head {
+    padding: 2px 8px;
+  }
+
+  .panel-head h2 {
+    font-size: 11px;
+  }
+
+  .sub-tag {
+    display: none;
+  }
+
+  .panel-meta {
+    font-size: 10px;
+  }
+
+  .telemetry-bar {
+    padding: 2px 6px;
+    gap: 6px;
+    font-size: 9.5px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .tele-item code {
+    padding: 0 3px;
+  }
+
+  .tele-note {
+    display: none;
+  }
+}
