@@ -70,7 +70,7 @@
     T_PANORAMA: { x: 1100, y: 1240, label: "集荷塔全景" },
     N1: { x: 1250, y: 790, label: "北尾根 N1" },
     S1: { x: 1430, y: 1780, label: "南水辺 S1" },
-    WIND_BANNER: { x: 1090, y: 1140 },
+    WIND_BANNER: { x: 1222, y: 1128 },
     BOAT_PROW: { x: 1180, y: 1540 },
   };
 
@@ -108,25 +108,29 @@
   function westBrookCenterX(y) {
     return 672 + Math.sin((y - 1430) * 0.0075) * 24;
   }
+  function westBrookHalfW(y) {
+    return 28 + Math.sin((y - 1220) * 0.013) * 5 + Math.cos((y - 1460) * 0.022) * 2.5;
+  }
   const WEST_BRIDGE = { xLeft: 616, xRight: 728, yTop: 1384, yBottom: 1474 };
 
   // Lower south shallow water channel flowing from boat cove (1180, 1540) past S1
   function southStreamCenterX(y) {
     if (y <= 1580) return 1196;
-    if (y <= 1875) return 1196 + Math.sin((y - 1580) * 0.011) * 16;
-    return 1196 + (y - 1875) * 2.2;
+    if (y <= 1885) return 1196 + Math.sin((y - 1580) * 0.011) * 12 + smoothstep(1820, 1885, y) * 18;
+    return 1214 + (y - 1885) * 1.45;
   }
   function isInSouthWater(x, y) {
     // Boat cove right beneath retaining wall flume at (1180..1276, 1510..1616)
     if (x >= 1150 && x <= 1276 && y >= 1510 && y <= 1616) return true;
-    // South channel running down west edge of S1, then curving east along y ~ 1920..1995
-    if (y >= 1580 && y <= 1905) {
+    // South channel running down west edge of S1, then smoothly curving east along y ~ 1920..1990
+    if (y >= 1580 && y <= 1895) {
       const cx = southStreamCenterX(y);
       if (Math.abs(x - cx) < 28) return true;
     }
-    if (y > 1905 && y <= 2010 && x >= 1165 && x <= 1840) {
-      const bankTop = 1916 + Math.sin((x - 1300) * 0.008) * 12;
-      if (y >= bankTop && y <= bankTop + 74) return true;
+    if (y > 1895 && y <= 2010 && x >= 1175 && x <= 1850) {
+      const curveLift = x < 1265 ? smoothstep(1265, 1185, x) * 22 : 0;
+      const bankTop = 1916 + Math.sin((x - 1300) * 0.008) * 10 - curveLift;
+      if (y >= bankTop && y <= bankTop + 72) return true;
     }
     return false;
   }
@@ -166,11 +170,14 @@
     // Framing watercolor trees (outside core road & combat lanes)
     { type: "tree", img: "treeBroad", x: 240, y: 1360, h: 376, anchorY: 0.96, collide: { rx: 30, ry: 15 }, sway: 0.9, fade: true, elev: 0 },
     { type: "tree", img: "treeTall", x: 560, y: 1230, h: 392, anchorY: 0.96, collide: { rx: 28, ry: 15 }, sway: 1.0, fade: true, elev: 0 },
+    { type: "tree", img: "treeTall", x: 492, y: 1672, h: 356, anchorY: 0.96, collide: { rx: 28, ry: 14 }, sway: 0.95, fade: true, elev: 0, flipX: true },
+    { type: "tree", img: "treeWind", x: 752, y: 1126, h: 348, anchorY: 0.96, collide: { rx: 26, ry: 14 }, sway: 1.3, fade: true, elev: 0, flipX: true },
     { type: "tree", img: "treeWind", x: 924, y: 632, h: 372, anchorY: 0.96, collide: { rx: 28, ry: 14 }, sway: 1.5, fade: true, elev: 96 },
-    { type: "tree", img: "treeWind", x: 1588, y: 618, h: 388, anchorY: 0.96, collide: { rx: 30, ry: 15 }, sway: 1.6, fade: true, elev: 96 },
+    { type: "tree", img: "treeTall", x: 1606, y: 640, h: 416, anchorY: 0.96, collide: { rx: 30, ry: 15 }, sway: 1.05, fade: true, elev: 96, flipX: true },
     { type: "tree", img: "treeBroad", x: 1546, y: 1260, h: 366, anchorY: 0.96, collide: { rx: 30, ry: 15 }, sway: 0.85, fade: true, elev: 0 },
     { type: "tree", img: "treeTall", x: 970, y: 1854, h: 376, anchorY: 0.96, collide: { rx: 28, ry: 14 }, sway: 1.0, fade: true, elev: -72 },
     { type: "tree", img: "treeBroad", x: 1710, y: 1620, h: 364, anchorY: 0.96, collide: { rx: 30, ry: 15 }, sway: 0.9, fade: true, elev: -72 },
+    { type: "tree", img: "treeWind", x: 1790, y: 1898, h: 346, anchorY: 0.96, collide: { rx: 28, ry: 14 }, sway: 1.2, fade: true, elev: -72, flipX: true },
 
     // Decorative flat stones, pebbles, flora & waterside reeds (non-blocking)
     { type: "flatStones", img: "flatStones", x: 1126, y: 1574, h: 58, anchorY: 0.86 },
@@ -186,9 +193,39 @@
     { type: "pebble", img: "slatePebblesC", x: 1068, y: 1538, h: 40, anchorY: 0.96 },
     { type: "pebble", img: "slatePebblesA", x: 1196, y: 924, h: 40, anchorY: 0.96 },
 
-    // Waterside reeds, iris & sedge framing the thin brook and south water channel (including soft-fade ends)
+    // Clustered boulders, bushes & ferns wrapping cliff_96 and stone_wall_72 outer ends
+    { type: "boulder", img: "boulders", x: 836, y: 1038, h: 86, anchorY: 0.90, flipX: true },
+    { type: "boulder", img: "boulders", x: 846, y: 1110, h: 92, anchorY: 0.90, flipX: true },
+    { type: "bush", img: "bush", x: 818, y: 1068, h: 84, anchorY: 0.92, sway: 0.9 },
+    { type: "bush", img: "bush", x: 860, y: 1122, h: 78, anchorY: 0.92, sway: 0.95, flipX: true },
+    { type: "plant", img: "fern", x: 834, y: 1130, h: 68, anchorY: 0.92, sway: 1.2 },
+    { type: "plant", img: "fernFlower", x: 856, y: 1028, h: 66, anchorY: 0.92, sway: 1.3, flipX: true },
+    { type: "boulder", img: "boulders", x: 1682, y: 1044, h: 88, anchorY: 0.90 },
+    { type: "boulder", img: "boulders", x: 1668, y: 1114, h: 92, anchorY: 0.90, flipX: true },
+    { type: "boulder", img: "boulders", x: 1714, y: 1106, h: 84, anchorY: 0.90 },
+    { type: "bush", img: "bush", x: 1654, y: 1126, h: 80, anchorY: 0.92, sway: 0.9, flipX: true },
+    { type: "plant", img: "fern", x: 1708, y: 1132, h: 70, anchorY: 0.92, sway: 1.2, flipX: true },
+    { type: "plant", img: "fernFlower", x: 1660, y: 1026, h: 68, anchorY: 0.92, sway: 1.3 },
+    { type: "boulder", img: "boulders", x: 964, y: 1554, h: 82, anchorY: 0.90, flipX: true },
+    { type: "boulder", img: "boulders", x: 944, y: 1492, h: 76, anchorY: 0.90 },
+    { type: "bush", img: "bush", x: 938, y: 1546, h: 82, anchorY: 0.92, sway: 0.85 },
+    { type: "plant", img: "fern", x: 966, y: 1568, h: 66, anchorY: 0.92, sway: 1.1, flipX: true },
+    { type: "plant", img: "fernFlower", x: 924, y: 1516, h: 64, anchorY: 0.92, sway: 1.1 },
+    { type: "boulder", img: "boulders", x: 1744, y: 1556, h: 88, anchorY: 0.90 },
+    { type: "boulder", img: "boulders", x: 1782, y: 1562, h: 84, anchorY: 0.90, flipX: true },
+    { type: "boulder", img: "boulders", x: 1762, y: 1498, h: 80, anchorY: 0.90, flipX: true },
+    { type: "bush", img: "bush", x: 1724, y: 1564, h: 80, anchorY: 0.92, sway: 0.9, flipX: true },
+    { type: "plant", img: "fern", x: 1756, y: 1574, h: 68, anchorY: 0.92, sway: 1.2 },
+    { type: "plant", img: "fernFlower", x: 1796, y: 1512, h: 66, anchorY: 0.92, sway: 1.2, flipX: true },
+
+    // Waterside reeds, iris & sedge framing the thin brook and south water channel (anchored boulder/reed ends)
+    { type: "boulder", img: "boulders", x: 646, y: 1166, h: 82, anchorY: 0.90 },
+    { type: "boulder", img: "boulders", x: 718, y: 1178, h: 78, anchorY: 0.90, flipX: true },
+    { type: "plant", img: "iris", x: 678, y: 1160, h: 74, anchorY: 0.94, sway: 1.3 },
     { type: "plant", img: "reeds", x: 664, y: 1172, h: 82, anchorY: 0.94, sway: 1.4 },
+    { type: "plant", img: "reeds", x: 710, y: 1192, h: 84, anchorY: 0.94, sway: 1.4, flipX: true },
     { type: "plant", img: "sedge", x: 698, y: 1198, h: 70, anchorY: 0.94, sway: 1.3 },
+    { type: "plant", img: "sedge", x: 644, y: 1204, h: 68, anchorY: 0.94, sway: 1.3 },
     { type: "pebble", img: "slatePebblesA", x: 654, y: 1214, h: 42, anchorY: 0.96 },
     { type: "plant", img: "reeds", x: 632, y: 1352, h: 82, anchorY: 0.94, sway: 1.5 },
     { type: "plant", img: "iris", x: 716, y: 1362, h: 72, anchorY: 0.94, sway: 1.3 },
@@ -196,7 +233,13 @@
     { type: "plant", img: "sedge", x: 712, y: 1528, h: 70, anchorY: 0.94, sway: 1.4 },
     { type: "plant", img: "reeds", x: 642, y: 1648, h: 84, anchorY: 0.94, sway: 1.4 },
     { type: "plant", img: "iris", x: 676, y: 1676, h: 72, anchorY: 0.94, sway: 1.3 },
+    { type: "plant", img: "sedge", x: 622, y: 1682, h: 70, anchorY: 0.94, sway: 1.3 },
+    { type: "plant", img: "iris", x: 694, y: 1686, h: 72, anchorY: 0.94, sway: 1.3, flipX: true },
     { type: "flatStones", img: "flatStones", x: 660, y: 1696, h: 52, anchorY: 0.86 },
+    { type: "boulder", img: "boulders", x: 626, y: 1708, h: 86, anchorY: 0.90 },
+    { type: "boulder", img: "boulders", x: 696, y: 1716, h: 82, anchorY: 0.90, flipX: true },
+    { type: "plant", img: "reeds", x: 658, y: 1724, h: 88, anchorY: 0.94, sway: 1.4, flipX: true },
+    { type: "plant", img: "sedge", x: 664, y: 1738, h: 72, anchorY: 0.94, sway: 1.3 },
     { type: "plant", img: "reeds", x: 1146, y: 1598, h: 84, anchorY: 0.94, sway: 1.6 },
     { type: "plant", img: "iris", x: 1278, y: 1602, h: 74, anchorY: 0.94, sway: 1.3 },
     { type: "plant", img: "reeds", x: 1236, y: 1860, h: 88, anchorY: 0.94, sway: 1.6 },
@@ -205,16 +248,66 @@
     { type: "plant", img: "iris", x: 1478, y: 1904, h: 76, anchorY: 0.94, sway: 1.3 },
     { type: "plant", img: "reeds", x: 1594, y: 1900, h: 86, anchorY: 0.94, sway: 1.5 },
     { type: "plant", img: "reeds", x: 1746, y: 1918, h: 90, anchorY: 0.94, sway: 1.5 },
+    { type: "plant", img: "sedge", x: 1770, y: 1940, h: 72, anchorY: 0.94, sway: 1.4 },
     { type: "plant", img: "sedge", x: 1812, y: 1948, h: 76, anchorY: 0.94, sway: 1.4 },
+    { type: "plant", img: "reeds", x: 1796, y: 1962, h: 90, anchorY: 0.94, sway: 1.5 },
+    { type: "plant", img: "iris", x: 1834, y: 1956, h: 74, anchorY: 0.94, sway: 1.4, flipX: true },
+    { type: "boulder", img: "boulders", x: 1814, y: 1930, h: 86, anchorY: 0.90, flipX: true },
     { type: "boulder", img: "boulders", x: 1848, y: 1946, h: 82, anchorY: 0.90 },
+    { type: "boulder", img: "boulders", x: 1858, y: 1966, h: 88, anchorY: 0.90 },
 
     // North cliff base tufts (softening cliff root to mid-terrace)
     { type: "plant", img: "sedge", x: 924, y: 1126, h: 66, anchorY: 0.94, sway: 1.2 },
     { type: "plant", img: "fern", x: 984, y: 1134, h: 64, anchorY: 0.92, sway: 1.3 },
-    { type: "plant", img: "fernFlower", x: 1226, y: 1138, h: 68, anchorY: 0.92, sway: 1.4 },
+    { type: "plant", img: "fernFlower", x: 1254, y: 1138, h: 68, anchorY: 0.92, sway: 1.4 },
     { type: "plant", img: "sedge", x: 1336, y: 1142, h: 66, anchorY: 0.94, sway: 1.3 },
     { type: "plant", img: "bush", x: 1482, y: 1138, h: 76, anchorY: 0.92, sway: 1.0 },
     { type: "plant", img: "fern", x: 1624, y: 1126, h: 68, anchorY: 0.92, sway: 1.3 },
+
+    // Asymmetric clustered framing flora around A, F, T base, N1 boulders & S1 edges
+    { type: "plant", img: "fern", x: 454, y: 1612, h: 62, anchorY: 0.92, sway: 1.1 },
+    { type: "plant", img: "sedge", x: 512, y: 1588, h: 60, anchorY: 0.94, sway: 1.1, flipX: true },
+    { type: "bush", img: "bush", x: 576, y: 1554, h: 78, anchorY: 0.92, sway: 0.9 },
+    { type: "plant", img: "fernFlower", x: 560, y: 1576, h: 62, anchorY: 0.92, sway: 1.2, flipX: true },
+    { type: "pebble", img: "slatePebblesA", x: 486, y: 1614, h: 36, anchorY: 0.96 },
+    { type: "pebble", img: "slatePebblesC", x: 368, y: 1622, h: 38, anchorY: 0.96 },
+    { type: "plant", img: "fernFlower", x: 348, y: 1412, h: 68, anchorY: 0.92, sway: 1.1 },
+    { type: "bush", img: "bush", x: 292, y: 1384, h: 82, anchorY: 0.92, sway: 0.9, flipX: true },
+    { type: "plant", img: "fern", x: 472, y: 1296, h: 66, anchorY: 0.92, sway: 1.1, flipX: true },
+    { type: "bush", img: "bush", x: 526, y: 1262, h: 82, anchorY: 0.92, sway: 0.9 },
+
+    { type: "bush", img: "bush", x: 778, y: 1292, h: 82, anchorY: 0.92, sway: 0.9, flipX: true },
+    { type: "plant", img: "fernFlower", x: 794, y: 1318, h: 66, anchorY: 0.92, sway: 1.1 },
+    { type: "plant", img: "fern", x: 846, y: 1446, h: 68, anchorY: 0.92, sway: 1.0, flipX: true },
+    { type: "pebble", img: "slatePebblesA", x: 896, y: 1438, h: 38, anchorY: 0.96 },
+    { type: "plant", img: "fern", x: 1178, y: 1188, h: 66, anchorY: 0.92, sway: 1.1 },
+    { type: "bush", img: "bush", x: 1298, y: 1204, h: 78, anchorY: 0.92, sway: 0.9, flipX: true },
+    { type: "pebble", img: "slatePebblesC", x: 1326, y: 1346, h: 38, anchorY: 0.96 },
+    { type: "plant", img: "sedge", x: 1318, y: 1336, h: 58, anchorY: 0.94, sway: 1.0 },
+    { type: "pebble", img: "slatePebblesA", x: 1428, y: 1342, h: 36, anchorY: 0.96, flipX: true },
+    { type: "plant", img: "fern", x: 1476, y: 1412, h: 66, anchorY: 0.92, sway: 1.0, flipX: true },
+    { type: "bush", img: "bush", x: 1528, y: 1396, h: 82, anchorY: 0.92, sway: 0.9 },
+
+    { type: "plant", img: "fern", x: 1112, y: 774, h: 62, anchorY: 0.92, sway: 1.5 },
+    { type: "pebble", img: "slatePebblesA", x: 1158, y: 778, h: 36, anchorY: 0.96 },
+    { type: "plant", img: "fernFlower", x: 1342, y: 846, h: 66, anchorY: 0.92, sway: 1.6, flipX: true },
+    { type: "pebble", img: "slatePebblesC", x: 1392, y: 848, h: 38, anchorY: 0.96 },
+    { type: "bush", img: "bush", x: 954, y: 886, h: 78, anchorY: 0.92, sway: 1.4 },
+    { type: "plant", img: "fern", x: 1012, y: 890, h: 64, anchorY: 0.92, sway: 1.6, flipX: true },
+    { type: "plant", img: "fernFlower", x: 1460, y: 706, h: 64, anchorY: 0.92, sway: 1.6 },
+    { type: "pebble", img: "slatePebblesA", x: 1506, y: 710, h: 38, anchorY: 0.96, flipX: true },
+    { type: "bush", img: "bush", x: 912, y: 724, h: 84, anchorY: 0.92, sway: 1.4, flipX: true },
+    { type: "plant", img: "fern", x: 1554, y: 664, h: 68, anchorY: 0.92, sway: 1.5 },
+
+    { type: "plant", img: "fern", x: 1292, y: 1680, h: 64, anchorY: 0.92, sway: 1.1 },
+    { type: "pebble", img: "slatePebblesC", x: 1338, y: 1682, h: 38, anchorY: 0.96 },
+    { type: "plant", img: "fernFlower", x: 1564, y: 1712, h: 66, anchorY: 0.92, sway: 1.2, flipX: true },
+    { type: "pebble", img: "slatePebblesA", x: 1614, y: 1712, h: 38, anchorY: 0.96 },
+    { type: "bush", img: "bush", x: 1676, y: 1678, h: 82, anchorY: 0.92, sway: 0.9, flipX: true },
+    { type: "bush", img: "bush", x: 1728, y: 1858, h: 84, anchorY: 0.92, sway: 1.0 },
+    { type: "plant", img: "fernFlower", x: 1688, y: 1874, h: 68, anchorY: 0.92, sway: 1.2 },
+    { type: "plant", img: "sedge", x: 1038, y: 1872, h: 70, anchorY: 0.94, sway: 1.1, flipX: true },
+    { type: "bush", img: "bush", x: 1018, y: 1834, h: 82, anchorY: 0.92, sway: 0.9 },
 
     // Wind-swept ridge flora & meadow shrubs
     { type: "plant", img: "fernFlower", x: 1004, y: 980, h: 70, anchorY: 0.92, sway: 1.8 },
@@ -276,7 +369,7 @@
           }
         }
         const bx = westBrookCenterX(y);
-        if (Math.abs(x - bx) < 28) {
+        if (Math.abs(x - bx) < westBrookHalfW(y)) {
           return { zone: "water_brook", elev: 0, walkable: false };
         }
       }
@@ -423,8 +516,8 @@
       makeEnemy("moss_slime", 1272, 876, "N1", 96, "n1_2"),
       makeEnemy("dew_wisp",   1384, 718, "N1", 96, "n1_3"),
       // S1 (-72 U): 3 moss_slime + 1 dew_wisp along waterside clearing
-      makeEnemy("moss_slime", 1356, 1732, "S1", -72, "s1_0"),
-      makeEnemy("moss_slime", 1482, 1750, "S1", -72, "s1_1"),
+      makeEnemy("moss_slime", 1356, 1756, "S1", -72, "s1_0"),
+      makeEnemy("moss_slime", 1482, 1772, "S1", -72, "s1_1"),
       makeEnemy("moss_slime", 1410, 1848, "S1", -72, "s1_2"),
       makeEnemy("dew_wisp",   1548, 1802, "S1", -72, "s1_3"),
     ];
@@ -597,7 +690,7 @@
     if (sunPat) {
       sunPat.setTransform(new DOMMatrix().scale(0.5, 0.5));
       g.save();
-      g.globalAlpha = 0.60;
+      g.globalAlpha = 0.72;
       g.fillStyle = sunPat;
       g.fillRect(0, 0, WORLD_W, WORLD_H);
       g.restore();
@@ -660,7 +753,7 @@
       spg.fillRect(0, 0, WORLD_W, WORLD_H);
 
       g.save();
-      g.globalAlpha = 0.52;
+      g.globalAlpha = 0.60;
       g.drawImage(shadePaint, 0, 0);
       g.restore();
     }
@@ -670,6 +763,23 @@
     drawPainterlyBlob(g, 950, 1340, 310, 200, 0.08, 12, rnd, "#b6bc84", 0.58, 28);
     drawPainterlyBlob(g, 1340, 1340, 270, 165, -0.1, 10, rnd, "#aeb47c", 0.54, 28);
     drawPainterlyBlob(g, 430, 1505, 280, 175, -0.12, 10, rnd, "#aeb47c", 0.54, 28);
+
+    // Layered organic warm/cool gouache washes to break flat sage expanses across A, F, N1, S1
+    const gouacheWashes = [
+      [390, 1440, 190, 115, 0.14, "#bcc07e", 0.34, 26],
+      [515, 1555, 155, 95, -0.18, "#6f8a73", 0.32, 24],
+      [810, 1365, 185, 115, 0.10, "#688272", 0.30, 24],
+      [1045, 1285, 175, 105, -0.12, "#c2c282", 0.32, 24],
+      [1275, 1280, 165, 100, 0.08, "#6c8675", 0.28, 24],
+      [1135, 760, 210, 125, -0.10, "#c0c080", 0.34, 26],
+      [1395, 835, 195, 115, 0.14, "#6b8573", 0.32, 26],
+      [1315, 1755, 220, 125, -0.08, "#5d7b7b", 0.34, 26],
+      [1545, 1775, 200, 120, 0.12, "#9eac76", 0.28, 24],
+      [1445, 1885, 210, 105, -0.06, "#567477", 0.34, 24],
+    ];
+    for (const [wx, wy, wrx, wry, wrot, wcol, walpha, wblur] of gouacheWashes) {
+      drawPainterlyBlob(g, wx, wy, wrx, wry, wrot, 10, rnd, wcol, walpha, wblur);
+    }
 
     // Lower terrace (-72 U) cool blue-green reflection tint (soft organic wash)
     drawPainterlyBlob(g, 1420, 1790, 410, 235, 0.04, 12, rnd, "#668886", 0.38, 34);
@@ -750,54 +860,107 @@
     g.drawImage(roadPaint, 0, 0);
     g.restore();
 
-    // Subtle inlaid F plaza ring motif (hand-painted stone compass edge)
+    // Subtle natural warm cobble/pebble dabs around F plaza rim (replaces debug dashed circle)
     g.save();
-    g.strokeStyle = "rgba(116, 102, 82, 0.28)";
-    g.lineWidth = 3;
-    g.setLineDash([16, 10]);
-    g.beginPath();
-    g.ellipse(LANDMARKS.F.x, LANDMARKS.F.y, 152, 122, 0, 0, Math.PI * 2);
-    g.stroke();
+    for (let i = 0; i < 34; i++) {
+      const a = (i / 34) * Math.PI * 2 + (rnd() - 0.5) * 0.14;
+      const rx = 132 + rnd() * 26;
+      const ry = 104 + rnd() * 22;
+      const px = LANDMARKS.F.x + Math.cos(a) * rx;
+      const py = LANDMARKS.F.y + Math.sin(a) * ry;
+      const pw = 5 + rnd() * 7;
+      const ph = 3 + rnd() * 4;
+      g.save();
+      g.translate(px, py);
+      g.rotate(a + Math.PI * 0.5 + (rnd() - 0.5) * 0.4);
+      g.fillStyle = rnd() > 0.45
+        ? `rgba(176, 162, 132, ${0.22 + rnd() * 0.16})`
+        : `rgba(132, 122, 104, ${0.18 + rnd() * 0.14})`;
+      g.beginPath();
+      g.ellipse(0, 0, pw, ph, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
     g.restore();
 
-    // Diagonal cool slate-blue dappled tree shadows (木漏れ日 / ゴボ影) vs warm sun pockets
+    // Subtle low-alpha micro grass-blade tufts & tiny muted wildflower dabs on meadow patches
+    g.save();
+    g.lineCap = "round";
+    for (let i = 0; i < 420; i++) {
+      const gx = 200 + rnd() * 1720;
+      const gy = 560 + rnd() * 1380;
+      const zi = getZoneInfo(gx, gy);
+      if (!zi.walkable || zi.zone === "stair_north" || zi.zone === "stair_south") continue;
+      const dF = Math.hypot(gx - LANDMARKS.F.x, gy - LANDMARKS.F.y);
+      if (dF < 118) continue;
+      const bladeAlpha = 0.16 + rnd() * 0.14;
+      g.strokeStyle = rnd() > 0.42
+        ? `rgba(74, 98, 66, ${bladeAlpha})`
+        : `rgba(154, 168, 104, ${bladeAlpha})`;
+      g.lineWidth = 1.25;
+      const h = 5 + rnd() * 5;
+      g.beginPath();
+      g.moveTo(gx, gy);
+      g.lineTo(gx - 2 - rnd() * 2, gy - h);
+      g.moveTo(gx + 2, gy + 1);
+      g.lineTo(gx + 3 + rnd() * 2.5, gy - h * 0.85);
+      g.stroke();
+      if (rnd() < 0.24) {
+        const flowerColors = [
+          "rgba(244, 236, 198, 0.42)",
+          "rgba(226, 206, 134, 0.40)",
+          "rgba(182, 194, 224, 0.38)",
+          "rgba(218, 168, 152, 0.34)",
+        ];
+        g.fillStyle = flowerColors[Math.floor(rnd() * flowerColors.length)];
+        g.beginPath();
+        g.arc(gx + (rnd() - 0.5) * 6, gy - h * 0.6, 1.5 + rnd() * 1.4, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    g.restore();
+
+    // Diagonal cool slate-blue dappled tree/structure shadows (angled down-right) vs warm sun pockets
     const goboShadows = [
-      [310, 1400, 150, 62, -0.46, 0.17],
-      [560, 1280, 175, 70, -0.44, 0.16],
-      [785, 1345, 115, 48, -0.48, 0.13],
-      [940, 710, 165, 66, -0.45, 0.17],
-      [1540, 700, 170, 68, -0.46, 0.17],
-      [1545, 1285, 145, 60, -0.45, 0.16],
-      [1010, 1820, 165, 64, -0.46, 0.17],
-      [1685, 1690, 175, 68, -0.44, 0.17],
-      [1310, 1620, 120, 48, -0.46, 0.13],
+      [295, 1395, 155, 62, 0.45, 0.26, 12],
+      [610, 1268, 175, 68, 0.46, 0.25, 12],
+      [540, 1696, 150, 58, 0.44, 0.24, 12],
+      [795, 1152, 145, 56, 0.46, 0.24, 11],
+      [978, 668, 168, 66, 0.45, 0.26, 12],
+      [1656, 682, 176, 68, 0.46, 0.26, 13],
+      [1598, 1296, 155, 62, 0.45, 0.26, 12],
+      [1022, 1888, 168, 64, 0.46, 0.25, 12],
+      [1756, 1658, 172, 66, 0.44, 0.26, 12],
+      [1832, 1924, 142, 56, 0.46, 0.24, 11],
+      [1438, 1372, 126, 52, 0.47, 0.27, 11], // collection_tower angled cast shadow
+      [312, 1718, 146, 58, 0.44, 0.27, 13],  // hut angled cast shadow
     ];
-    for (const [gx, gy, rx, ry, rot, alpha] of goboShadows) {
-      drawPainterlyBlob(g, gx, gy, rx, ry, rot, 10, rnd, "rgba(58, 76, 112, 1)", alpha, 18);
+    for (const [gx, gy, rx, ry, rot, alpha, blurPx] of goboShadows) {
+      drawPainterlyBlob(g, gx, gy, rx, ry, rot, 10, rnd, "rgba(52, 70, 106, 1)", alpha, blurPx);
     }
     // Warm sunlight pockets on clearings for color-temperature contrast
     for (const [sx, sy, rx, ry] of [[950, 1345, 165, 115], [1365, 1365, 135, 90], [1250, 790, 180, 115], [1430, 1775, 175, 110]]) {
       drawPainterlyBlob(g, sx, sy, rx, ry, -0.15, 8, rnd, "rgba(255, 244, 200, 1)", 0.14, 24);
     }
 
-    // 3. West Brook & South Water Channel (textured with Muse water + soft faded cutoffs)
+    // 3. West Brook & South Water Channel (textured with Muse water + wet stone/moss bank + soft faded cutoffs)
     const waterMask = document.createElement("canvas");
     waterMask.width = WORLD_W; waterMask.height = WORLD_H;
     const wmg = waterMask.getContext("2d");
     wmg.fillStyle = "#ffffff";
     wmg.lineCap = "round";
-    // West thin brook
+    // West thin brook with gentle width variation
     wmg.beginPath();
-    for (let y = 1140; y <= 1740; y += 16) {
-      const x = westBrookCenterX(y) - 24;
+    for (let y = 1140; y <= 1740; y += 14) {
+      const x = westBrookCenterX(y) - westBrookHalfW(y);
       if (y === 1140) wmg.moveTo(x, y); else wmg.lineTo(x, y);
     }
-    for (let y = 1740; y >= 1140; y -= 16) {
-      wmg.lineTo(westBrookCenterX(y) + 24, y);
+    for (let y = 1740; y >= 1140; y -= 14) {
+      wmg.lineTo(westBrookCenterX(y) + westBrookHalfW(y), y);
     }
     wmg.closePath();
     wmg.fill();
-    // South cove + channel (expanded cove to cradle boat hull + flume cleanly, smooth curve)
+    // South cove + channel (smooth sweeping curve matching isInSouthWater)
     wmg.beginPath();
     wmg.roundRect(1148, 1506, 130, 112, 26);
     wmg.fill();
@@ -806,37 +969,54 @@
     wmg.strokeStyle = "#ffffff";
     strokeSmoothPath(wmg, [
       [1196, 1570],
-      [1202, 1690],
-      [1190, 1810],
-      [1198, 1908],
-      [1256, 1946],
-      [1420, 1948],
-      [1640, 1946],
-      [1860, 1954],
+      [1202, 1685],
+      [1196, 1795],
+      [1204, 1878],
+      [1234, 1928],
+      [1306, 1948],
+      [1430, 1950],
+      [1635, 1946],
+      [1845, 1952],
     ]);
     wmg.stroke();
 
-    // Softly dissolve brook top/bottom & south stream right end so no abrupt cap is visible
+    // Softly dissolve brook top/bottom & south stream right end behind boulders/reeds
     wmg.save();
     wmg.globalCompositeOperation = "destination-out";
-    const brookTopFade = wmg.createLinearGradient(0, 1135, 0, 1230);
+    const brookTopFade = wmg.createLinearGradient(0, 1135, 0, 1218);
     brookTopFade.addColorStop(0, "rgba(255,255,255,1)");
     brookTopFade.addColorStop(1, "rgba(255,255,255,0)");
     wmg.fillStyle = brookTopFade;
-    wmg.fillRect(580, 1130, 220, 105);
+    wmg.fillRect(580, 1130, 220, 95);
 
-    const brookBotFade = wmg.createLinearGradient(0, 1640, 0, 1745);
+    const brookBotFade = wmg.createLinearGradient(0, 1648, 0, 1745);
     brookBotFade.addColorStop(0, "rgba(255,255,255,0)");
     brookBotFade.addColorStop(1, "rgba(255,255,255,1)");
     wmg.fillStyle = brookBotFade;
-    wmg.fillRect(560, 1640, 220, 115);
+    wmg.fillRect(560, 1648, 220, 110);
 
-    const southEndFade = wmg.createLinearGradient(1740, 0, 1875, 0);
+    const southEndFade = wmg.createLinearGradient(1745, 0, 1865, 0);
     southEndFade.addColorStop(0, "rgba(255,255,255,0)");
     southEndFade.addColorStop(1, "rgba(255,255,255,1)");
     wmg.fillStyle = southEndFade;
-    wmg.fillRect(1740, 1860, 160, 160);
+    wmg.fillRect(1745, 1860, 150, 160);
     wmg.restore();
+
+    // Wet-stone / moss bank rim surrounding brook, cove, and south stream
+    const bankPaint = document.createElement("canvas");
+    bankPaint.width = WORLD_W; bankPaint.height = WORLD_H;
+    const bpg = bankPaint.getContext("2d");
+    bpg.save();
+    bpg.filter = "blur(9px)";
+    bpg.drawImage(waterMask, 0, 0);
+    bpg.restore();
+    bpg.globalCompositeOperation = "source-in";
+    bpg.fillStyle = "#566a5c";
+    bpg.fillRect(0, 0, WORLD_W, WORLD_H);
+    g.save();
+    g.globalAlpha = 0.56;
+    g.drawImage(bankPaint, 0, 0);
+    g.restore();
 
     const waterPaint = document.createElement("canvas");
     waterPaint.width = WORLD_W; waterPaint.height = WORLD_H;
@@ -853,13 +1033,43 @@
       wpg.fillStyle = wPat;
       wpg.fillRect(0, 0, WORLD_W, WORLD_H);
     }
-    // Wet stone shore border
+    // Wet stone shore border + water surface
     g.save();
-    g.globalAlpha = 0.42;
-    g.filter = "blur(7px)";
+    g.globalAlpha = 0.44;
+    g.filter = "blur(6px)";
     g.drawImage(waterMask, 0, 0);
     g.restore();
     g.drawImage(waterPaint, 0, 0);
+
+    // Subtle pale foam lines along brook banks and south creek bend
+    g.save();
+    g.strokeStyle = "rgba(232, 248, 252, 0.32)";
+    g.lineWidth = 1.6;
+    g.lineCap = "round";
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      for (let y = 1205; y <= 1675; y += 16) {
+        const fx = westBrookCenterX(y) + side * (westBrookHalfW(y) - 5);
+        if (y === 1205) g.moveTo(fx, y); else g.lineTo(fx, y);
+      }
+      g.stroke();
+    }
+    for (const offset of [-18, 18]) {
+      g.beginPath();
+      strokeSmoothPath(g, [
+        [1196 + offset * 0.85, 1620],
+        [1202 + offset * 0.85, 1685],
+        [1196 + offset * 0.85, 1795],
+        [1204 + offset * 0.75, 1878],
+        [1234 + offset * 0.55, 1928 - offset * 0.4],
+        [1306, 1948 - offset * 0.75],
+        [1430, 1950 - offset * 0.75],
+        [1635, 1946 - offset * 0.75],
+        [1795, 1950 - offset * 0.75],
+      ]);
+      g.stroke();
+    }
+    g.restore();
 
     // 4. North 96 U Cliff Wall + Stone Stairs (batch10 modular sprites)
     drawNorthCliffAndStair(g);
@@ -867,9 +1077,25 @@
     // 5. South 72 U Stone Retaining Wall + Stone Stairs + Ford (batch10 modular sprites)
     drawSouthWallStairAndFord(g);
 
-    // 6. Prop contact shadows
+    // 6. Soft soil/moss aprons + stronger dual-layer contact shadows beneath trees, boulders, fences, hut, and tower
     for (const p of PROPS) {
-      drawContactShadow(g, p.x + 10, p.y + 4, (p.h || 70) * 0.34, (p.h || 70) * 0.11, 0.24);
+      if (p.type === "tree" || p.type === "boulder" || p.type === "fence" || p.type === "hut" || p.type === "collection_tower") {
+        const apronRx = p.type === "hut" ? 112 : p.type === "collection_tower" ? 76 : p.type === "fence" ? 32 : (p.h || 70) * 0.24;
+        const apronRy = apronRx * 0.42;
+        const apronCol = p.type === "collection_tower" || p.type === "hut" ? "#7e785a" : "#787c5a";
+        drawPainterlyBlob(g, p.x, p.y + 2, apronRx, apronRy, 0.08, 8, rnd, apronCol, 0.32, 8);
+      }
+      if (p.type === "collection_tower") {
+        drawContactShadow(g, p.x + 2, p.y + 2, 74, 24, 0.42);
+        drawContactShadow(g, p.x + 18, p.y + 8, 92, 30, 0.26);
+      } else if (p.type === "hut") {
+        drawContactShadow(g, p.x + 2, p.y + 2, 114, 38, 0.40);
+        drawContactShadow(g, p.x + 22, p.y + 10, 134, 44, 0.26);
+      } else if (p.type === "fence") {
+        drawContactShadow(g, p.x + 6, p.y + 3, 28, 10, 0.32);
+      } else {
+        drawContactShadow(g, p.x + 10, p.y + 4, (p.h || 70) * 0.34, (p.h || 70) * 0.11, 0.24);
+      }
     }
 
     // 7. Subtle watercolor tooth
@@ -1078,9 +1304,9 @@
     }
     if (assets.flatStones) {
       g.save();
-      g.globalAlpha = 0.85;
-      g.drawImage(assets.flatStones, fordCx - 42, SOUTH_FORD.yMin - 6, 84, 34);
-      g.drawImage(assets.flatStones, fordCx - 44, SOUTH_FORD.yMax - 28, 88, 34);
+      g.globalAlpha = 0.72;
+      g.drawImage(assets.flatStones, fordCx - 38, SOUTH_FORD.yMin - 24, 76, 28);
+      g.drawImage(assets.flatStones, fordCx - 38, SOUTH_FORD.yMax - 2, 76, 28);
       g.restore();
     }
   }
@@ -1518,6 +1744,39 @@
     ctx.ellipse(1238, 1568, splashR, splashR * 0.44, 0, 0, Math.PI * 2);
     ctx.stroke();
 
+    // Gentle animated ripple/shimmer lines along West Brook & South Stream
+    ctx.strokeStyle = "rgba(232, 249, 255, 0.36)";
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 6; i++) {
+      const phase = ((state.clock * 0.32 + i * 0.17) % 1);
+      const by = 1225 + phase * 440;
+      if (by > WEST_BRIDGE.yTop - 6 && by < WEST_BRIDGE.yBottom + 6) continue;
+      const bx = westBrookCenterX(by) + Math.sin(i * 2.1) * 7;
+      ctx.beginPath();
+      ctx.moveTo(bx - 3, by - 7);
+      ctx.quadraticCurveTo(bx + 2, by, bx - 2, by + 8);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 5; i++) {
+      const phase = ((state.clock * 0.28 + i * 0.2) % 1);
+      const sy = 1610 + phase * 270;
+      if (sy > SOUTH_FORD.yMin && sy < SOUTH_FORD.yMax) continue;
+      const sx = southStreamCenterX(sy) + Math.cos(i * 1.9) * 8;
+      ctx.beginPath();
+      ctx.moveTo(sx - 2, sy - 7);
+      ctx.quadraticCurveTo(sx + 3, sy, sx - 1, sy + 7);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 5; i++) {
+      const phase = ((state.clock * 0.25 + i * 0.21) % 1);
+      const sx = 1280 + phase * 480;
+      const sy = 1946 + Math.sin((sx - 1300) * 0.008) * 9 + Math.sin(i * 2.3) * 8;
+      ctx.beginPath();
+      ctx.moveTo(sx - 9, sy);
+      ctx.quadraticCurveTo(sx, sy - 2.5, sx + 10, sy + 0.5);
+      ctx.stroke();
+    }
+
     // Boat & cove ripples
     for (const r of state.ripples) {
       ctx.strokeStyle = `rgba(234, 249, 255, ${(r.life / r.maxLife) * 0.58})`;
@@ -1680,11 +1939,14 @@
     if (p.sway) {
       ctx.transform(1, 0, Math.sin(state.clock * 1.3 + p.x * 0.015) * 0.018 * p.sway + 0.015, 1, 0, 0);
     }
+    ctx.save();
+    if (p.flipX) ctx.scale(-1, 1);
     if (p.type === "collection_tower") {
       drawCollectionTower(p, dw, dh);
     } else {
       ctx.drawImage(img, -dw * 0.5, -dh * p.anchorY, dw, dh);
     }
+    ctx.restore();
     if (p.label) {
       ctx.font = "bold 11px sans-serif";
       ctx.textAlign = "center";
