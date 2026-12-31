@@ -274,6 +274,7 @@
   }
 
   function saveGame(showBadge = false) {
+    if (state.player.downTimer > 0 || state.player.hp <= 0) return false;
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(serializeSave()));
       if (showBadge) {
@@ -287,40 +288,84 @@
     }
   }
 
+  function clampNum(v, fb, min, max) {
+    return Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fb;
+  }
+
   function loadGame() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
       const d = JSON.parse(raw);
-      if (!d || d.v !== SAVE_VERSION || d.mapId !== MAP_ID || !d.player) return false;
-      Object.assign(state.player, d.player);
-      state.player.cds = [0, 0, 0, 0];
-      state.player.dest = null;
-      state.player.downTimer = 0;
-      state.player.potions = Number.isFinite(d.player.potions) ? Math.max(0, d.player.potions) : 0;
-      state.player.weaponTier = Number.isFinite(d.player.weaponTier) ? Math.max(0, Math.min(1, d.player.weaponTier)) : 0;
-      state.player.cardSlots = Number.isFinite(d.player.cardSlots) ? Math.max(1, Math.min(2, d.player.cardSlots)) : 1;
-      if (Array.isArray(d.player.equippedCards)) {
-        state.player.equippedCards = d.player.equippedCards.filter(id => CARD_DEFS[id]).slice(0, state.player.cardSlots);
-      } else if (d.player.equippedCard && CARD_DEFS[d.player.equippedCard]) {
-        state.player.equippedCards = [d.player.equippedCard];
+      if (!d || d.v !== SAVE_VERSION || d.mapId !== MAP_ID || !d.player || typeof d.player !== "object") return false;
+      const p = state.player;
+      const dp = d.player;
+
+      if (Number.isFinite(dp.x) && Number.isFinite(dp.y) && !isBlocked(dp.x, dp.y)) {
+        p.x = dp.x; p.y = dp.y;
       } else {
-        state.player.equippedCards = [];
+        p.x = 696; p.y = 668;
       }
-      delete state.player.equippedCard;
-      // Safety check: if saved position ended up blocked, recover to safe spawn
-      if (isBlocked(state.player.x, state.player.y)) {
-        state.player.x = 696; state.player.y = 668;
+      p.dir = ["n", "s", "e", "w"].includes(dp.dir) ? dp.dir : "e";
+      p.facing = ["n", "s", "e", "w", "ne", "nw", "se", "sw"].includes(dp.facing) ? dp.facing : "se";
+      p.lv = Math.floor(clampNum(dp.lv, 1, 1, 99));
+      p.nextXp = Math.floor(clampNum(dp.nextXp, p.nextXp, 10, 999999));
+      p.xp = Math.floor(clampNum(dp.xp, 0, 0, Math.max(0, p.nextXp - 1)));
+      p.maxHp = Math.floor(clampNum(dp.maxHp, 128, 50, 9999));
+      p.hp = (Number.isFinite(dp.hp) && dp.hp > 0) ? Math.min(p.maxHp, Math.ceil(dp.hp)) : p.maxHp;
+      p.maxMp = Math.floor(clampNum(dp.maxMp, 60, 10, 9999));
+      p.mp = clampNum(dp.mp, p.maxMp, 0, p.maxMp);
+      p.baseAtk = Math.floor(clampNum(dp.baseAtk, 21, 1, 999));
+      p.baseDef = Math.floor(clampNum(dp.baseDef, 7, 0, 999));
+      p.gold = Math.floor(clampNum(dp.gold, 50, 0, 9999999));
+      p.copper = Math.floor(clampNum(dp.copper, 0, 0, 9999));
+      p.herbs = Math.floor(clampNum(dp.herbs, 0, 0, 9999));
+      p.jelly = Math.floor(clampNum(dp.jelly, 0, 0, 9999));
+      p.potions = Math.floor(clampNum(dp.potions, 0, 0, 999));
+      p.weaponTier = Math.floor(clampNum(dp.weaponTier, 0, 0, 1));
+      p.cardSlots = Math.floor(clampNum(dp.cardSlots, 1, 1, 2));
+      p.cardsOwned = Array.isArray(dp.cardsOwned) ? [...new Set(dp.cardsOwned.filter(id => CARD_DEFS[id]))] : [];
+      if (Array.isArray(dp.equippedCards)) {
+        p.equippedCards = [...new Set(dp.equippedCards.filter(id => CARD_DEFS[id]))].slice(0, p.cardSlots);
+      } else if (dp.equippedCard && CARD_DEFS[dp.equippedCard]) {
+        p.equippedCards = [dp.equippedCard];
+      } else {
+        p.equippedCards = [];
       }
+      p.cds = [0, 0, 0, 0];
+      p.dest = null;
+      p.downTimer = 0;
+
       state.companion.joined = !!d.companion?.joined;
-      if (d.companion?.x) { state.companion.x = d.companion.x; state.companion.y = d.companion.y; }
-      if (Array.isArray(d.quests) && d.quests.length) {
-        state.quests = d.quests;
-        for (const dq of defaultQuests()) {
-          if (!state.quests.some(q => q.id === dq.id)) state.quests.push(dq);
+      if (Number.isFinite(d.companion?.x) && Number.isFinite(d.companion?.y) && !isBlocked(d.companion.x, d.companion.y, 12)) {
+        state.companion.x = d.companion.x;
+        state.companion.y = d.companion.y;
+      }
+
+      const baseQuests = defaultQuests();
+      if (Array.isArray(d.quests)) {
+        for (const bq of baseQuests) {
+          const sq = d.quests.find(q => q && typeof q === "object" && q.id === bq.id);
+          if (!sq) continue;
+          if (Array.isArray(bq.objectives)) {
+            if (Array.isArray(sq.objectives)) {
+              for (const bo of bq.objectives) {
+                const so = sq.objectives.find(o => o && typeof o === "object" && o.key === bo.key);
+                if (so && Number.isFinite(so.cur)) {
+                  bo.cur = Math.floor(clampNum(so.cur, 0, 0, bo.req));
+                }
+              }
+            }
+            if (typeof sq.done === "boolean") bq.done = sq.done;
+          } else {
+            if (Number.isFinite(sq.cur)) bq.cur = Math.floor(clampNum(sq.cur, 0, 0, bq.req));
+            if (typeof sq.done === "boolean") bq.done = sq.done;
+          }
         }
       }
-      if (typeof d.timeIdx === "number") {
+      state.quests = baseQuests;
+
+      if (Number.isInteger(d.timeIdx) && d.timeIdx >= 0) {
         state.timeIdx = d.timeIdx % TIME_MODES.length;
         ui.timeIcon.textContent = TIME_MODES[state.timeIdx].icon;
         ui.timeLabel.textContent = TIME_MODES[state.timeIdx].label;
@@ -552,8 +597,12 @@
     state.player.dest = null; // Clear click target when keyboard takes over
   });
   window.addEventListener("keyup", (e) => keys.delete(e.code));
-  window.addEventListener("blur", () => { if (state.started && !state.paused) setPaused(true, "blur", true); });
-  document.addEventListener("visibilitychange", () => { if (document.hidden && state.started && !state.paused) setPaused(true, "hidden", true); });
+  window.addEventListener("blur", () => {
+    if (state.started && !state.paused) setPaused(true, "blur", ui.modal.classList.contains("hidden"));
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && state.started && !state.paused) setPaused(true, "hidden", ui.modal.classList.contains("hidden"));
+  });
 
   canvas.addEventListener("mousedown", (e) => {
     window.AUDIO.unlock();
@@ -686,6 +735,7 @@
 
   function openBagModal() {
     window.AUDIO.unlock(); window.AUDIO.play("ui");
+    setPaused(true, "bag", false);
     const p = state.player;
     ui.modalTitle.textContent = "持ち物・精霊カード";
     const cardsHtml = p.cardsOwned.length === 0
@@ -798,6 +848,7 @@
 
   function openQuestModal() {
     window.AUDIO.unlock(); window.AUDIO.play("ui");
+    setPaused(true, "quests", false);
     ui.modalTitle.textContent = "進行中の依頼";
     ui.modalBody.innerHTML = state.quests.map(q => {
       const lines = q.objectives
