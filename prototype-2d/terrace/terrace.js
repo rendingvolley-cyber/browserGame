@@ -50,6 +50,8 @@
     mossSlimeHop: ASSET_ROOT + "batch8/moss_slime_hop_a.webp",
     dewWisp: ASSET_ROOT + "batch8/dew_wisp_a.webp",
     playerDoll: ASSET_ROOT + "batch9/player_doll_v2_b.webp",
+    playerNbA: ASSET_ROOT + "batch13_hero_nb/player_nb_a.webp",
+    playerNbB: ASSET_ROOT + "batch13_hero_nb/player_nb_b.webp",
     mielDoll: ASSET_ROOT + "batch9/companion_miel_v2_a.webp",
     terraceCliff96: ASSET_ROOT + "batch10/terrace_cliff_96.webp",
     terraceStoneWall72: ASSET_ROOT + "batch10/terrace_stone_wall_72.webp",
@@ -525,6 +527,7 @@
     btnHudRestore: document.getElementById("btn-hud-restore"),
     btnCollision: document.getElementById("btn-collision-toggle"),
     btnPlayer: document.getElementById("btn-player-toggle"),
+    heroBtns: Array.from(document.querySelectorAll("[data-hero]")),
     modeBtns: Array.from(document.querySelectorAll("[data-mode]")),
     o4aOnlyBtns: Array.from(document.querySelectorAll(".hud-04a-only")),
     cdAttack: document.getElementById("cd-attack"),
@@ -558,6 +561,10 @@
     seamFeather: { ...DEFAULT_SEAM_FEATHER },
     collisionOverlay: false,
     showPlayer: true,
+    heroVariant: (() => {
+      const h = new URLSearchParams(window.location.search).get("hero");
+      return (h === "b" || h === "old") ? h : "a";
+    })(),
     hudVisible: true,
     clock: 0,
     sailAngle: 0,
@@ -2638,9 +2645,14 @@
 
   function drawPlayer() {
     const p = state.player;
-    const doll = assets.playerDoll;
+    const doll = state.heroVariant === "b"
+      ? (assets.playerNbB || assets.playerDoll)
+      : state.heroVariant === "old"
+        ? assets.playerDoll
+        : (assets.playerNbA || assets.playerDoll);
     if (!doll) return;
-    const h = 82, dw = doll.width * (h / doll.height);
+    const h = state.heroVariant === "old" ? 82 : 94;
+    const dw = doll.width * (h / doll.height);
     const flip = p.dir === "e" || (p.dir !== "w" && p.facing.includes("e"));
     const bob = p.moving ? Math.abs(Math.sin(p.walkTime * Math.PI)) * 3.0 : Math.sin(state.clock * 2.4) * 0.9;
 
@@ -2764,6 +2776,9 @@
     }
     if (ui.btnCollision) ui.btnCollision.classList.toggle("active", isHybrid && state.collisionOverlay);
     if (ui.btnPlayer) ui.btnPlayer.classList.toggle("active", isHybrid && state.showPlayer);
+    for (const btn of ui.heroBtns) {
+      btn.classList.toggle("active", btn.getAttribute("data-hero") === state.heroVariant);
+    }
   }
 
   function findNearestWalkable(x, y, mode) {
@@ -2858,6 +2873,13 @@
     return state.showPlayer;
   }
 
+  function setHeroVariant(variant) {
+    state.heroVariant = (variant === "b" || variant === "old") ? variant : "a";
+    syncToolbarUI();
+    if (state.started) draw();
+    return state.heroVariant;
+  }
+
   function matchesKey(e, code, ch) {
     if (e.code === code) return true;
     return !e.ctrlKey && !e.metaKey && !e.altKey && typeof e.key === "string" && e.key.toLowerCase() === ch;
@@ -2912,6 +2934,9 @@
   }
   if (ui.btnCollision) ui.btnCollision.addEventListener("click", () => setCollisionOverlay(!state.collisionOverlay));
   if (ui.btnPlayer) ui.btnPlayer.addEventListener("click", () => setShowPlayer(!state.showPlayer));
+  for (const btn of ui.heroBtns) {
+    btn.addEventListener("click", () => setHeroVariant(btn.getAttribute("data-hero")));
+  }
 
   window.__TERRACE_TEST__ = {
     goTo,
@@ -2921,6 +2946,7 @@
     setSeamFeather,
     setCollisionOverlay,
     setShowPlayer,
+    setHeroVariant,
     getElevation,
     isWalkable,
     canInteractAcross,
