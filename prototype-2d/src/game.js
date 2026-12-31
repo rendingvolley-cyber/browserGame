@@ -66,6 +66,7 @@
   let assets = null;
   let terrainCanvas = null;
   let paperPattern = null;
+  let waterPattern = null;
   let bridgeDeckPattern = null;
   let riverMaskPath = null;
 
@@ -1441,16 +1442,28 @@
   function drawAnimatedRiver() {
     ctx.save();
     ctx.clip(riverMaskPath);
-    const wPat = ctx.createPattern(assets.water, "repeat");
+    const wPat = waterPattern;
     const driftY = (state.combatClock * 28) % 256;
     const driftX = Math.sin(state.combatClock * 0.45) * 14;
-    wPat.setTransform(new DOMMatrix().translate(driftX, driftY).scale(0.62, 0.62));
-    ctx.globalAlpha = 0.92; ctx.fillStyle = wPat; ctx.fillRect(680, 0, 440, WORLD_H);
+    if (wPat) {
+      wPat.setTransform(new DOMMatrix().translate(driftX, driftY).scale(0.62, 0.62));
+      ctx.globalAlpha = 0.78; ctx.fillStyle = wPat; ctx.fillRect(680, 0, 440, WORLD_H);
 
-    wPat.setTransform(new DOMMatrix().translate(-driftX * 0.6 + 80, driftY * 1.35 + 90).scale(0.45, 0.45));
-    ctx.globalAlpha = 0.32; ctx.fillStyle = wPat; ctx.fillRect(680, 0, 440, WORLD_H);
+      wPat.setTransform(new DOMMatrix().translate(-driftX * 0.6 + 80, driftY * 1.35 + 90).scale(0.45, 0.45));
+      ctx.globalAlpha = 0.26; ctx.fillStyle = wPat; ctx.fillRect(680, 0, 440, WORLD_H);
+    }
 
-    ctx.globalAlpha = 0.34; ctx.strokeStyle = "#f2f3df"; ctx.lineWidth = 4.5; ctx.lineCap = "round";
+    // Center water depth gradient (lighter edges, deeper blue-green mid-channel)
+    ctx.globalAlpha = 1;
+    const depthGrad = ctx.createLinearGradient(780, 0, 1000, 0);
+    depthGrad.addColorStop(0, "rgba(74, 112, 104, 0.12)");
+    depthGrad.addColorStop(0.5, "rgba(24, 52, 60, 0.40)");
+    depthGrad.addColorStop(1, "rgba(74, 112, 104, 0.12)");
+    ctx.fillStyle = depthGrad;
+    ctx.fillRect(720, 0, 340, WORLD_H);
+
+    // Subtle soft shoreline foam shimmer & drifting surface ripples
+    ctx.globalAlpha = 0.30; ctx.strokeStyle = "#eef0dc"; ctx.lineWidth = 3.8; ctx.lineCap = "round";
     for (const side of [-1, 1]) {
       ctx.beginPath();
       for (let y = 0; y <= WORLD_H; y += 18) {
@@ -1460,14 +1473,25 @@
       }
       ctx.stroke();
     }
-    ctx.strokeStyle = "rgba(248, 250, 232, 0.38)"; ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(248, 250, 232, 0.34)"; ctx.lineWidth = 1.8;
     for (let i = 0; i < 16; i++) {
       const yy = ((i * 84 + state.combatClock * 30) % (WORLD_H + 60)) - 30;
       const xx = riverCenterX(yy) + Math.sin(i * 2.3 + state.combatClock * 0.6) * (riverHalfW(yy) * 0.45);
       ctx.beginPath(); ctx.arc(xx, yy, 12 + (i % 3) * 5, 0.2, Math.PI - 0.2); ctx.stroke();
     }
-    ctx.fillStyle = "rgba(38, 52, 68, 0.34)";
-    ctx.fillRect(BRIDGE.xLeft - 10, BRIDGE.yBottom - 6, BRIDGE.xRight - BRIDGE.xLeft + 20, 32);
+    // Deep bridge arch shadow + subtle ripples beneath bridge deck
+    const archGrad = ctx.createLinearGradient(0, BRIDGE.yTop + 14, 0, BRIDGE.yBottom + 30);
+    archGrad.addColorStop(0, "rgba(28, 36, 56, 0.48)");
+    archGrad.addColorStop(0.7, "rgba(34, 44, 66, 0.36)");
+    archGrad.addColorStop(1, "rgba(34, 44, 66, 0)");
+    ctx.fillStyle = archGrad;
+    ctx.fillRect(BRIDGE.xLeft - 12, BRIDGE.yTop + 14, BRIDGE.xRight - BRIDGE.xLeft + 24, BRIDGE.yBottom - BRIDGE.yTop + 16);
+    ctx.strokeStyle = "rgba(244, 246, 232, 0.28)"; ctx.lineWidth = 1.4;
+    for (let r = 0; r < 3; r++) {
+      const rx = riverCenterX(BRIDGE.yBottom) + (r - 1) * 28;
+      const rw = 16 + Math.sin(state.combatClock * 2.1 + r) * 3;
+      ctx.beginPath(); ctx.ellipse(rx, BRIDGE.yBottom + 14 + r * 6, rw, 3.5, 0, 0, Math.PI * 2); ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -1771,7 +1795,7 @@
     const ox = Math.round((HALF_W - state.cam.x + sx) * 2) / 2;
     const oy = Math.round((HALF_H - state.cam.y + sy) * 2) / 2;
 
-    ctx.fillStyle = "#9aa864";
+    ctx.fillStyle = "#808967";
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
     ctx.save();
@@ -1926,6 +1950,7 @@
     ui.loadText.textContent = "高精細な水彩の地面（1.5px/U）を紙に染めています…";
     terrainCanvas = bakeTerrain(assets, 1.5);
     paperPattern = ctx.createPattern(createPaperCanvas(), "repeat");
+    waterPattern = ctx.createPattern(assets.water, "repeat");
     bridgeDeckPattern = ctx.createPattern(assets.bridgeWood, "repeat");
     bridgeDeckPattern.setTransform(new DOMMatrix().scale(0.32, 0.32));
     riverMaskPath = buildRiverPath();
