@@ -1232,47 +1232,67 @@
   }
 
   function drawBridgeUnderAndDeck() {
-    const bw = BRIDGE.xRight - BRIDGE.xLeft, bh = BRIDGE.yBottom - BRIDGE.yTop;
+    const cx = (BRIDGE.xLeft + BRIDGE.xRight) * 0.5;
+    const spanW = 408;
+    const img = assets.bridgeFloor;
+    const s = img ? spanW / img.width : spanW / 1024;
+    const spanH = img ? img.height * s : 256 * s;
+
     ctx.save();
-    for (const px of [BRIDGE.xLeft + 54, BRIDGE.xLeft + bw * 0.5, BRIDGE.xRight - 54]) {
-      ctx.fillStyle = "#5b412f"; ctx.strokeStyle = "#36271c"; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.roundRect(px - 8, BRIDGE.yBottom - 6, 16, 30, 3); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "rgba(232, 206, 164, 0.20)"; ctx.fillRect(px - 6, BRIDGE.yBottom - 4, 4, 24);
-      ctx.strokeStyle = "rgba(246, 248, 236, 0.62)"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(px, BRIDGE.yBottom + 21, 14 + Math.sin(state.combatClock * 2.4 + px * 0.05) * 2.2, 4.5, 0, 0, Math.PI * 2); ctx.stroke();
+    // Timber pilings in the river channel tucked cleanly beneath the deck lip
+    const riverMid = riverCenterX((BRIDGE.yTop + BRIDGE.yBottom) * 0.5);
+    for (const px of [riverMid - 32, riverMid + 32]) {
+      ctx.fillStyle = "#5b412f";
+      ctx.strokeStyle = "#36271c";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(px - 7, BRIDGE.yBottom - 18, 14, 28, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(232, 206, 164, 0.20)";
+      ctx.fillRect(px - 5, BRIDGE.yBottom - 16, 3.5, 22);
+      ctx.strokeStyle = "rgba(246, 248, 236, 0.58)";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(px, BRIDGE.yBottom + 7, 13 + Math.sin(state.combatClock * 2.4 + px * 0.05) * 2.0, 4.2, 0, 0, Math.PI * 2);
+      ctx.stroke();
     }
-    ctx.save();
-    ctx.beginPath(); ctx.roundRect(BRIDGE.xLeft - 4, BRIDGE.yTop, bw + 8, bh, 6); ctx.clip();
-    ctx.fillStyle = bridgeDeckPattern; ctx.fillRect(BRIDGE.xLeft - 4, BRIDGE.yTop, bw + 8, bh);
-    const gr = ctx.createLinearGradient(0, BRIDGE.yTop, 0, BRIDGE.yBottom);
-    gr.addColorStop(0, "rgba(255, 240, 198, 0.25)"); gr.addColorStop(0.7, "rgba(180, 160, 128, 0.04)"); gr.addColorStop(1, "rgba(62, 48, 38, 0.24)");
-    ctx.fillStyle = gr; ctx.fillRect(BRIDGE.xLeft - 4, BRIDGE.yTop, bw + 8, bh);
-    const lg = ctx.createLinearGradient(BRIDGE.xLeft - 4, 0, BRIDGE.xLeft + 26, 0);
-    lg.addColorStop(0, "rgba(122, 102, 72, 0.55)"); lg.addColorStop(1, "rgba(122, 102, 72, 0)");
-    ctx.fillStyle = lg; ctx.fillRect(BRIDGE.xLeft - 4, BRIDGE.yTop, 30, bh);
-    const rg = ctx.createLinearGradient(BRIDGE.xRight + 4, 0, BRIDGE.xRight - 26, 0);
-    rg.addColorStop(0, "rgba(122, 102, 72, 0.55)"); rg.addColorStop(1, "rgba(122, 102, 72, 0)");
-    ctx.fillStyle = rg; ctx.fillRect(BRIDGE.xRight - 26, BRIDGE.yTop, 30, bh);
-    ctx.restore();
-    ctx.strokeStyle = "rgba(62, 46, 34, 0.72)"; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.roundRect(BRIDGE.xLeft - 4, BRIDGE.yTop, bw + 8, bh, 6); ctx.stroke();
-    ctx.fillStyle = "#5f4633"; ctx.beginPath(); ctx.roundRect(BRIDGE.xLeft - 2, BRIDGE.yBottom - 6, bw + 4, 9, 2); ctx.fill(); ctx.stroke();
+
+    if (img) {
+      // anchorY = 0.8711 places the deck front lip at BRIDGE.yBottom - 14 (710),
+      // centering the wooden planks on y ~ 635..706 to match onBridge() within +-3 U
+      const floorAnchorY = BRIDGE.yBottom - 14;
+      ctx.drawImage(img, cx - spanW * 0.5, floorAnchorY - spanH * 0.8711, spanW, spanH);
+    } else {
+      const bw = BRIDGE.xRight - BRIDGE.xLeft, bh = BRIDGE.yBottom - BRIDGE.yTop;
+      ctx.fillStyle = bridgeDeckPattern;
+      ctx.fillRect(BRIDGE.xLeft - 4, BRIDGE.yTop, bw + 8, bh);
+    }
     ctx.restore();
   }
 
   function drawBridgeRailing(y, isFront) {
-    const bw = BRIDGE.xRight - BRIDGE.xLeft;
+    const cx = (BRIDGE.xLeft + BRIDGE.xRight) * 0.5;
+    const spanW = 408;
+    const img = isFront ? assets.bridgeFrontRail : assets.bridgeBackRail;
+    if (!img) return;
+    const s = spanW / img.width;
+    const spanH = img.height * s;
+    const anchorY = isFront ? 0.8281 : 0.7930;
+    ctx.drawImage(img, cx - spanW * 0.5, y - spanH * anchorY, spanW, spanH);
+  }
+
+  function drawBridgeLantern(lp) {
+    const img = assets.bridgeLantern;
+    if (!img || !isInView(lp.x, lp.y, 70)) return;
+    const h = 86;
+    const dw = img.width * (h / img.height);
     ctx.save();
-    for (let i = 0; i < 5; i++) {
-      const px = BRIDGE.xLeft + 12 + (bw - 24) * (i / 4);
-      ctx.fillStyle = "#6e5138"; ctx.strokeStyle = "#33261d"; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.roundRect(px - 5, y - 34, 10, 34, 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "rgba(248,228,184,0.34)"; ctx.fillRect(px - 3, y - 32, 3, 28);
-    }
-    ctx.fillStyle = isFront ? "#8a6747" : "#78583c"; ctx.strokeStyle = "#33261d"; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.roundRect(BRIDGE.xLeft + 6, y - 32, bw - 12, 8, 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#7a5b40"; ctx.fillRect(BRIDGE.xLeft + 10, y - 16, bw - 20, 5); ctx.strokeRect(BRIDGE.xLeft + 10, y - 16, bw - 20, 5);
-    ctx.fillStyle = "rgba(255, 240, 200, 0.32)"; ctx.fillRect(BRIDGE.xLeft + 8, y - 31, bw - 16, 2.5);
+    ctx.fillStyle = "rgba(48, 44, 66, 0.28)";
+    ctx.beginPath();
+    ctx.ellipse(lp.x + 2, lp.y + 1, 13, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(img, lp.x - dw * 0.5, lp.y - h * 0.9766, dw, h);
     ctx.restore();
   }
 
@@ -1342,7 +1362,7 @@
   }
 
   function drawEnemy(e) {
-    if (e.dead || !isInView(e.x, e.y, 60)) return;
+    if (e.dead || !isInView(e.x, e.y, 70)) return;
     // Hatched danger telegraph ring before melee attack (accessible without color alone!)
     if (e.telegraph > 0) {
       ctx.save();
@@ -1357,67 +1377,83 @@
     }
     ctx.save();
     if (e.type === "dew_wisp") {
-      const hover = Math.sin(e.hop) * 7;
+      const hover = 8 + Math.sin(e.hop) * 6;
+      const shScale = 1 - (hover / 60);
       ctx.fillStyle = "rgba(52, 48, 72, 0.24)";
-      ctx.beginPath(); ctx.ellipse(e.x + 2, e.y + 1, 18, 6.5, 0, 0, Math.PI * 2); ctx.fill();
-      const g = ctx.createRadialGradient(e.x, e.y - 26 + hover, 2, e.x, e.y - 26 + hover, 40);
-      g.addColorStop(0, "rgba(214, 246, 244, 0.62)"); g.addColorStop(0.55, "rgba(130, 198, 214, 0.22)"); g.addColorStop(1, "rgba(130, 198, 214, 0)");
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e.x, e.y - 26 + hover, 40, 0, Math.PI * 2); ctx.fill();
-      const body = ctx.createRadialGradient(e.x - 5, e.y - 33 + hover, 2, e.x, e.y - 25 + hover, 21);
-      body.addColorStop(0, e.hitFlash > 0 ? "#ffffff" : "#f4fcfc"); body.addColorStop(0.52, "#7abac4"); body.addColorStop(1, "#4b6284");
-      ctx.fillStyle = body; ctx.strokeStyle = "rgba(48, 60, 78, 0.72)"; ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(e.x, e.y - 46 + hover);
-      ctx.bezierCurveTo(e.x + 17, e.y - 38 + hover, e.x + 20, e.y - 16 + hover, e.x, e.y - 10 + hover);
-      ctx.bezierCurveTo(e.x - 20, e.y - 16 + hover, e.x - 17, e.y - 38 + hover, e.x, e.y - 46 + hover);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = "rgba(232, 248, 246, 0.72)"; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(e.x, e.y - 24 + hover, 22, state.combatClock * 1.4, state.combatClock * 1.4 + 1.4); ctx.stroke();
-      ctx.fillStyle = "rgba(255,255,255,0.65)"; ctx.beginPath(); ctx.ellipse(e.x - 6, e.y - 31 + hover, 4.5, 3, -0.6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#2b3844"; ctx.beginPath(); ctx.arc(e.x - 4.5, e.y - 24 + hover, 2, 0, Math.PI * 2); ctx.arc(e.x + 5, e.y - 24 + hover, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(e.x + 2, e.y + 1, 18 * shScale, 6.5 * shScale, 0, 0, Math.PI * 2); ctx.fill();
+      // Soft translucent additive aura glow
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const glowY = e.y - 28 - hover;
+      const g = ctx.createRadialGradient(e.x, glowY, 3, e.x, glowY, 42);
+      g.addColorStop(0, "rgba(182, 242, 246, 0.38)");
+      g.addColorStop(0.55, "rgba(116, 200, 224, 0.16)");
+      g.addColorStop(1, "rgba(116, 200, 224, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(e.x, glowY, 42, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      const img = assets.dewWisp;
+      if (img) {
+        const h = 74;
+        const dw = img.width * (h / img.height);
+        ctx.translate(e.x, e.y - hover);
+        if (e.hitFlash > 0) ctx.filter = "brightness(1.5)";
+        ctx.drawImage(img, -dw * 0.5, -h * 0.9453, dw, h);
+        ctx.filter = "none";
+      }
     } else {
-      const sq = Math.sin(e.hop), sx = 1 + sq * 0.08, sy = 1 - sq * 0.08;
+      const sq = Math.sin(e.hop);
+      const hopping = sq > 0.25;
+      const img = hopping ? assets.mossSlimeHop : assets.mossSlimeIdle;
+      const anchorY = hopping ? 0.8750 : 0.9688;
+      const h = 82;
+      const dw = img ? img.width * (h / img.height) : h;
+      const sx = 1 - sq * 0.06;
+      const sy = 1 + sq * 0.06;
+      const lift = hopping ? ((sq - 0.25) / 0.75) * ((48 / 512) * h) : 0;
+      const shScale = Math.max(0.76, 1 - lift / 36);
+
       ctx.fillStyle = "rgba(50, 46, 70, 0.28)";
-      ctx.beginPath(); ctx.ellipse(e.x + 3, e.y + 1, 24 * sx, 8, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.translate(e.x, e.y); ctx.scale(sx, sy);
-      const gr = ctx.createRadialGradient(-7, -25, 3, 2, -13, 29);
-      gr.addColorStop(0, e.hitFlash > 0 ? "#ffffff" : "#dceaa6"); gr.addColorStop(0.5, e.hitFlash > 0 ? "#fff0d0" : "#779f55"); gr.addColorStop(1, "#4c5c52");
-      ctx.fillStyle = gr; ctx.strokeStyle = "rgba(52, 46, 36, 0.72)"; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(-22, 0); ctx.bezierCurveTo(-26, -24, -12, -34, 0, -34);
-      ctx.bezierCurveTo(12, -34, 26, -24, 22, 0); ctx.quadraticCurveTo(0, 6, -22, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "rgba(62, 86, 46, 0.34)";
-      ctx.beginPath(); ctx.arc(9, -8, 4, 0, Math.PI * 2); ctx.arc(-12, -7, 3, 0, Math.PI * 2); ctx.arc(4, -22, 2.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "rgba(255, 248, 214, 0.62)"; ctx.beginPath(); ctx.ellipse(-8, -22, 7.5, 3.8, -0.5, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "#41522f"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(0, -33); ctx.quadraticCurveTo(2, -41, 6, -42); ctx.stroke();
-      ctx.fillStyle = "#88b256"; ctx.beginPath(); ctx.ellipse(9, -43, 6.2, 3.1, -0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "rgba(218, 128, 108, 0.35)"; ctx.beginPath(); ctx.ellipse(-11, -11, 3.5, 1.8, 0, 0, Math.PI * 2); ctx.ellipse(12, -11, 3.5, 1.8, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#332a22"; ctx.beginPath(); ctx.arc(-6, -15, 2.3, 0, Math.PI * 2); ctx.arc(7, -15, 2.3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(e.x + 2, e.y + 1, 22 * sx * shScale, 7.5 * shScale, 0, 0, Math.PI * 2); ctx.fill();
+
+      if (img) {
+        ctx.translate(e.x, e.y - lift);
+        ctx.scale(sx, sy);
+        if (e.hitFlash > 0) ctx.filter = "brightness(1.5)";
+        ctx.drawImage(img, -dw * 0.5, -h * anchorY, dw, h);
+        ctx.filter = "none";
+      }
     }
     ctx.restore();
     if (e.hp < e.maxHp) {
       const bw = 42;
-      ctx.fillStyle = "#342921"; ctx.fillRect(e.x - bw / 2 - 1, e.y - 52, bw + 2, 6);
-      ctx.fillStyle = "#e8dfc8"; ctx.fillRect(e.x - bw / 2, e.y - 51, bw, 4);
-      ctx.fillStyle = "#c85c38"; ctx.fillRect(e.x - bw / 2, e.y - 51, bw * Math.max(0, e.hp / e.maxHp), 4);
+      ctx.fillStyle = "#342921"; ctx.fillRect(e.x - bw / 2 - 1, e.y - 68, bw + 2, 6);
+      ctx.fillStyle = "#e8dfc8"; ctx.fillRect(e.x - bw / 2, e.y - 67, bw, 4);
+      ctx.fillStyle = "#c85c38"; ctx.fillRect(e.x - bw / 2, e.y - 67, bw * Math.max(0, e.hp / e.maxHp), 4);
     }
   }
 
   function drawGatherNode(n) {
     if (!n.active) return;
+    const isHerb = n.kind === "herb";
+    const img = isHerb ? assets.dewHerbNode : assets.copperOreNode;
+    const h = isHerb ? 54 : 64;
     const pulse = 0.65 + Math.sin(state.combatClock * 3 + n.x) * 0.25;
     ctx.save();
-    const g = ctx.createRadialGradient(n.x, n.y - 8, 2, n.x, n.y - 8, 28);
-    g.addColorStop(0, n.kind === "herb" ? `rgba(182,238,142,${0.48 * pulse})` : `rgba(244,196,120,${0.52 * pulse})`);
+    // Ground contact shadow aligned under node base
+    ctx.fillStyle = "rgba(48, 44, 66, 0.28)";
+    ctx.beginPath();
+    ctx.ellipse(n.x + 2, n.y + 1, isHerb ? 20 : 23, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Soft pulsing gather glow
+    const g = ctx.createRadialGradient(n.x, n.y - h * 0.32, 2, n.x, n.y - h * 0.32, 32);
+    g.addColorStop(0, isHerb ? `rgba(182,238,142,${0.48 * pulse})` : `rgba(244,196,120,${0.52 * pulse})`);
     g.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(n.x, n.y - 8, 28, 0, Math.PI * 2); ctx.fill();
-    if (n.kind === "herb") {
-      ctx.strokeStyle = "#2d4a26"; ctx.lineWidth = 1.6; ctx.fillStyle = "#76b058";
-      for (const a of [-0.55, 0, 0.55]) { ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(a); ctx.beginPath(); ctx.ellipse(0, -12, 5, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore(); }
-      ctx.fillStyle = "#f4fcfc"; ctx.beginPath(); ctx.arc(n.x - 3, n.y - 16, 2.5, 0, Math.PI * 2); ctx.arc(n.x + 5, n.y - 12, 2, 0, Math.PI * 2); ctx.fill();
-    } else {
-      ctx.fillStyle = "#8a7c70"; ctx.strokeStyle = "#342921"; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(n.x - 16, n.y); ctx.lineTo(n.x - 10, n.y - 18); ctx.lineTo(n.x + 4, n.y - 22); ctx.lineTo(n.x + 16, n.y - 8); ctx.lineTo(n.x + 12, n.y + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#d98245"; ctx.beginPath(); ctx.arc(n.x - 3, n.y - 11, 4, 0, Math.PI * 2); ctx.arc(n.x + 6, n.y - 7, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(n.x, n.y - h * 0.32, 32, 0, Math.PI * 2); ctx.fill();
+    if (img) {
+      const dw = img.width * (h / img.height);
+      ctx.drawImage(img, n.x - dw * 0.5, n.y - h * 0.9688, dw, h);
     }
     ctx.restore();
   }
@@ -1461,7 +1497,6 @@
     ctx.drawImage(terrainCanvas, 0, 0, WORLD_W, WORLD_H);
     drawAnimatedRiver();
     drawBridgeUnderAndDeck();
-    drawBridgeRailing(BRIDGE.yTop + 2, false);
 
     for (const r of state.ripples) {
       ctx.save(); ctx.strokeStyle = r.color; ctx.globalAlpha = Math.max(0, r.life / r.maxLife) * 0.7; ctx.lineWidth = 2;
@@ -1470,7 +1505,10 @@
 
     const drawList = [];
     PROPS.forEach((p, i) => drawList.push({ y: p.y, id: i, fn: () => drawProp(p) }));
-    drawList.push({ y: BRIDGE.yBottom - 1, id: 9000, fn: () => drawBridgeRailing(BRIDGE.yBottom - 2, true) });
+    drawList.push({ y: LANTERNS[1].y, id: 8901, fn: () => drawBridgeLantern(LANTERNS[1]) });
+    drawList.push({ y: LANTERNS[2].y, id: 8902, fn: () => drawBridgeLantern(LANTERNS[2]) });
+    drawList.push({ y: BRIDGE.yTop + 19, id: 8999, fn: () => drawBridgeRailing(BRIDGE.yTop + 32, false) });
+    drawList.push({ y: BRIDGE.yBottom - 1, id: 9000, fn: () => drawBridgeRailing(BRIDGE.yBottom - 4, true) });
     state.gatherNodes.forEach((n, i) => { if (n.active) drawList.push({ y: n.y, id: 1000 + i, fn: () => drawGatherNode(n) }); });
     state.drops.forEach((d, i) => drawList.push({ y: d.y, id: 2000 + i, fn: () => drawDrop(d) }));
     state.enemies.forEach((e, i) => { if (!e.dead) drawList.push({ y: e.y, id: 3000 + i, fn: () => drawEnemy(e) }); });
@@ -1507,16 +1545,10 @@
       ctx.fillStyle = m.leaf ? "rgba(182, 206, 128, 0.72)" : "rgba(255, 248, 210, 0.68)";
       ctx.beginPath(); if (m.leaf) ctx.ellipse(0, 0, m.r * 1.9, m.r * 0.9, 0, 0, Math.PI * 2); else ctx.arc(0, 0, m.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
-    for (const lp of [LANTERNS[1], LANTERNS[2]]) {
-      ctx.save(); ctx.strokeStyle = "#3a2b1e"; ctx.lineWidth = 1.4; ctx.fillStyle = "#5c422f";
-      ctx.fillRect(lp.x - 3, lp.y - 46, 6, 48); ctx.strokeRect(lp.x - 3, lp.y - 46, 6, 48);
-      ctx.fillStyle = "#47372c"; ctx.beginPath(); ctx.roundRect(lp.x - 7, lp.y - 52, 14, 15, 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#ffe296"; ctx.fillRect(lp.x - 4, lp.y - 49, 8, 9); ctx.restore();
-    }
     const mode = TIME_MODES[state.timeIdx].id;
     const lampAlpha = mode === "night" ? 0.68 : mode === "dusk" ? 0.44 : 0.14;
     for (const l of LANTERNS) {
-      const ly = l.y - (l === LANTERNS[1] || l === LANTERNS[2] ? 44 : 0);
+      const ly = l.y - (l === LANTERNS[1] || l === LANTERNS[2] ? 62 : 0);
       const r = mode === "night" ? 132 : 84;
       const g = ctx.createRadialGradient(l.x, ly, 4, l.x, ly, r);
       g.addColorStop(0, `rgba(255, 224, 140, ${lampAlpha})`); g.addColorStop(0.55, `rgba(248, 178, 86, ${lampAlpha * 0.42})`); g.addColorStop(1, "rgba(248, 178, 86, 0)");

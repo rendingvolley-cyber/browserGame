@@ -61,6 +61,16 @@
     npc_idle_n: ASSET_ROOT + "batch6/idle_back.webp",
     npc_idle_e: ASSET_ROOT + "batch6/idle_right.webp",
     npc_idle_w: ASSET_ROOT + "batch6/idle_left.webp",
+    // Enemies, gather nodes, bridge & lanterns (batch8)
+    mossSlimeIdle: ASSET_ROOT + "batch8/moss_slime_idle_a.webp",
+    mossSlimeHop: ASSET_ROOT + "batch8/moss_slime_hop_a.webp",
+    dewWisp: ASSET_ROOT + "batch8/dew_wisp_a.webp",
+    dewHerbNode: ASSET_ROOT + "batch8/dew_herb_node_c.webp",
+    copperOreNode: ASSET_ROOT + "batch8/copper_ore_node_b.webp",
+    bridgeFloor: ASSET_ROOT + "batch8/bridge_parts_b_floor.webp",
+    bridgeBackRail: ASSET_ROOT + "batch8/bridge_parts_b_back_rail.webp",
+    bridgeFrontRail: ASSET_ROOT + "batch8/bridge_parts_b_front_rail.webp",
+    bridgeLantern: ASSET_ROOT + "batch8/bridge_lantern_post_a.webp",
   };
 
   const WORLD_W = 1920;
