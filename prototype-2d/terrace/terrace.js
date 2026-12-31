@@ -1647,7 +1647,7 @@
     if (!img) return;
     const h = 84, dw = img.width * (h / img.height);
     ctx.save();
-    drawContactShadow(c.x, c.y, 17, 6, 0.34);
+    drawContactShadow(ctx, c.x, c.y, 17, 6, 0.34);
     ctx.translate(c.x, c.y - Math.sin(c.bob) * 0.9);
     ctx.drawImage(img, -dw * 0.5, -h * 0.9688, dw, h);
     ctx.restore();
@@ -1662,7 +1662,7 @@
     const bob = p.moving ? Math.abs(Math.sin(p.walkTime * Math.PI)) * 3.0 : Math.sin(state.clock * 2.4) * 0.9;
 
     ctx.save();
-    drawContactShadow(p.x, p.y - 1, 17, 6, 0.38);
+    drawContactShadow(ctx, p.x, p.y - 1, 17, 6, 0.38);
     ctx.translate(p.x, p.y - bob);
     if (p.invuln > 0 && Math.floor(state.clock * 14) % 2 === 0) ctx.globalAlpha = 0.65;
     if (flip) ctx.scale(-1, 1);
@@ -1689,7 +1689,7 @@
     ctx.save();
     if (e.type === "dew_wisp") {
       const hover = 7 + Math.sin(e.hop) * 5.5;
-      drawContactShadow(e.x, e.y + 1, 15, 5.5, 0.32);
+      drawContactShadow(ctx, e.x, e.y + 1, 15, 5.5, 0.32);
       const img = assets.dewWisp;
       if (img) {
         const h = 70, dw = img.width * (h / img.height);
@@ -1704,7 +1704,7 @@
       const anchorY = hopping ? 0.875 : 0.9688;
       const h = 78, dw = img ? img.width * (h / img.height) : h;
       const lift = hopping ? ((sq - 0.25) / 0.75) * 7 : 0;
-      drawContactShadow(e.x, e.y + 1, 20, 7, 0.34);
+      drawContactShadow(ctx, e.x, e.y + 1, 20, 7, 0.34);
       if (img) {
         ctx.translate(e.x, e.y - lift);
         if (e.hitFlash > 0) ctx.filter = "brightness(1.5)";
