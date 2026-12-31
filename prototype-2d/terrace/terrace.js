@@ -494,6 +494,7 @@
     hpFill: document.getElementById("hud-hp-fill"),
     hpText: document.getElementById("hud-hp-text"),
     btnHud: document.getElementById("btn-hud-toggle"),
+    btnHudRestore: document.getElementById("btn-hud-restore"),
     btnCollision: document.getElementById("btn-collision-toggle"),
     btnPlayer: document.getElementById("btn-player-toggle"),
     modeBtns: Array.from(document.querySelectorAll("[data-mode]")),
@@ -1390,24 +1391,26 @@
     state.slashes.push({ x: p.x, y: p.y - 24, angle: baseAngle, t: 0, maxT: 0.22 });
 
     const pElev = getElevation(p.x, p.y);
-    for (const e of state.enemies) {
-      if (e.dead) continue;
-      if (pElev === null || Math.abs(pElev - e.homeElev) > 48) continue;
-      if (!canInteractAcross(p.x, p.y, e.x, e.y)) continue;
-      const d = Math.hypot(e.x - p.x, e.y - p.y);
-      if (d <= 78 + e.radius) {
-        const dmg = 22;
-        e.hp = Math.max(0, e.hp - dmg);
-        e.hitFlash = 0.16;
-        const nx = (e.x - p.x) / Math.max(1, d);
-        const ny = (e.y - p.y) / Math.max(1, d);
-        e.knockX = nx * 160;
-        e.knockY = ny * 160;
-        state.floats.push({ x: e.x, y: e.y - 44, text: `-${dmg}`, color: "#c85c38", life: 0.7 });
-        if (e.hp <= 0) {
-          e.dead = true;
-          e.respawn = 10;
-          e.telegraph = 0;
+    if (state.mode !== "04a") {
+      for (const e of state.enemies) {
+        if (e.dead) continue;
+        if (pElev === null || Math.abs(pElev - e.homeElev) > 48) continue;
+        if (!canInteractAcross(p.x, p.y, e.x, e.y)) continue;
+        const d = Math.hypot(e.x - p.x, e.y - p.y);
+        if (d <= 78 + e.radius) {
+          const dmg = 22;
+          e.hp = Math.max(0, e.hp - dmg);
+          e.hitFlash = 0.16;
+          const nx = (e.x - p.x) / Math.max(1, d);
+          const ny = (e.y - p.y) / Math.max(1, d);
+          e.knockX = nx * 160;
+          e.knockY = ny * 160;
+          state.floats.push({ x: e.x, y: e.y - 44, text: `-${dmg}`, color: "#c85c38", life: 0.7 });
+          if (e.hp <= 0) {
+            e.dead = true;
+            e.respawn = 10;
+            e.telegraph = 0;
+          }
         }
       }
     }
@@ -1520,101 +1523,103 @@
     // Courier idle bob at A
     state.courier.bob += dt * 2.4;
 
-    // Enemies (elevation-locked, F and T safe zones respected, 0R-A circular telegraph)
-    const pElev = getElevation(p.x, p.y);
-    const playerSafe = isInSafeZone(p.x, p.y);
-    for (const e of state.enemies) {
-      if (e.dead) {
-        e.respawn -= dt;
-        if (e.respawn <= 0) {
-          e.dead = false; e.hp = e.maxHp;
-          e.x = e.homeX; e.y = e.homeY;
-          e.telegraph = 0; e.knockX = 0; e.knockY = 0;
+    // Enemies & projectiles paused in 04A showcase mode (invisible enemies must not damage player)
+    if (state.mode !== "04a") {
+      const pElev = getElevation(p.x, p.y);
+      const playerSafe = isInSafeZone(p.x, p.y);
+      for (const e of state.enemies) {
+        if (e.dead) {
+          e.respawn -= dt;
+          if (e.respawn <= 0) {
+            e.dead = false; e.hp = e.maxHp;
+            e.x = e.homeX; e.y = e.homeY;
+            e.telegraph = 0; e.knockX = 0; e.knockY = 0;
+          }
+          continue;
         }
-        continue;
-      }
-      e.hop += dt * (e.type === "dew_wisp" ? 3.2 : 4.2);
-      e.hitFlash = Math.max(0, e.hitFlash - dt);
-      e.attackCd = Math.max(0, e.attackCd - dt);
-      e.knockX *= Math.pow(0.001, dt);
-      e.knockY *= Math.pow(0.001, dt);
+        e.hop += dt * (e.type === "dew_wisp" ? 3.2 : 4.2);
+        e.hitFlash = Math.max(0, e.hitFlash - dt);
+        e.attackCd = Math.max(0, e.attackCd - dt);
+        e.knockX *= Math.pow(0.001, dt);
+        e.knockY *= Math.pow(0.001, dt);
 
-      const kx = e.x + e.knockX * dt;
-      const ky = e.y + e.knockY * dt;
-      if (isWalkable(kx, e.y, 14) && Math.abs((getElevation(kx, e.y) ?? 999) - e.homeElev) < 12) e.x = kx;
-      if (isWalkable(e.x, ky, 14) && Math.abs((getElevation(e.x, ky) ?? 999) - e.homeElev) < 12) e.y = ky;
+        const kx = e.x + e.knockX * dt;
+        const ky = e.y + e.knockY * dt;
+        if (isWalkable(kx, e.y, 14) && Math.abs((getElevation(kx, e.y) ?? 999) - e.homeElev) < 12) e.x = kx;
+        if (isWalkable(e.x, ky, 14) && Math.abs((getElevation(e.x, ky) ?? 999) - e.homeElev) < 12) e.y = ky;
 
-      const d = Math.hypot(p.x - e.x, p.y - e.y);
-      const sameTerrace = pElev !== null && Math.abs(pElev - e.homeElev) <= 48;
-      const canAggro = !playerSafe && sameTerrace && canInteractAcross(e.x, e.y, p.x, p.y);
+        const d = Math.hypot(p.x - e.x, p.y - e.y);
+        const sameTerrace = pElev !== null && Math.abs(pElev - e.homeElev) <= 48;
+        const canAggro = !playerSafe && sameTerrace && canInteractAcross(e.x, e.y, p.x, p.y);
 
-      if (e.telegraph > 0) {
-        e.telegraph -= dt;
-        if (e.telegraph <= 0) {
-          const hitDist = Math.hypot(p.x - e.telegraphX, p.y - e.telegraphY);
-          if (hitDist <= e.telegraphRadius && sameTerrace && p.invuln <= 0) {
-            p.hp = Math.max(1, p.hp - e.atk);
-            p.hurtFlash = 0.2;
-            p.invuln = 0.45;
-            state.floats.push({ x: p.x, y: p.y - 52, text: `-${e.atk}`, color: "#b83b2a", life: 0.7 });
+        if (e.telegraph > 0) {
+          e.telegraph -= dt;
+          if (e.telegraph <= 0) {
+            const hitDist = Math.hypot(p.x - e.telegraphX, p.y - e.telegraphY);
+            if (hitDist <= e.telegraphRadius && sameTerrace && p.invuln <= 0) {
+              p.hp = Math.max(1, p.hp - e.atk);
+              p.hurtFlash = 0.2;
+              p.invuln = 0.45;
+              state.floats.push({ x: p.x, y: p.y - 52, text: `-${e.atk}`, color: "#b83b2a", life: 0.7 });
+            }
+          }
+        } else if (canAggro && e.type === "dew_wisp" && d <= 260 && e.attackCd <= 0) {
+          e.attackCd = 2.1;
+          const a = Math.atan2(p.y - e.y, p.x - e.x);
+          state.projectiles.push({
+            x: e.x, y: e.y - 22,
+            vx: Math.cos(a) * 230, vy: Math.sin(a) * 230,
+            dmg: e.atk, life: 1.5, elev: e.homeElev,
+          });
+        } else if (canAggro && e.type !== "dew_wisp" && d <= 52 && e.attackCd <= 0) {
+          e.telegraphMax = 0.42;
+          e.telegraph = 0.42;
+          e.telegraphX = e.x;
+          e.telegraphY = e.y;
+          e.attackCd = 1.65;
+        } else if (canAggro && d < 260 && d > 44) {
+          const spdE = e.type === "dew_wisp" ? 48 : 62;
+          const nx = e.x + ((p.x - e.x) / d) * spdE * dt;
+          const ny = e.y + ((p.y - e.y) / d) * spdE * dt;
+          // Never chase into safe zone or off home terrace
+          if (!isInSafeZone(nx, e.y) && isWalkable(nx, e.y, 14) && Math.abs((getElevation(nx, e.y) ?? 999) - e.homeElev) < 12) {
+            e.x = nx;
+          }
+          if (!isInSafeZone(e.x, ny) && isWalkable(e.x, ny, 14) && Math.abs((getElevation(e.x, ny) ?? 999) - e.homeElev) < 12) {
+            e.y = ny;
           }
         }
-      } else if (canAggro && e.type === "dew_wisp" && d <= 260 && e.attackCd <= 0) {
-        e.attackCd = 2.1;
-        const a = Math.atan2(p.y - e.y, p.x - e.x);
-        state.projectiles.push({
-          x: e.x, y: e.y - 22,
-          vx: Math.cos(a) * 230, vy: Math.sin(a) * 230,
-          dmg: e.atk, life: 1.5, elev: e.homeElev,
-        });
-      } else if (canAggro && e.type !== "dew_wisp" && d <= 52 && e.attackCd <= 0) {
-        e.telegraphMax = 0.42;
-        e.telegraph = 0.42;
-        e.telegraphX = e.x;
-        e.telegraphY = e.y;
-        e.attackCd = 1.65;
-      } else if (canAggro && d < 260 && d > 44) {
-        const spdE = e.type === "dew_wisp" ? 48 : 62;
-        const nx = e.x + ((p.x - e.x) / d) * spdE * dt;
-        const ny = e.y + ((p.y - e.y) / d) * spdE * dt;
-        // Never chase into safe zone or off home terrace
-        if (!isInSafeZone(nx, e.y) && isWalkable(nx, e.y, 14) && Math.abs((getElevation(nx, e.y) ?? 999) - e.homeElev) < 12) {
-          e.x = nx;
-        }
-        if (!isInSafeZone(e.x, ny) && isWalkable(e.x, ny, 14) && Math.abs((getElevation(e.x, ny) ?? 999) - e.homeElev) < 12) {
-          e.y = ny;
-        }
       }
-    }
 
-    // Wisp projectiles blocked by boulders / cliff walls / elevation difference
-    for (let i = state.projectiles.length - 1; i >= 0; i--) {
-      const pr = state.projectiles[i];
-      pr.x += pr.vx * dt;
-      pr.y += pr.vy * dt;
-      pr.life -= dt;
-      const z = getZoneInfo(pr.x, pr.y);
-      let blocked = z.zone === "cliff_north" || z.zone === "wall_south" || z.zone === "void";
-      if (!blocked) {
-        for (const prop of activeProps(state.mode)) {
-          if (!prop.collide || prop.type === "sign") continue;
-          const cx = prop.x + (prop.collide.ox || 0);
-          const cy = prop.y + (prop.collide.oy || 0);
-          const dx = (pr.x - cx) / prop.collide.rx;
-          const dy = (pr.y + 18 - cy) / prop.collide.ry;
-          if (dx * dx + dy * dy < 1) { blocked = true; break; }
+      // Wisp projectiles blocked by boulders / cliff walls / elevation difference
+      for (let i = state.projectiles.length - 1; i >= 0; i--) {
+        const pr = state.projectiles[i];
+        pr.x += pr.vx * dt;
+        pr.y += pr.vy * dt;
+        pr.life -= dt;
+        const z = getZoneInfo(pr.x, pr.y);
+        let blocked = z.zone === "cliff_north" || z.zone === "wall_south" || z.zone === "void";
+        if (!blocked) {
+          for (const prop of activeProps(state.mode)) {
+            if (!prop.collide || prop.type === "sign") continue;
+            const cx = prop.x + (prop.collide.ox || 0);
+            const cy = prop.y + (prop.collide.oy || 0);
+            const dx = (pr.x - cx) / prop.collide.rx;
+            const dy = (pr.y + 18 - cy) / prop.collide.ry;
+            if (dx * dx + dy * dy < 1) { blocked = true; break; }
+          }
         }
-      }
-      if (blocked || pr.life <= 0) {
-        state.projectiles.splice(i, 1);
-        continue;
-      }
-      if (pElev !== null && Math.abs(pElev - pr.elev) <= 48 && Math.hypot(p.x - pr.x, (p.y - 22) - pr.y) < 22 && p.invuln <= 0) {
-        p.hp = Math.max(1, p.hp - pr.dmg);
-        p.hurtFlash = 0.2;
-        p.invuln = 0.45;
-        state.floats.push({ x: p.x, y: p.y - 52, text: `-${pr.dmg}`, color: "#b83b2a", life: 0.7 });
-        state.projectiles.splice(i, 1);
+        if (blocked || pr.life <= 0) {
+          state.projectiles.splice(i, 1);
+          continue;
+        }
+        if (pElev !== null && Math.abs(pElev - pr.elev) <= 48 && Math.hypot(p.x - pr.x, (p.y - 22) - pr.y) < 22 && p.invuln <= 0) {
+          p.hp = Math.max(1, p.hp - pr.dmg);
+          p.hurtFlash = 0.2;
+          p.invuln = 0.45;
+          state.floats.push({ x: p.x, y: p.y - 52, text: `-${pr.dmg}`, color: "#b83b2a", life: 0.7 });
+          state.projectiles.splice(i, 1);
+        }
       }
     }
 
@@ -1683,6 +1688,16 @@
   // ---------------------------------------------------------------------------
   // Rendering (Canvas 2D Hand-Painted Landmarks + Muse Sprites + Y-Sorted Depth)
   // ---------------------------------------------------------------------------
+  function ensurePaperPattern() {
+    if (!paperPattern) {
+      paperPattern = ctx.createPattern(createPaperCanvas(), "repeat");
+      if (paperPattern && typeof paperPattern.setTransform === "function") {
+        paperPattern.setTransform(new DOMMatrix().scale(1.6, 1.6));
+      }
+    }
+    return paperPattern;
+  }
+
   function ensureBgLoaded(key) {
     if (!key || key === "none" || !BG_CANDIDATES[key]) return null;
     if (bgCache[key]) return bgCache[key];
@@ -1690,25 +1705,46 @@
     bgCache[key] = entry;
     entry.img.onload = () => {
       entry.status = "ready";
+      syncToolbarUI();
       if (state.started) draw();
     };
     entry.img.onerror = () => {
       entry.status = "error";
       if (key !== "layout") ensureBgLoaded("layout");
+      syncToolbarUI();
+      if (state.started) draw();
     };
     entry.img.src = BG_CANDIDATES[key];
     return entry;
   }
 
-  function getActiveBgImage() {
-    if (state.bgCandidate === "none") return null;
+  function getBgResolution() {
+    if (state.bgCandidate === "none") {
+      return { img: null, activeKey: "none", fallbackFrom: null };
+    }
     const entry = ensureBgLoaded(state.bgCandidate);
-    if (entry && entry.status === "ready") return entry.img;
+    if (entry && entry.status === "ready") {
+      return { img: entry.img, activeKey: state.bgCandidate, fallbackFrom: null };
+    }
+    if (entry && entry.status === "error" && state.bgCandidate !== "layout") {
+      const fb = ensureBgLoaded("layout");
+      return {
+        img: (fb && fb.status === "ready") ? fb.img : null,
+        activeKey: "layout",
+        fallbackFrom: state.bgCandidate,
+      };
+    }
     if (state.bgCandidate !== "layout") {
       const fb = ensureBgLoaded("layout");
-      if (fb && fb.status === "ready") return fb.img;
+      if (fb && fb.status === "ready") {
+        return { img: fb.img, activeKey: state.bgCandidate, fallbackFrom: null };
+      }
     }
-    return null;
+    return { img: null, activeKey: state.bgCandidate, fallbackFrom: null };
+  }
+
+  function getActiveBgImage() {
+    return getBgResolution().img;
   }
 
   function updatePropFades04A(dt) {
@@ -1753,15 +1789,17 @@
 
     for (let sy = 0; sy < VIEW_H; sy++) {
       const wy = F_VIEW_BOUNDS.yMin + sy;
+      const yMargin = sy < 18 || sy >= VIEW_H - 18;
       for (let sx = 0; sx < VIEW_W; sx++) {
         const wx = F_VIEW_BOUNDS.xMin + sx;
+        const inViewMargin = yMargin || sx < 18 || sx >= VIEW_W - 18;
         const zi = getZoneInfo(wx, wy);
         let r = 224, g = 46, b = 48, a = 236;
         if (zi.zone === "water_brook" || zi.zone === "water_south") {
           r = 36; g = 136; b = 242; a = 236;
         } else if (zi.zone === "stair_north" || zi.zone === "stair_south") {
           r = 246; g = 184; b = 38; a = 240;
-        } else if (isWalkable(wx, wy, 16, "04a")) {
+        } else if (!inViewMargin && isWalkable(wx, wy, 16, "04a")) {
           r = 68; g = 218; b = 92; a = 216;
         } else if (isWalkable(wx, wy, 0, "04a")) {
           r = 36; g = 148; b = 66; a = 232;
@@ -1779,9 +1817,14 @@
     og.imageSmoothingEnabled = false;
     og.drawImage(base, 0, 0, oc.width, oc.height);
 
-    // Crisp 1920x1080 prop collision ellipses & key landmarks
+    // Crisp 1920x1080 viewport clamp frame, prop collision ellipses & key landmarks
     og.save();
     og.scale(SCALE, SCALE);
+    og.strokeStyle = "rgba(255, 246, 184, 0.72)";
+    og.lineWidth = 1.6;
+    og.setLineDash([6, 4]);
+    og.strokeRect(18, 18, VIEW_W - 36, VIEW_H - 36);
+    og.setLineDash([]);
     og.translate(-F_VIEW_BOUNDS.xMin, -F_VIEW_BOUNDS.yMin);
     for (const p of activeProps("04a")) {
       if (!p.collide) continue;
@@ -1996,7 +2039,7 @@
     ctx.fillStyle = beam;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
-    if (paperPattern) {
+    if (ensurePaperPattern()) {
       ctx.save();
       ctx.globalCompositeOperation = "multiply";
       ctx.globalAlpha = 0.18;
@@ -2373,15 +2416,25 @@
   function setHud(visible) {
     state.hudVisible = Boolean(visible);
     ui.hud.classList.toggle("hud-off", !state.hudVisible);
+    if (ui.btnHudRestore) ui.btnHudRestore.classList.toggle("hidden", state.hudVisible);
     if (state.started) draw();
     return state.hudVisible;
   }
 
   function syncToolbarUI() {
+    const bgRes = state.mode === "04a" ? getBgResolution() : null;
     for (const btn of ui.modeBtns) {
       const m = btn.getAttribute("data-mode");
       const b = btn.getAttribute("data-bg");
-      const active = m === "03b" ? state.mode === "03b" : (state.mode === "04a" && b === state.bgCandidate);
+      if (!btn.dataset.baseLabel) btn.dataset.baseLabel = btn.textContent;
+      if (!btn.dataset.baseTitle) btn.dataset.baseTitle = btn.title || "";
+      const isFallbackBtn = Boolean(b && b !== "none" && b !== "layout" && bgCache[b] && bgCache[b].status === "error");
+      btn.classList.toggle("is-fallback", isFallbackBtn);
+      btn.textContent = isFallbackBtn ? `${btn.dataset.baseLabel}(代替)` : btn.dataset.baseLabel;
+      btn.title = isFallbackBtn ? `${btn.dataset.baseTitle}（未読込のためガイド代替）` : btn.dataset.baseTitle;
+      const active = m === "03b"
+        ? state.mode === "03b"
+        : (state.mode === "04a" && bgRes && b === bgRes.activeKey && !isFallbackBtn);
       btn.classList.toggle("active", active);
     }
     for (const btn of ui.o4aOnlyBtns) {
@@ -2391,10 +2444,27 @@
     if (ui.btnPlayer) ui.btnPlayer.classList.toggle("active", state.mode === "04a" && state.showPlayer);
   }
 
+  function findNearestWalkable(x, y, mode) {
+    if (isWalkable(x, y, 16, mode)) return { x, y };
+    for (let r = 16; r <= 240; r += 16) {
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const cx = x + Math.cos(a) * r;
+        const cy = y + Math.sin(a) * r;
+        if (isWalkable(cx, cy, 16, mode)) return { x: cx, y: cy };
+      }
+    }
+    return { x: LANDMARKS.F.x, y: LANDMARKS.F.y };
+  }
+
   function setMode(mode) {
     const nextMode = mode === "04a" ? "04a" : "03b";
     state.mode = nextMode;
+    state.ripples = [];
     if (nextMode === "04a") {
+      state.projectiles.length = 0;
+      state.slashes.length = 0;
+      for (const e of state.enemies) e.telegraph = 0;
       ensureBgLoaded(state.bgCandidate);
       if (state.player.x < F_VIEW_BOUNDS.xMin + 18 || state.player.x > F_VIEW_BOUNDS.xMax - 18 ||
           state.player.y < F_VIEW_BOUNDS.yMin + 18 || state.player.y > F_VIEW_BOUNDS.yMax - 18) {
@@ -2404,6 +2474,13 @@
       }
     } else {
       if (!terrainCanvas) terrainCanvas = bakeTerrain();
+      ensurePaperPattern();
+      if (!isWalkable(state.player.x, state.player.y, 16, "03b")) {
+        const safePt = findNearestWalkable(state.player.x, state.player.y, "03b");
+        state.player.x = safePt.x;
+        state.player.y = safePt.y;
+        state.player.dest = null;
+      }
       state.cam = clampCam(state.player.x, state.player.y);
     }
     syncToolbarUI();
@@ -2477,6 +2554,7 @@
     });
   });
   ui.btnHud.addEventListener("click", () => setHud(!state.hudVisible));
+  if (ui.btnHudRestore) ui.btnHudRestore.addEventListener("click", () => setHud(true));
   for (const btn of ui.modeBtns) {
     btn.addEventListener("click", () => {
       const m = btn.getAttribute("data-mode");
@@ -2506,13 +2584,19 @@
         bgCandidate: state.bgCandidate,
         collisionOverlay: state.collisionOverlay,
         showPlayer: state.showPlayer,
+        hasPaperPattern: Boolean(paperPattern),
+        ripplesCount: state.ripples.length,
+        projectilesCount: state.projectiles.length,
         player: { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, elev: z.elev, zone: z.zone, hp: p.hp, maxHp: p.maxHp },
         cam: { x: Math.round(state.cam.x * 10) / 10, y: Math.round(state.cam.y * 10) / 10 },
         hudVisible: state.hudVisible,
         viewport: { w: VIEW_W, h: VIEW_H },
         world: { w: WORLD_W, h: WORLD_H },
-        enemies: state.enemies.map((e) => ({ id: e.id, zone: e.zone, type: e.type, x: e.x, y: e.y, hp: e.hp, dead: e.dead })),
+        enemies: state.enemies.map((e) => ({ id: e.id, zone: e.zone, type: e.type, x: e.x, y: e.y, hp: e.hp, dead: e.dead, telegraph: e.telegraph })),
       };
+    },
+    step(dt = 0.016) {
+      if (state.started) update(dt);
     },
   };
 
@@ -2551,8 +2635,7 @@
     } else {
       ui.loadText.textContent = "水彩地形を焼き付けています…";
       terrainCanvas = bakeTerrain();
-      paperPattern = ctx.createPattern(createPaperCanvas(), "repeat");
-      if (paperPattern) paperPattern.setTransform(new DOMMatrix().scale(1.6, 1.6));
+      ensurePaperPattern();
     }
     spawnInitialEntities();
     if (state.mode === "04a") {

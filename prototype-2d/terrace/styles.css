@@ -129,6 +129,23 @@ html, body {
   transition: width 0.15s ease-out;
 }
 
+.hud-restore-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 30;
+  opacity: 0.35;
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  transition: opacity 0.15s ease;
+}
+
+.hud-restore-btn:hover,
+.hud-restore-btn:focus-visible {
+  opacity: 0.95;
+}
+
 #hud {
   position: absolute;
   inset: 0;
@@ -281,6 +298,12 @@ html, body {
 .tool-btn.active:hover {
   background: var(--ink);
   color: #fffaf0;
+}
+
+.tool-btn.is-fallback {
+  background: #efe0cf;
+  color: #7a4b35;
+  border-style: dashed;
 }
 
 .tool-btn-accent {
