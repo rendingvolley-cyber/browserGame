@@ -306,6 +306,13 @@ html, body {
   border-style: dashed;
 }
 
+.tool-btn.active.is-fallback,
+.tool-btn.active.is-fallback:hover {
+  background: #5c3a2b;
+  color: #fffaf0;
+  border-style: dashed;
+}
+
 .tool-btn-accent {
   background: #e9d3b0;
 }
