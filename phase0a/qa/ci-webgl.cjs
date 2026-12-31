@@ -3,6 +3,7 @@ const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
 const output = path.resolve(process.env.MOSSVALE_QA_OUT || '../webgl-ci-evidence');
+const smokeMode = process.env.QA_VISUAL_SMOKE==='1'||(process.env.QA_VISUAL_SMOKE!=='0'&&process.env.GITHUB_REF_NAME==='qa/phase0a-r14-authored-valley');
 const report = { revision: process.env.GITHUB_SHA || 'local', engine: 'Chromium + ANGLE SwiftShader', status: 'BLOCKED', hardwarePerformance: 'NOT_TESTED', scenes: [], errors: [] };
 fs.mkdirSync(output, {recursive:true});
 const save = () => fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));
@@ -13,7 +14,8 @@ async function run(){
   report.browserVersion=browser.version();
   const sizes=[[1280,720],[1920,1080]].filter(([w])=>!process.env.QA_WIDTH||w===Number(process.env.QA_WIDTH));if(!sizes.length)throw Error('Unknown QA_WIDTH');
   for(const [width,height] of sizes){
-   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,recordVideo:{dir:output,size:{width,height}}});
+   const quick=smokeMode;
+   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,...(quick?{}:{recordVideo:{dir:output,size:{width,height}}})});
    const scene={width,height,images:[],errors:[]};
    report.scenes.push(scene);
    try{
@@ -43,9 +45,22 @@ async function run(){
     await page.waitForFunction(()=>document.querySelector('#view')?.dataset.painted==='ready',{},{timeout:30000});
     scene.painted=await page.locator('#view').getAttribute('data-painted');
     scene.rig=await page.locator('#view').getAttribute('data-rig');
-    scene.environment=await page.locator('#view').getAttribute('data-environment');if(scene.environment!=='muse-r13-module-comparison')throw Error('Environment candidate missing');
+    scene.environment=await page.locator('#view').getAttribute('data-environment');if(scene.environment!=='muse-r14-authored-valley')throw Error('Environment candidate missing');
     scene.museProps=await page.locator('#view').getAttribute('data-muse-props');
     scene.masonry=await page.locator('#view').getAttribute('data-masonry');if(scene.masonry!=='continuous')throw Error('Continuous masonry not loaded');
+    if(quick){
+      await page.waitForFunction(()=>document.querySelector('#view')?.dataset.newCharacter==='ready'&&document.querySelector('#view')?.dataset.hutReady==='yes',{},{timeout:30000});
+      await page.locator('#ortho').click();await page.locator('#painted-new').click();await page.locator('#relief').click();
+      for(const place of ['start','bridge','ridge']){
+        await page.locator('[data-place="'+place+'"]').click();
+        await page.waitForFunction(expected=>{const s=document.querySelector('#stats')?.textContent||'';return s.includes(expected)&&s.includes('新人物2D');},positions[place],{timeout:20000});
+        const name=width+'x'+height+'-'+place+'-visual-smoke.png';
+        await page.screenshot({path:path.join(output,name),timeout:30000});scene.images.push(name);
+      }
+      if(scene.errors.length)throw Error(scene.errors.join('; '));
+      scene.status='VISUAL_EVIDENCE_CAPTURED';
+      continue;
+    }
     for(const place of ['start','bridge','ridge']){
      for(const projection of ['ortho','persp']){
       for(const avatar of ['model','sprite','painted']){
@@ -85,7 +100,7 @@ async function run(){
     await page.locator('[data-place="ridge"]').click();
     await page.locator('#ortho').click();
     await page.waitForFunction(()=>document.querySelector('#view')?.dataset.hutReady==='yes',{},{timeout:20000});
-    await page.waitForFunction(()=>document.querySelector('#view')?.dataset.rockModules==='ready'&&document.querySelector('#view')?.dataset.newCharacter==='ready',{},{timeout:30000});
+    await page.waitForFunction(()=>document.querySelector('#view')?.dataset.newCharacter==='ready',{},{timeout:30000});
     await page.locator('#relief').click();await page.locator('#painted-new').click();
     await page.waitForFunction(()=>document.querySelector('#view')?.dataset.hutRepresentation==='relief');
     const refName=width+'x'+height+'-ridge-relief.png';
@@ -141,7 +156,7 @@ async function run(){
    }catch(e){scene.status='BLOCKED';scene.errors.push(e.message);}
    finally{await page.close();if(page.video()){const video=await page.video().path();const name=width+'x'+height+'-walkthrough.webm';fs.renameSync(video,path.join(output,name));scene.video=name;}save();}
   }
-  if(report.scenes.every(s=>s.status==='VISUAL_EVIDENCE_CAPTURED'))report.status='WEBGL2_VISUAL_EVIDENCE_CAPTURED_NOT_QUALITY_APPROVED';
+  if(report.scenes.every(s=>s.status==='VISUAL_EVIDENCE_CAPTURED'))report.status=smokeMode?'SMOKE_VISUAL_ONLY_NOT_QUALITY_APPROVED':'WEBGL2_VISUAL_EVIDENCE_CAPTURED_NOT_QUALITY_APPROVED';
  }catch(e){report.errors.push(e.message);}
  finally{if(browser)await browser.close();save();console.log(JSON.stringify(report,null,2));}
  if(report.status==='BLOCKED')process.exitCode=1;

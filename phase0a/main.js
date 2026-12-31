@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {loadCourierRig} from './courier-rig.js';
 import {loadHutRelief} from './fixed-view-relief.js';
-import {loadRockReliefs,rockFootprints} from './modular-reliefs.js';
+import {buildTerrain} from './terrain-surface.js';
 import {treeGroups,plantGroups,riverCenter,riverHalf,bankDistance,terrainHeight} from './scene-layout.js';
 import {paintedShadow} from './painted-shadows.js';
 import {loadPaintedCourier} from './painted-courier.js';
@@ -39,15 +39,14 @@ function wallRayBlocked(a,b){return wallSections.some(w=>{
   let t0=(min-start)/d,t1=(max-start)/d;if(t0>t1)[t0,t1]=[t1,t0];lo=Math.max(lo,t0);hi=Math.min(hi,t1);if(lo>hi)return false;
  }return true;
 });}
-const geo=new T.PlaneGeometry(66,66,132,132);geo.rotateX(-Math.PI/2);const p=geo.attributes.position, colors=[];
-for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=ground(x,z);p.setY(i,h);let c=new T.Color(Math.abs(x)<3?0x8a9271:0x778e53);let blend=1-T.MathUtils.smoothstep(pathDist(x,z),1.05,2.05);c.lerp(new T.Color(0xc5aa7c),blend);let shade=.94+rnd()*.08+.035*Math.sin(x*.8+z*.5);c.multiplyScalar(shade);colors.push(c.r,c.g,c.b);}geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const terrain=mesh(geo,mat(0xffffff,{vertexColors:true}),0,0,0);terrain.castShadow=false;
+const {terrain,groundMat,cliffMat}=buildTerrain(ground);scene.add(terrain);
 const waterGeo=new T.PlaneGeometry(1,66,8,132);waterGeo.rotateX(-Math.PI/2);
-const wp=waterGeo.attributes.position;for(let i=0;i<wp.count;i++){const z=wp.getZ(i);wp.setX(i,riverCenter(z)+wp.getX(i)*(riverHalf(z)*2+.45));}waterGeo.computeVertexNormals();
-const water=mesh(waterGeo,mat(0x5b9d9d,{roughness:.55,metalness:.04,transparent:true,opacity:.94}),0,-.58,0);water.castShadow=false;
+const wp=waterGeo.attributes.position;for(let i=0;i<wp.count;i++){const z=wp.getZ(i);wp.setX(i,riverCenter(z)+wp.getX(i)*(riverHalf(z)*2+1.30));}waterGeo.computeVertexNormals();
+const water=mesh(waterGeo,mat(0x5b9d9d,{roughness:.55,metalness:.04,transparent:true,opacity:.94}),0,-.80,0);water.castShadow=false;
 const bridgeY=.48;
 for(let i=0;i<17;i++){const x=-3.6+i*.45;box(i%3===0?wood:plank,x,bridgeY-.09,1.5,.42,.18,2.9);}
 for(const z of [.15,2.85]){box(wood,0,bridgeY+.64,z,7.7,.15,.13);for(let i=0;i<7;i++){box(wood,-3.6+i*1.2,bridgeY+.24,z,.16,.82,.16);}}
-for(const x of [-2.7,2.7])for(const z of [.32,2.68])box(wood,x,-.5,z,.32,1.8,.32);
+for(const x of [-2.7,2.7])for(const z of [.32,2.68])box(wood,x,-.71,z,.36,2.25,.36);
 // River stones and a raised stone wall alongside the ridge path.
 const riverRocks=[];for(let i=0;i<95;i++){let z=-29+rnd()*58,x=riverCenter(z)+(rnd()<.5?-1:1)*(riverHalf(z)+rnd()*.55);const s=.25+rnd()*.42;const rock=mesh(ballGeo,stone,x,ground(x,z)+s*.18,z,s,s*.57,s*.8);rock.rotation.y=rnd()*6;riverRocks.push({rock,x,z,s});}
 const wallMeshes=[];for(const w of wallSections){const n=Math.ceil((w.end-w.start)/.48);for(let i=0;i<n;i++){const width=(w.end-w.start)/n,x=w.start+(i+.5)*width,y=ground(x,w.z);wallMeshes.push(box(stone,x,y+.27,w.z,width,.55,.55),box(mat(0x989781),x,y+.57,w.z,width,.14,.6));}}
@@ -133,7 +132,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
  if(!software)loadHutRelief(scene,ground,12,-8,azimuth,elevation).then(o=>{hutRelief=o;reliefButton.disabled=false;view.dataset.hutReady='yes';}).catch(e=>{console.error('hut relief',e);view.dataset.hutReady='failed';});
 
 
- if(!software)loadRockReliefs(scene,ground,azimuth,elevation).then(()=>{view.dataset.rockModules='ready';}).catch(e=>{view.dataset.rockModules='failed';console.error(e);});
+ 
  let environment=null;
  function paintProp(tex,x,y,z,height,anchorY=0){
   const material=new T.SpriteMaterial({map:tex,transparent:true,alphaTest:.08,depthWrite:true,toneMapped:false});
@@ -165,8 +164,8 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
 
  // Textured geometry and planted clumps share the existing terrain, collisions and view.
  function applyEnvironment(art){
-   terrain.material.map=art.ground;terrain.material.vertexColors=false;terrain.material.color.setHex(0xc4c8bd);terrain.material.needsUpdate=true;
-   water.material.map=art.water;water.material.color.setHex(0xa1c8c5);water.material.opacity=.94;water.material.roughness=.7;water.material.metalness=0;water.material.needsUpdate=true;
+   groundMat.map=art.ground;groundMat.color.setHex(0xe0decf);groundMat.needsUpdate=true;cliffMat.map=art.cliff;cliffMat.map.wrapS=cliffMat.map.wrapT=T.RepeatWrapping;cliffMat.map.needsUpdate=true;cliffMat.needsUpdate=true;
+   water.material.map=art.water;water.material.color.setHex(0x83bbb7);water.material.opacity=.94;water.material.roughness=.7;water.material.metalness=0;water.material.needsUpdate=true;
    for(const m of [wood,plank,beamMat,doorMat]){m.map=art.wood;m.color.setHex(m===plank?0xd1c8b4:0xa59786);m.needsUpdate=true;}plasterMat.map=art.plaster;plasterMat.needsUpdate=true;roofMat.map=art.roof;roofMat.needsUpdate=true;foundationMat.map=art.stone;foundationMat.needsUpdate=true;for(const o of houseMaterials){const m=o.userData.originalMaterial;o.material.map=m.map;o.material.color.copy(m.color);o.material.needsUpdate=true;}
    oldGrass.visible=false;oldFlowers.forEach(o=>o.visible=false);
    const facing=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),viewOffset);
@@ -174,10 +173,10 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
    const plantMaterials=art.plants.map(map=>new T.MeshStandardMaterial({map,alphaTest:.30,side:T.DoubleSide,roughness:1,color:0xc7c7af}));
    let rng=91737;const random=()=>((rng=(rng*1664525+1013904223)>>>0)/4294967296);
    const positions=art.clusters.map(()=>[]);
-   for(const [cx,cz,r] of plantGroups){for(let i=0;i<34;i++){
+   for(const [cx,cz,r] of plantGroups){for(let i=0;i<42;i++){
     const a=random()*Math.PI*2,d=Math.sqrt(random())*r,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d;
     if(bankDistance(x,z)<riverHalf(z)+.35||pathDist(x,z)<1.9||wallBlocked(x,z,.12)||Math.hypot(x-12,z+8)<2.1)continue;
-    const k=Math.floor(random()*art.clusters.length);positions[k].push({x,z,h:.42+random()*.66});
+    const k=Math.floor(random()*art.clusters.length);positions[k].push({x,z,h:.25+random()*.70});
    }}
    for(let k=0;k<positions.length;k++){
     const map=art.clusters[k],material=new T.MeshBasicMaterial({map,alphaTest:.12,side:T.DoubleSide,toneMapped:false}),inst=new T.InstancedMesh(plane,material,positions[k].length),o=new T.Object3D();
@@ -204,7 +203,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
       paintProp(map,x,y+.015,z,h,0);
       if(i%3===1){const plant=art.banks[i%11===0?0:i%2?1:2];paintProp(plant,x+Math.sign(x)*.19,y+.01,z+.36,.46+r.s*.48,0);}
    }
-   view.dataset.environment='muse-r13-module-comparison';view.dataset.propShadow='alpha-draped-candidate';
+   view.dataset.environment='muse-r14-authored-valley';view.dataset.propShadow='alpha-draped-candidate';
 
  }
  function shadowProxy(o){if(!o.isMesh)return;const m=o.material.clone();m.colorWrite=false;m.depthWrite=false;o.material=m;o.receiveShadow=false;o.castShadow=false;}
@@ -226,7 +225,7 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);const a
 window.addEventListener('resize',resize);resize();
 let player=new T.Vector3(-8,0,1.5),yaw=0,walk=0,atk=0,dest=null;
 function walkHeight(x,z){if(Math.abs(x)<=3.87&&Math.abs(z-1.5)<1.25)return bridgeY;return ground(x,z);}
-function pass(x,z){if(Math.abs(x)>26||Math.abs(z)>26)return false;if(bankDistance(x,z)<riverHalf(z)+.24&&Math.abs(z-1.5)>=1.25)return false;if(wallBlocked(x,z))return false;if(rockFootprints.some(r=>Math.abs(x-r.x)<r.w/2+.25&&Math.abs(z-r.z)<r.d/2+.25))return false;if(Math.abs(x-12)<1.83&&Math.abs(z+8)<1.57)return false;return !treeTrunks.some(t=>Math.hypot(x-t.x,z-t.z)<t.r+.25);}
+function pass(x,z){if(Math.abs(x)>26||Math.abs(z)>26)return false;if(bankDistance(x,z)<riverHalf(z)+.24&&Math.abs(z-1.5)>=1.25)return false;if(wallBlocked(x,z))return false;const onBridge=Math.abs(x)<=3.87&&Math.abs(z-1.5)<1.25;if(!onBridge){const slope=Math.max(Math.abs(ground(x+.2,z)-ground(x-.2,z)),Math.abs(ground(x,z+.2)-ground(x,z-.2)))/.4;if(slope>1.4)return false;}if(Math.abs(x-12)<1.83&&Math.abs(z+8)<1.57)return false;return !treeTrunks.some(t=>Math.hypot(x-t.x,z-t.z)<t.r+.25);}
 function updateCam(){const aim=player.clone().add(new T.Vector3(0,.78,0));cam.position.copy(aim).addScaledVector(viewOffset,dist);cam.lookAt(aim);cam.updateMatrixWorld();}
 const frameCounts={Idle:4,Walk:8,Attack:6,Dodge:4,Hit:3,Death:5};
 function bake(dir,motion,t){const steps=frameCounts[motion],frame=Math.min(steps-1,Math.floor(t*steps));const key=[dir,motion,frame].join(':');if(spriteCache.has(key))return spriteCache.get(key);baked.root.rotation.y=dir*Math.PI/4;
