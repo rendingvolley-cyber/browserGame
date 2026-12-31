@@ -969,6 +969,7 @@
   let padFocusIndex = 0;
   let padNavDir = 0;
   let padNavTimer = 0;
+  let padNavWaitNeutral = false;
 
   const PAUSE_REASON_LABELS = {
     bag: "持ち物・精霊カード",
@@ -1015,6 +1016,7 @@
       : (dUp || ly < -0.55 || dLeft || lx < -0.55) ? -1 : 0;
     padNavDir = heldStep;
     padNavTimer = heldStep !== 0 ? 0.32 : 0;
+    padNavWaitNeutral = heldStep !== 0;
   }
 
   function handleGamepadDisconnected(idx) {
@@ -1022,7 +1024,7 @@
     activePadIndex = null;
     activePadId = null;
     for (const k in prevPadBtns) delete prevPadBtns[k];
-    padNavDir = 0; padNavTimer = 0; padFocusIndex = 0;
+    padNavDir = 0; padNavTimer = 0; padNavWaitNeutral = false; padFocusIndex = 0;
     clearInputs();
     setPaused(true, "gamepad_disconnect", !display.portrait && ui.modal.classList.contains("hidden"));
   }
@@ -1938,7 +1940,7 @@
         activePadIndex = null;
         activePadId = null;
         for (const k in prevPadBtns) delete prevPadBtns[k];
-        padNavDir = 0; padNavTimer = 0; padFocusIndex = 0;
+        padNavDir = 0; padNavTimer = 0; padNavWaitNeutral = false; padFocusIndex = 0;
         clearInputs();
         setPaused(true, "gamepad_disconnect", !display.portrait && ui.modal.classList.contains("hidden"));
         return null;
@@ -2026,7 +2028,13 @@
       holdAttackPad = false;
       const step = (dDown || ly > 0.55 || dRight || lx > 0.55) ? 1
         : (dUp || ly < -0.55 || dLeft || lx < -0.55) ? -1 : 0;
-      if (step !== 0) {
+      if (padNavWaitNeutral) {
+        if (step === 0) {
+          padNavWaitNeutral = false;
+          padNavDir = 0;
+          padNavTimer = 0;
+        }
+      } else if (step !== 0) {
         if (step !== padNavDir) {
           padNavDir = step;
           padNavTimer = 0.32;
