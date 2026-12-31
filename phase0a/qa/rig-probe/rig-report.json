@@ -1,0 +1,39 @@
+{
+  "status": "RIG_DATA_OK_VISUAL_NOT_TESTED",
+  "bones": 17,
+  "clips": [
+    {
+      "name": "Idle",
+      "duration": 1.0333333015441895,
+      "tracks": 51
+    },
+    {
+      "name": "Walk",
+      "duration": 0.8333333134651184,
+      "tracks": 51
+    },
+    {
+      "name": "Attack",
+      "duration": 0.5,
+      "tracks": 51
+    },
+    {
+      "name": "Dodge",
+      "duration": 0.5333333611488342,
+      "tracks": 51
+    },
+    {
+      "name": "Hit",
+      "duration": 0.3333333432674408,
+      "tracks": 51
+    },
+    {
+      "name": "Death",
+      "duration": 0.800000011920929,
+      "tracks": 51
+    }
+  ],
+  "directionCount": 8,
+  "weaponCount": 2,
+  "poseChecks": 480
+}

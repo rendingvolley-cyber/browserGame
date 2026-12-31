@@ -39,7 +39,7 @@ async function run(){
       },{position:positions[place],label:expected+' / '+person},{timeout:20000});
     }
     await page.waitForFunction(()=>document.querySelector('#view')?.dataset.museProps==='ready',{},{timeout:20000});
-    scene.environment=await page.locator('#view').getAttribute('data-environment');if(scene.environment!=='existing-art-candidate')throw Error('Environment candidate missing');
+    scene.environment=await page.locator('#view').getAttribute('data-environment');if(scene.environment!=='muse-selected-candidate')throw Error('Environment candidate missing');
     scene.museProps=await page.locator('#view').getAttribute('data-muse-props');
     scene.masonry=await page.locator('#view').getAttribute('data-masonry');if(scene.masonry!=='continuous')throw Error('Continuous masonry not loaded');
     for(const place of ['start','bridge','ridge']){

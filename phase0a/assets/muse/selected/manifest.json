@@ -1,0 +1,223 @@
+{
+  "source": "Muse thread 9ba0ccc4-5a97-4362-9f55-0df0ec7ebfdf; delivery mossvale-phase0a.zip",
+  "selection": "candidate, not approved art",
+  "items": [
+    {
+      "source": "dirt_path_1024.png",
+      "sourceSize": [
+        1024,
+        1024
+      ],
+      "format": "RGB",
+      "crop": null,
+      "target": "dirt_path.webp",
+      "targetSize": [
+        768,
+        768
+      ],
+      "source_sha256": "d9b95a53e2801686ce73a37721ea9abdcdffe7e6055f884c269bff38d3ed4505",
+      "target_sha256": "b242fc6ecc9a7499824913138680aa44e386fdbd5c843373df282ee8879719f3"
+    },
+    {
+      "source": "grass_soil_1024.png",
+      "sourceSize": [
+        1024,
+        1024
+      ],
+      "format": "RGB",
+      "crop": null,
+      "target": "grass_soil.webp",
+      "targetSize": [
+        768,
+        768
+      ],
+      "source_sha256": "6cf65e0efab6c09f6c9713d62714a54769c535d9af2df27cefa44ce5f1834fba",
+      "target_sha256": "4a2ef8312af8c4e3674f1908134925cb6cb1dc6fbdd4a1f5a84b31fa97232166"
+    },
+    {
+      "source": "plaster_1024.png",
+      "sourceSize": [
+        1024,
+        1024
+      ],
+      "format": "RGB",
+      "crop": null,
+      "target": "plaster.webp",
+      "targetSize": [
+        768,
+        768
+      ],
+      "source_sha256": "5e25970d501ff93f419067f06035b35670bca205b0dbdf1426f43d28ec126091",
+      "target_sha256": "22601534eeb4191b93f6d809fbeaaf0c46d7b7d3f1a91424f750dca2fa9cb59a"
+    },
+    {
+      "source": "roof_tiles_1024.png",
+      "sourceSize": [
+        1024,
+        1024
+      ],
+      "format": "RGB",
+      "crop": null,
+      "target": "roof_tiles.webp",
+      "targetSize": [
+        768,
+        768
+      ],
+      "source_sha256": "8ecb70cb782bf5e0532aafdf66c3ab00e1be1b633d9e5668c76a2d7028a43b11",
+      "target_sha256": "a6f996a7e3e18c9eeaa6c67fb0ef5992cafb3b8c5525bb6bcf07cdf19214c4f2"
+    },
+    {
+      "source": "stone_wall_1024.png",
+      "sourceSize": [
+        1024,
+        1024
+      ],
+      "format": "RGB",
+      "crop": null,
+      "target": "stone_wall.webp",
+      "targetSize": [
+        768,
+        768
+      ],
+      "source_sha256": "f42ed8ba8f035c4c1bf46280dd93a5643ede45b44c1f6559fac46f78f9f476a0",
+      "target_sha256": "c63f77afc8743e5b79d1db619d9de6543e4ae2dbf5c1b087fd21f7408e733dcb"
+    },
+    {
+      "source": "water_1024.png",
+      "sourceSize": [
+        1024,
+        1024
+      ],
+      "format": "RGB",
+      "crop": null,
+      "target": "water.webp",
+      "targetSize": [
+        768,
+        768
+      ],
+      "source_sha256": "e84dc93c42472818693555950ab9bc80dfe2f6a06e4d74145e4739e46e7e9dda",
+      "target_sha256": "db016e21d99d4974129d1ddc676110586384f4ed2e6acb7ac66fd38787f0862f"
+    },
+    {
+      "source": "wood_1024.png",
+      "sourceSize": [
+        1024,
+        1024
+      ],
+      "format": "RGB",
+      "crop": null,
+      "target": "wood.webp",
+      "targetSize": [
+        768,
+        768
+      ],
+      "source_sha256": "36fe66e7aee2481e8e70c86cb8a694412226b29c8a61edc97eb02c3d7a806c8d",
+      "target_sha256": "131a9f51c00f5be58420dcb1d69c831be23f4105e541fd48e052e98eab8934c6"
+    },
+    {
+      "source": "bush_512.png",
+      "sourceSize": [
+        512,
+        512
+      ],
+      "format": "RGBA",
+      "crop": [
+        35,
+        163,
+        477,
+        506
+      ],
+      "target": "bush.webp",
+      "targetSize": [
+        442,
+        343
+      ],
+      "source_sha256": "4c25e8c264d16a256e7e3746ae150047ce9e698efc0be6c6cb4a0663e85c06f2",
+      "target_sha256": "63bd49f247909939c8ad6fece4d5c688092d7ae9c0eda65f829c2ec722328c92"
+    },
+    {
+      "source": "leaf_cluster_large_512.png",
+      "sourceSize": [
+        512,
+        512
+      ],
+      "format": "RGBA",
+      "crop": [
+        24,
+        64,
+        487,
+        506
+      ],
+      "target": "leaf_cluster_large.webp",
+      "targetSize": [
+        463,
+        442
+      ],
+      "source_sha256": "ffc4ad87eda76ca5c84e8410cc627d010f5de8e0f875c440e07c2fa421b23744",
+      "target_sha256": "765018ec2a5d5a2665521af468de7014b69014cf41c0da11bc12b65171bc9f1a"
+    },
+    {
+      "source": "leaf_cluster_small_512.png",
+      "sourceSize": [
+        512,
+        512
+      ],
+      "format": "RGBA",
+      "crop": [
+        63,
+        180,
+        449,
+        506
+      ],
+      "target": "leaf_cluster_small.webp",
+      "targetSize": [
+        386,
+        326
+      ],
+      "source_sha256": "fb3dc8ba4af93cd9e281acc1108404cc094975012efab583019d7544a2a4b69e",
+      "target_sha256": "3ae307d008f834a7e9702d2cadf4a2639f69a1a844144d3988b60e61e24b41f3"
+    },
+    {
+      "source": "reeds_512.png",
+      "sourceSize": [
+        512,
+        512
+      ],
+      "format": "RGBA",
+      "crop": [
+        21,
+        94,
+        492,
+        506
+      ],
+      "target": "reeds.webp",
+      "targetSize": [
+        471,
+        412
+      ],
+      "source_sha256": "59a3625a52658e275f03febbb2d59ed88a5295083d611dd5761295e72db03928",
+      "target_sha256": "5f283664ae443cad274f4ae697d798e8036963095c4bb8345e4d38fb9eb24244"
+    },
+    {
+      "source": "wildflowers_512.png",
+      "sourceSize": [
+        512,
+        512
+      ],
+      "format": "RGBA",
+      "crop": [
+        42,
+        186,
+        469,
+        506
+      ],
+      "target": "wildflowers.webp",
+      "targetSize": [
+        427,
+        320
+      ],
+      "source_sha256": "bbd10d3be987691ff1cc2a107113e799effde52cb67ef0bc30b88855ecf9525d",
+      "target_sha256": "f24e649b8a746db38993340ffc29f6c049dc666a92d1ab9ebcfd71b6f868fc18"
+    }
+  ]
+}

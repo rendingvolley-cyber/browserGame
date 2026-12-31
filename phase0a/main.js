@@ -35,7 +35,7 @@ function wallRayBlocked(a,b){return wallSections.some(w=>{
 });}
 const geo=new T.PlaneGeometry(66,66,132,132);geo.rotateX(-Math.PI/2);const p=geo.attributes.position, colors=[];
 for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=ground(x,z);p.setY(i,h);let c=new T.Color(Math.abs(x)<3?0x8a9271:0x778e53);let blend=1-T.MathUtils.smoothstep(pathDist(x,z),1.05,2.05);c.lerp(new T.Color(0xc5aa7c),blend);let shade=.94+rnd()*.08+.035*Math.sin(x*.8+z*.5);c.multiplyScalar(shade);colors.push(c.r,c.g,c.b);}geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const terrain=mesh(geo,mat(0xffffff,{vertexColors:true}),0,0,0);terrain.castShadow=false;
-const water=mesh(new T.PlaneGeometry(4.8,66,4,44),mat(0x5b9d9d,{roughness:.26,metalness:.08,transparent:true,opacity:.86}),0,-.58,0);water.rotation.x=-Math.PI/2;water.castShadow=false;
+const water=mesh(new T.PlaneGeometry(6.4,66,4,44),mat(0x5b9d9d,{roughness:.26,metalness:.08,transparent:true,opacity:.86}),0,-.58,0);water.rotation.x=-Math.PI/2;water.castShadow=false;
 const bridgeY=.48;
 for(let i=0;i<17;i++){const x=-3.6+i*.45;box(i%3===0?wood:plank,x,bridgeY-.09,1.5,.42,.18,2.9);}
 for(const z of [.15,2.85]){box(wood,0,bridgeY+.64,z,7.7,.15,.13);for(let i=0;i<7;i++){box(wood,-3.6+i*1.2,bridgeY+.24,z,.16,.82,.16);}}
@@ -108,8 +108,8 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
 
  // Textured geometry and planted clumps share the existing terrain, collisions and view.
  function applyEnvironment(art){
-   terrain.material.map=art.ground;terrain.material.vertexColors=false;terrain.material.color.setHex(0xa8a79b);terrain.material.needsUpdate=true;
-   water.material.map=art.water;water.material.color.setHex(0x9bb4b2);water.material.opacity=.94;water.material.roughness=.7;water.material.metalness=0;water.material.needsUpdate=true;
+   terrain.material.map=art.ground;terrain.material.vertexColors=false;terrain.material.color.setHex(0xc0c9b9);terrain.material.needsUpdate=true;
+   water.material.map=art.water;water.material.color.setHex(0xb3cece);water.material.opacity=.94;water.material.roughness=.7;water.material.metalness=0;water.material.needsUpdate=true;
    for(const m of [wood,plank]){m.map=art.wood;m.color.setHex(m===wood?0x907654:0xc9b58d);m.needsUpdate=true;}
    oldGrass.visible=false;oldFlowers.forEach(o=>o.visible=false);
    const facing=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),viewOffset);
@@ -123,7 +123,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
      if(bank<2.95||d<1.75||wallBlocked(x,z,.15)||Math.hypot(x-12,z+8)<2)continue;
      const nearBank=bank<4.4,clump=.5+.5*Math.sin(x*1.9+z*.65)*Math.cos(z*1.35-x*.45);
      if(random()>(nearBank?.65:((d<3.2?.65:.29)*clump)))continue;
-     const k=nearBank?(random()<.76?0:1):(random()<.67?0:random()<.7?1:2),h=k===0?.35+random()*.26:k===1?.42+random()*.36:.65+random()*.3;
+     const k=nearBank?(random()<.76?0:1):(random()<.78?1:2),h=k===0?.35+random()*.26:k===1?.42+random()*.36:.65+random()*.3;
      positions[k].push({x,z,h});
    }
    for(let k=0;k<3;k++){
@@ -137,16 +137,17 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
      const trunkMat=new T.MeshStandardMaterial({color:0x766049,roughness:1,map:art.wood});
      function limb(a,b,r0,r1){const av=new T.Vector3(...a),bv=new T.Vector3(...b),d=bv.clone().sub(av);const mid=av.clone().add(bv).multiplyScalar(.5);const o=mesh(new T.CylinderGeometry(r1,r0,d.length(),7),trunkMat,mid.x,mid.y,mid.z,1,1,1,t.g);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());}
      limb([0,-.06,0],[.10*s,2.3*s,0],.19*s,.085*s);
+     for(let k=0;k<4;k++){const a=k*Math.PI/2+i*.8,x=Math.cos(a)*.40*s,z=Math.sin(a)*.40*s;limb([x,ground(t.x+x,t.z+z)-ground(t.x,t.z)+.035*s,z],[0,.34*s,0],.055*s,.13*s);}
      limb([.035*s,.99*s,0],[-.78*s,2.35*s,.04*s],.105*s,.035*s);
      limb([.06*s,1.25*s,0],[.72*s,2.42*s,-.13*s],.085*s,.035*s);
-     const foliage=new T.Group();t.g.add(foliage);t.foliage=foliage;
-     for(let j=0;j<3;j++){
-       const map=art.canopies[(i+j)%2], m=new T.MeshStandardMaterial({map,alphaTest:.27,side:T.DoubleSide,color:j===0?0xa8b39b:0xc1c5ac,roughness:1});
-       const h=(j===0?1.65:j===1?1.28:1.1)*s, x=(j===0?0:j===1?-.65:.67)*s, y=(j===0?2.55:j===1?2.14:2.25)*s,z=(j===0?-.22:.18)*s;
+     const foliage=new T.Group();t.g.add(foliage);t.foliage=foliage;t.fade=-1;
+     for(let j=0;j<5;j++){
+       const map=art.canopies[j%3===0?1:0], m=new T.MeshStandardMaterial({map,alphaTest:.27,side:T.DoubleSide,color:j===0?0xa8b39b:0xc1c5ac,roughness:1});
+       const h=(j===0?1.8:j===1?1.45:1.4)*s, x=[0,-.8,.8,-.45,.52][j]*s, y=[2.7,2.25,2.32,2.9,2.85][j]*s,z=[-.25,.17,.19,-.20,-.15][j]*s;
        const o=mesh(plane,m,x,y,z,h*(map.image.width/map.image.height),h,1,foliage);o.quaternion.copy(facing);o.castShadow=true;
      }
    }
-   view.dataset.environment='existing-art-candidate';
+   view.dataset.environment='muse-selected-candidate';
  }
  function shadowProxy(o){if(!o.isMesh)return;const m=o.material.clone();m.colorWrite=false;m.depthWrite=false;o.material=m;o.receiveShadow=false;}
  view.dataset.museProps='loading';
@@ -194,11 +195,11 @@ if(pad){h+=Math.abs(pad.axes[0])>.2?pad.axes[0]:0;v-=Math.abs(pad.axes[1])>.2?pa
 let dir=new T.Vector3().addScaledVector(right,h).addScaledVector(forward,v);
 if(dir.lengthSq()>.01)dest=null;else if(dest){dir.set(dest.x-player.x,0,dest.z-player.z);if(dir.length()<.15){dest=null;dir.set(0,0,0);}}
 let moving=!paused&&dir.lengthSq()>.002;if(moving){dir.normalize();yaw=Math.atan2(dir.x,dir.z);let nx=player.x+dir.x*3.8*dt,nz=player.z+dir.z*3.8*dt;if(pass(nx,player.z))player.x=nx;if(pass(player.x,nz))player.z=nz;walk+=dt*10;}
-player.y=walkHeight(player.x,player.z);if(!paused){blades.rotation.z+=dt*.22;if(paintedBlades)paintedBlades.material.rotation=blades.rotation.z;if(atk){atk+=dt/.48;if(atk>=1)atk=0;}}
+player.y=walkHeight(player.x,player.z);if(!paused){blades.rotation.z+=dt*.22;if(paintedBlades)paintedBlades.material.rotation=blades.rotation.z;if(environment)environment.water.offset.y=(environment.water.offset.y+dt*.007)%1;if(atk){atk+=dt/.48;if(atk>=1)atk=0;}}
 character.root.position.copy(player);character.root.rotation.y=yaw;pose(character,walk,moving,atk);
 shadow.position.set(player.x,player.y+.012,player.z);updateCam();
 if(mode==='sprite'){let d=((Math.round(yaw/(Math.PI/4))%8)+8)%8,frame=moving?Math.floor(walk/(Math.PI/2))%4:4;const tex=bake(d,frame,atk>0);if(sprite.material.map!==tex){sprite.material.map=tex;sprite.material.needsUpdate=true;}sprite.position.copy(player).add(new T.Vector3(0,.87,0));}
-for(const tree of treeTrunks){const dx=tree.x-player.x,dz=tree.z-player.z;const depth=dx* Math.sin(azimuth)+dz*Math.cos(azimuth),side=dx*Math.cos(azimuth)-dz*Math.sin(azimuth);const fade=depth>0.15&&depth<tree.s*3.2&&Math.abs(side)<tree.s*1.2;const opacity=fade?.12:1;tree.g.visible=!(software&&fade);if(tree.fade!==opacity){tree.fade=opacity;(tree.foliage||tree.g).traverse(o=>{if(o.isMesh){o.material.opacity=opacity;o.material.transparent=fade;o.material.depthWrite=!fade;o.material.needsUpdate=true;}});}}
+for(const tree of treeTrunks){const dx=tree.x-player.x,dz=tree.z-player.z;const depth=dx* Math.sin(azimuth)+dz*Math.cos(azimuth),side=dx*Math.cos(azimuth)-dz*Math.sin(azimuth);const fade=depth>0.15&&depth<tree.s*3.2&&Math.abs(side)<tree.s*1.2;const opacity=fade?.23:1;tree.g.visible=!(software&&fade);if(tree.fade!==opacity){tree.fade=opacity;(tree.foliage||tree.g).traverse(o=>{if(o.isMesh){o.material.opacity=opacity;o.material.alphaTest=fade?.045:.27;o.material.transparent=fade;o.material.depthWrite=!fade;o.material.needsUpdate=true;}});}}
 renderer.render(scene,cam);
 if(Math.floor(now/350)!==Math.floor((now-raw)/350)){let sorted=frames.slice().sort((a,b)=>a-b);const med=sorted[Math.floor(sorted.length*.5)]||0,p95=sorted[Math.floor(sorted.length*.95)]||0;stats.textContent=`${med?Math.round(1000/med):0} fps · p95 ${p95.toFixed(1)} ms\n位置 ${player.x.toFixed(1)}, ${player.z.toFixed(1)} · 高さ ${player.y.toFixed(2)}m\n${projection==='ortho'?'平行':'透視'} / ${mode==='model'?'3D':'2D'}${pad?' · PAD':''}`;}
 }
