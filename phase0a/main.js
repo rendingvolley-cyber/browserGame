@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {loadCourierRig} from './courier-rig.js';
+import {loadHutRelief} from './fixed-view-relief.js';
 import {buildCliffBanks} from './cliff-banks.js';
 import {treeGroups,plantGroups,riverCenter,riverHalf,bankDistance,terrainHeight} from './scene-layout.js';
 import {paintedShadow} from './painted-shadows.js';
@@ -114,6 +115,22 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
  const windowMat=new T.MeshStandardMaterial({color:0x66503d,emissive:0xf5cb78,emissiveIntensity:.34,roughness:1});
  for(const [x,y,z] of [[.75,1.6,1.20],[.75,1.6,-1.20]]){box(windowMat,x,y,z,.53,.65,.05,house);box(beamMat,x,y,z+.035,.07,.66,.08,house);box(beamMat,x,y,z+.035,.56,.07,.08,house);}
  box(beamMat,0,3.56,-.85,.39,.82,.42,house);box(foundationMat,0,3.99,-.85,.49,.15,.53,house);
+ const reliefButton=document.querySelector('#relief'),solidButton=document.querySelector('#solid-art');
+ let hutRelief=null,reliefSelected=false;
+ function setHutRelief(flag){
+  reliefSelected=flag&&!!hutRelief;if(hutRelief)hutRelief.visible=reliefSelected;
+  // Keep actual mesh silhouette and collision; hide color only when using the alternate relief.
+  house.traverse(o=>{if(!o.isMesh)return;let mats=Array.isArray(o.material)?o.material:[o.material];for(const m of mats){m.colorWrite=!reliefSelected;m.depthWrite=!reliefSelected;}});
+  // Shared materials are used on bridge and other props: use per-mesh isolated shadow proxy instead.
+  solidButton.setAttribute('aria-pressed',String(!reliefSelected));reliefButton.setAttribute('aria-pressed',String(reliefSelected));
+  view.dataset.hutRepresentation=reliefSelected?'relief':'solid';
+ }
+ house.traverse(o=>{if(o.isMesh){const original=o.material;o.material=original.clone();o.userData.originalMaterial=original;}});
+ const houseMaterials=[];house.traverse(o=>{if(o.isMesh){o.material.userData.hutBase=o.material.map;houseMaterials.push(o);}});
+ reliefButton.disabled=true;
+ reliefButton.onclick=()=>setHutRelief(true);solidButton.onclick=()=>setHutRelief(false);
+ if(!software)loadHutRelief(scene,ground,12,-8,azimuth,elevation).then(o=>{hutRelief=o;reliefButton.disabled=false;view.dataset.hutReady='yes';}).catch(e=>{console.error('hut relief',e);view.dataset.hutReady='failed';});
+
 
  let environment=null;
  function paintProp(tex,x,y,z,height,anchorY=0){
@@ -148,7 +165,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
  function applyEnvironment(art){
    terrain.material.map=art.ground;terrain.material.vertexColors=false;terrain.material.color.setHex(0xc4c8bd);terrain.material.needsUpdate=true;
    water.material.map=art.water;water.material.color.setHex(0xa1c8c5);water.material.opacity=.94;water.material.roughness=.7;water.material.metalness=0;water.material.needsUpdate=true;
-   for(const m of [wood,plank,beamMat,doorMat]){m.map=art.wood;m.color.setHex(m===plank?0xd1c8b4:0xa59786);m.needsUpdate=true;}plasterMat.map=art.plaster;plasterMat.needsUpdate=true;roofMat.map=art.roof;roofMat.needsUpdate=true;foundationMat.map=art.stone;foundationMat.needsUpdate=true;buildCliffBanks(scene,ground,riverCenter,riverHalf,art.cliff);
+   for(const m of [wood,plank,beamMat,doorMat]){m.map=art.wood;m.color.setHex(m===plank?0xd1c8b4:0xa59786);m.needsUpdate=true;}plasterMat.map=art.plaster;plasterMat.needsUpdate=true;roofMat.map=art.roof;roofMat.needsUpdate=true;foundationMat.map=art.stone;foundationMat.needsUpdate=true;buildCliffBanks(scene,ground,riverCenter,riverHalf,art.cliff);for(const o of houseMaterials){const m=o.userData.originalMaterial;o.material.map=m.map;o.material.color.copy(m.color);o.material.needsUpdate=true;}
    oldGrass.visible=false;oldFlowers.forEach(o=>o.visible=false);
    const facing=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),viewOffset);
    const plane=new T.PlaneGeometry(1,1);
@@ -195,7 +212,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
       paintProp(map,x,y+.015,z,h,0);
       if(i%3===1){const plant=art.banks[i%11===0?0:i%2?1:2];paintProp(plant,x+Math.sign(x)*.19,y+.01,z+.36,.46+r.s*.48,0);}
    }
-   view.dataset.environment='muse-r11-cliff-composition';view.dataset.propShadow='alpha-draped-candidate';
+   view.dataset.environment='muse-r12-relief-compare';view.dataset.propShadow='alpha-draped-candidate';
 
  }
  function shadowProxy(o){if(!o.isMesh)return;const m=o.material.clone();m.colorWrite=false;m.depthWrite=false;o.material=m;o.receiveShadow=false;o.castShadow=false;}
