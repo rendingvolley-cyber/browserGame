@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>MOSSVALE 比較試作 — 風継ぎの段丘（入口〜F〜N1/S1）</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="game-root">
+    <!-- 16:9 World Stage centered inside parchment letterbox margins -->
+    <div id="stage-frame">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Loading veil -->
+      <div class="loading-veil" id="loading-veil">
+        <div class="hud-card loading-card">
+          <div class="loading-eyebrow">2.5D 水彩・景観比較試作（16:9 共通視野 1280×720 U）</div>
+          <h1>風継ぎの段丘</h1>
+          <p id="loading-text">段丘と水路の風景を描いています…</p>
+          <div class="loading-bar"><div class="loading-bar-fill" id="loading-fill"></div></div>
+        </div>
+      </div>
+
+      <!-- Compact Parchment HUD (toggleable with [H]) -->
+      <div id="hud">
+        <!-- Top-Left: Area, Elevation, HP -->
+        <section class="hud-card hud-player" aria-label="状態">
+          <div class="player-top-row">
+            <span class="area-badge">風継ぎの段丘</span>
+            <span class="elev-badge" id="hud-elev">中段 0U</span>
+            <span class="coord-label" id="hud-coord">(400, 1510)</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-label">HP</span>
+            <div class="bar-track">
+              <div class="bar-fill bar-hp" id="hud-hp-fill"></div>
+              <span class="bar-text" id="hud-hp-text">128/128</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Top-Right: Compact Comparison Toolbar -->
+        <div class="hud-top-right">
+          <nav class="hud-toolbar" aria-label="比較ツール">
+            <button class="tool-btn" data-jump="A" title="着き場 A (400, 1510)">A</button>
+            <button class="tool-btn" data-jump="F" title="分岐広場 F (950, 1350)">F</button>
+            <button class="tool-btn" data-jump="T" title="集荷塔全景 (1100, 1240)">T全景</button>
+            <button class="tool-btn" data-jump="N1" title="北尾根 N1 (1250, 790)">N1</button>
+            <button class="tool-btn" data-jump="S1" title="南水辺 S1 (1430, 1780)">S1</button>
+            <button class="tool-btn tool-btn-accent" id="btn-hud-toggle" title="HUD表示切替 [H]">HUD [H]</button>
+            <a class="tool-link" href="../index.html" title="現行 風見の水路へ戻る">水路へ戻る</a>
+          </nav>
+        </div>
+
+        <!-- Bottom-Center: Compact Control Bar -->
+        <section class="hud-bottom-center">
+          <div class="hud-card control-strip">
+            <span class="ctrl-item"><strong>WASD / 矢印 / クリック</strong> 移動</span>
+            <span class="ctrl-item"><strong>[1]保持</strong> 斬撃 <em class="cd-pill" id="cd-attack"></em></span>
+            <span class="ctrl-item"><strong>[Space]</strong> 回避 <em class="cd-pill" id="cd-dodge"></em></span>
+            <span class="ctrl-item"><strong>[H]</strong> HUD切替</span>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="terrace.js"></script>
+</body>
+</html>
