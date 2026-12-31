@@ -65,6 +65,7 @@
 
   let assets = null;
   let terrainCanvas = null;
+  let terrainTiles = null;
   let paperPattern = null;
   let waterPattern = null;
   let bridgeDeckPattern = null;
@@ -2363,8 +2364,8 @@
     ctx.save();
     ctx.translate(ox, oy);
 
-    // Pre-baked 1.5 px/U terrain drawn at native world size (0 upscale blur on Full HD!)
-    ctx.drawImage(terrainCanvas, 0, 0, WORLD_W, WORLD_H);
+    // 512U padded terrain tiles with LRU cache (seam-free 1:1 match with baked terrain)
+    terrainTiles.drawVisible(ctx, -ox - 2, -oy - 2, VIEW_W + 4, VIEW_H + 4);
     drawAnimatedRiver();
     drawBridgeUnderAndDeck();
 
@@ -2542,6 +2543,7 @@
       draw(); syncHud();
     },
     setPaused(flag) { setPaused(flag, "test", false); },
+    getTileStats: () => terrainTiles?.getStats() || null,
   };
 
   // Boot!
@@ -2549,8 +2551,15 @@
     ui.loadFill.style.width = `${Math.round(8 + prog * 82)}%`;
   }).then((loaded) => {
     assets = loaded;
-    ui.loadText.textContent = "高精細な水彩の地面（1.5px/U）を紙に染めています…";
-    terrainCanvas = bakeTerrain(assets, 1.5);
+    const terrainDensity = display.compact ? 1.25 : 1.5;
+    ui.loadText.textContent = `高精細な水彩の地面（${terrainDensity}px/U）を紙に染めています…`;
+    terrainCanvas = bakeTerrain(assets, terrainDensity);
+    // NOTE: Future 3840x2160+ map expansion should replace terrainCanvas with a per-tile generator function
+    // passed to TERRAIN_TILES.createManager so full-map offscreen backing memory is avoided.
+    terrainTiles = window.TERRAIN_TILES.createManager(terrainCanvas, WORLD_W, WORLD_H, {
+      density: terrainDensity,
+      maxTiles: display.compact ? 16 : 20,
+    });
     paperPattern = ctx.createPattern(createPaperCanvas(), "repeat");
     waterPattern = ctx.createPattern(assets.water, "repeat");
     bridgeDeckPattern = ctx.createPattern(assets.bridgeWood, "repeat");
