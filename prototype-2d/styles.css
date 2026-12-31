@@ -630,6 +630,22 @@ html, body {
   cursor: not-allowed;
 }
 
+.pad-focus {
+  outline: 2.5px solid var(--accent) !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(200, 92, 56, 0.28);
+}
+
+.pause-reasons-banner {
+  margin-bottom: 8px;
+  padding: 6px 9px;
+  background: var(--paper-warm);
+  border: 1px solid rgba(52, 41, 33, 0.45);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent-dark);
+}
+
 /* Mobile touch layer (Astra §5: hidden on desktop mouse, compact on <= 500px height or touch) */
 .touch-layer {
   position: absolute;

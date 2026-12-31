@@ -113,7 +113,8 @@
   const state = {
     started: false,
     paused: false,
-    pauseReason: "",
+    pauseReasons: new Set(),
+    activeModalReason: "",
     rngState: 0x5A17C0DE,
     killSeq: 0,
     saveLoadBlocked: false,
@@ -223,12 +224,22 @@
     const availH = Math.max(240, window.innerHeight - padY);
 
     const coarse = window.matchMedia?.("(pointer: coarse)")?.matches;
+    const wasPortrait = display.portrait;
     display.portrait = availH > availW && availW < 640;
     display.compact = availH <= 500 || (coarse && availW <= 960);
     document.body.classList.toggle("compact-hud", display.compact);
     ui.portraitGuard.classList.toggle("hidden", !display.portrait);
-    if (display.portrait && state.started && !state.paused) {
+    if (display.portrait && state.started) {
       setPaused(true, "portrait", false);
+    } else if (wasPortrait && !display.portrait && state.pauseReasons.has("portrait")) {
+      state.pauseReasons.delete("portrait");
+      if (state.started) {
+        state.pauseReasons.add("orientation");
+        syncPauseState();
+        renderPauseModal();
+      } else {
+        syncPauseState();
+      }
     }
 
     const s = Math.min(availW / VIEW_W, availH / VIEW_H);
@@ -257,8 +268,9 @@
     clearInputs();
   });
   window.addEventListener("orientationchange", () => {
+    clearInputs();
     setTimeout(updateLayout, 100);
-    if (state.started) setPaused(true, "orientation", true);
+    if (state.started) setPaused(true, "orientation", !display.portrait && ui.modal.classList.contains("hidden"));
   });
   updateLayout();
 
@@ -337,9 +349,9 @@
   }
 
   function showSaveErrorModal(title, msg, onRetry) {
-    state.paused = true;
-    state.pauseReason = "save_error";
-    ui.btnPause.classList.add("active");
+    state.pauseReasons.add("save_error");
+    state.activeModalReason = "save_error";
+    syncPauseState();
     clearInputs();
     ui.modalTitle.textContent = title;
     ui.modalBody.innerHTML = `
@@ -356,6 +368,7 @@
       };
     }
     ui.modal.classList.remove("hidden");
+    refreshModalPadFocus(true);
   }
 
   function saveGame(showBadge = false, saveMode = "progress", options = {}) {
@@ -365,6 +378,8 @@
       localStorage.setItem(SAVE_KEY, payload);
       state.lastSaveError = null;
       state.saveLoadBlocked = false;
+      state.pauseReasons.delete("save_error");
+      syncPauseState();
       if (showBadge) {
         ui.saveInd.classList.remove("hidden");
         setTimeout(() => ui.saveInd.classList.add("hidden"), 1500);
@@ -377,7 +392,8 @@
         showSaveErrorModal("保存エラー", `進行状況の保存に失敗しました（${state.lastSaveError}）。`, () => {
           const ok = saveGame(true, saveMode, { force: true });
           if (ok) {
-            state.pauseReason = "";
+            state.pauseReasons.delete("save_error");
+            syncPauseState();
             toast("💾 セーブしました！");
             closeModal();
           }
@@ -791,71 +807,225 @@
     return { x: cx, y: cy };
   }
 
-  // Input state
+  // Input state (separated per device so multitouch & hold-attack stay independent)
   const keys = new Set();
   const touchMove = { active: false, id: null, dx: 0, dy: 0 };
+  let holdAttackKey = false;
+  let holdAttackPad = false;
+  let holdAttackTouchId = null;
+  const padAim = { active: false, angle: 0 };
   let prevPadConnected = false;
   const prevPadBtns = {};
+  let padFocusIndex = 0;
+  let padNavDir = 0;
+  let padNavTimer = 0;
+
+  const PAUSE_REASON_LABELS = {
+    bag: "持ち物・精霊カード",
+    quests: "依頼一覧",
+    workshop: "小屋の工房",
+    key: "一時停止 (Esc)",
+    btn: "一時停止ボタン",
+    pad: "一時停止 (Start)",
+    blur: "ウィンドウ非アクティブ",
+    hidden: "タブ非表示",
+    gamepad_disconnect: "ゲームパッド切断",
+    portrait: "縦向き表示ガード",
+    orientation: "画面回転",
+    save_error: "保存・読み込みエラー",
+    test: "テスト停止",
+  };
 
   function clearInputs() {
     keys.clear();
     touchMove.active = false; touchMove.id = null; touchMove.dx = 0; touchMove.dy = 0;
     ui.knob.style.transform = "translate(0px, 0px)";
+    holdAttackKey = false;
+    holdAttackPad = false;
+    holdAttackTouchId = null;
+    padAim.active = false;
+  }
+
+  function syncPauseState() {
+    state.paused = state.pauseReasons.size > 0;
+    ui.btnPause.classList.toggle("active", state.paused);
+  }
+
+  function formatPauseReasons() {
+    if (state.pauseReasons.size === 0) return "なし";
+    return [...state.pauseReasons].map(r => PAUSE_REASON_LABELS[r] || r).join(" ／ ");
+  }
+
+  function getModalFocusableItems() {
+    if (ui.modal.classList.contains("hidden")) return [];
+    const bodyBtns = Array.from(ui.modalBody.querySelectorAll("button:not(:disabled)"));
+    return ui.modalClose ? [...bodyBtns, ui.modalClose] : bodyBtns;
+  }
+
+  function clearModalPadFocus() {
+    document.querySelectorAll(".pad-focus").forEach(el => el.classList.remove("pad-focus"));
+  }
+
+  function refreshModalPadFocus(reset = false) {
+    clearModalPadFocus();
+    const items = getModalFocusableItems();
+    if (items.length === 0) { padFocusIndex = 0; return; }
+    if (reset) padFocusIndex = 0;
+    else padFocusIndex = Math.max(0, Math.min(items.length - 1, padFocusIndex));
+    const el = items[padFocusIndex];
+    if (el) {
+      el.classList.add("pad-focus");
+      el.scrollIntoView?.({ block: "nearest" });
+    }
+  }
+
+  function moveModalPadFocus(delta) {
+    const items = getModalFocusableItems();
+    if (items.length === 0) return;
+    padFocusIndex = (padFocusIndex + delta + items.length) % items.length;
+    refreshModalPadFocus(false);
+  }
+
+  function renderPauseModal() {
+    state.activeModalReason = "pause";
+    const blockedResume = display.portrait || state.pauseReasons.has("portrait") || state.pauseReasons.has("save_error");
+    ui.modalTitle.textContent = "一時停止・保存・操作";
+    ui.modalBody.innerHTML = `
+      ${state.pauseReasons.size > 0 ? `<div class="pause-reasons-banner">一時停止中：${formatPauseReasons()}</div>` : ""}
+      <p><strong>MOSSVALE 2.5D水彩版（共通16:9視野 ${VIEW_W}×${VIEW_H} U）</strong></p>
+      <p style="margin-top:4px;font-size:11.5px;color:#5f4f42;">内部描画：<strong>${display.bufW}×${display.bufH}</strong> ／ 表示枠：${display.cssW}×${display.cssH} CSS px（DPR ${display.dpr.toFixed(2)}）</p>
+      <ul style="margin:9px 0 12px 18px;">
+        <li>移動：<strong>WASD / 矢印キー / 地面クリック / 左スティック</strong></li>
+        <li>技：<strong>1 斬撃</strong>（長押し連撃）・<strong>2 回転薙ぎ</strong>・<strong>3 光矢</strong>・<strong>4 祈りの灯</strong>（パッド：X長押し / LB / RB / Y・右スティック照準）</li>
+        <li>霊薬：<strong>5</strong>（パッド：<strong>LT</strong>）／ 回避：<strong>Space</strong>（パッド：<strong>B</strong>＋左スティック8方向）／ 調べる：<strong>F</strong>（パッド：<strong>A</strong>）</li>
+        <li>袋：<strong>B</strong>（パッド：<strong>Select</strong>）／ 依頼：<strong>Q</strong>（パッド：<strong>RT</strong>）／ 一時停止：<strong>Esc</strong>（パッド：<strong>Start</strong>）／ 音量：<strong>M</strong></li>
+        <li>モーダル操作：<strong>十字キー / 左スティック</strong>で選択、<strong>A</strong> 決定、<strong>B</strong> 戻る</li>
+      </ul>
+      <button class="mini-btn" id="btn-resume-game" ${blockedResume ? "disabled" : ""}>ゲームを再開する</button>
+      <button class="mini-btn" id="btn-manual-save">今すぐ保存</button>
+      <button class="mini-btn off" id="btn-reset-save">最初からやり直す</button>
+    `;
+    document.getElementById("btn-resume-game").onclick = () => resumeFromExplicitAction();
+    document.getElementById("btn-manual-save").onclick = () => {
+      const ok = saveGame(true, "suspend", { force: true });
+      if (ok) toast("💾 セーブしました！");
+    };
+    document.getElementById("btn-reset-save").onclick = () => resetSaveAndReload();
+    ui.modal.classList.remove("hidden");
+    refreshModalPadFocus(true);
+  }
+
+  function resumeFromExplicitAction() {
+    if (display.portrait || state.pauseReasons.has("portrait")) {
+      toast("横向きにするまで再開できません");
+      return;
+    }
+    if (state.pauseReasons.has("save_error")) {
+      toast("保存エラーが解消されるまで再開できません");
+      return;
+    }
+    for (const r of [...state.pauseReasons]) {
+      if (r !== "portrait" && r !== "save_error") state.pauseReasons.delete(r);
+    }
+    syncPauseState();
+    clearInputs();
+    if (!state.paused) {
+      state.activeModalReason = "";
+      ui.modal.classList.add("hidden");
+      clearModalPadFocus();
+    }
   }
 
   function setPaused(paused, reason = "", showModal = true) {
-    state.paused = paused;
-    state.pauseReason = paused ? reason : "";
-    ui.btnPause.classList.toggle("active", paused);
+    const r = reason || "btn";
     if (paused) {
+      const wasPaused = state.paused;
+      state.pauseReasons.add(r);
+      syncPauseState();
       clearInputs();
-      const saveOk = saveGame(false, "suspend", { silent: state.saveLoadBlocked });
-      if (!saveOk && state.lastSaveError) return;
-      if (showModal) {
-        ui.modalTitle.textContent = "一時停止・保存・操作";
-        ui.modalBody.innerHTML = `
-          <p><strong>MOSSVALE 2.5D水彩版（共通16:9視野 ${VIEW_W}×${VIEW_H} U）</strong></p>
-          <p style="margin-top:4px;font-size:11.5px;color:#5f4f42;">内部描画：<strong>${display.bufW}×${display.bufH}</strong> ／ 表示枠：${display.cssW}×${display.cssH} CSS px（DPR ${display.dpr.toFixed(2)}）</p>
-          <ul style="margin:9px 0 12px 18px;">
-            <li>移動：<strong>WASD / 矢印キー / 地面クリック / 左スティック</strong></li>
-            <li>技：<strong>1 斬撃</strong>・<strong>2 回転薙ぎ</strong>・<strong>3 光矢</strong>・<strong>4 祈りの灯</strong>（パッド：X / LB / RB / Y）</li>
-            <li>回避：<strong>Space</strong>（B）／ 調べる・採取：<strong>F</strong>（A）</li>
-            <li>持ち物・カード：<strong>B</strong> ／ 依頼一覧：<strong>Q</strong> ／ 音量：<strong>M</strong></li>
-          </ul>
-          <button class="mini-btn" id="btn-manual-save">今すぐ保存</button>
-          <button class="mini-btn off" id="btn-reset-save">最初からやり直す</button>
-        `;
-        document.getElementById("btn-manual-save").onclick = () => {
-          const ok = saveGame(true, "suspend", { force: true });
-          if (ok) toast("💾 セーブしました！");
-        };
-        document.getElementById("btn-reset-save").onclick = () => resetSaveAndReload();
-        ui.modal.classList.remove("hidden");
+      if (!wasPaused) {
+        const saveOk = saveGame(false, "suspend", { silent: state.saveLoadBlocked });
+        if (!saveOk && state.lastSaveError) return;
+      }
+      if (showModal && !state.pauseReasons.has("save_error")) {
+        renderPauseModal();
+      }
+    } else if (r === "test") {
+      state.pauseReasons.delete("test");
+      syncPauseState();
+      clearInputs();
+      if (!state.paused) {
+        state.activeModalReason = "";
+        ui.modal.classList.add("hidden");
+        clearModalPadFocus();
       }
     } else {
-      ui.modal.classList.add("hidden");
+      resumeFromExplicitAction();
     }
   }
 
   function closeModal() {
-    if (state.pauseReason === "save_error") {
+    if (state.activeModalReason === "save_error" && state.pauseReasons.has("save_error")) {
       toast("保存エラーが解消されるまで再開できません（再試行してください）");
       return;
     }
-    ui.modal.classList.add("hidden");
-    if (state.paused && state.pauseReason !== "portrait") {
-      state.paused = false;
-      state.pauseReason = "";
-      ui.btnPause.classList.remove("active");
+    const closing = state.activeModalReason;
+    if (closing === "bag" || closing === "quests" || closing === "workshop") {
+      state.pauseReasons.delete(closing);
+      syncPauseState();
+      clearInputs();
+      if (state.pauseReasons.size === 0) {
+        state.activeModalReason = "";
+        ui.modal.classList.add("hidden");
+        clearModalPadFocus();
+      } else if (state.pauseReasons.has("portrait")) {
+        state.activeModalReason = "";
+        ui.modal.classList.add("hidden");
+        clearModalPadFocus();
+      } else if (!state.pauseReasons.has("save_error")) {
+        // Other pause reasons remain (e.g., blur / gamepad_disconnect / orientation / test) -> keep paused!
+        renderPauseModal();
+      }
+      return;
     }
+
+    if (closing === "pause") {
+      state.pauseReasons.delete("key");
+      state.pauseReasons.delete("btn");
+      state.pauseReasons.delete("pad");
+      syncPauseState();
+      clearInputs();
+      if (state.pauseReasons.size === 0) {
+        state.activeModalReason = "";
+        ui.modal.classList.add("hidden");
+        clearModalPadFocus();
+      } else if (state.pauseReasons.has("portrait")) {
+        state.activeModalReason = "";
+        ui.modal.classList.add("hidden");
+        clearModalPadFocus();
+      } else {
+        renderPauseModal();
+      }
+      return;
+    }
+
+    state.activeModalReason = "";
+    ui.modal.classList.add("hidden");
+    clearModalPadFocus();
   }
 
   window.addEventListener("keydown", (e) => {
     window.AUDIO.unlock();
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
     if (e.code === "Escape" && !e.repeat) {
-      if (!ui.modal.classList.contains("hidden")) closeModal();
-      else setPaused(!state.paused, "key");
+      if (!ui.modal.classList.contains("hidden")) {
+        if (state.activeModalReason === "pause") resumeFromExplicitAction();
+        else closeModal();
+      } else if (state.paused) {
+        resumeFromExplicitAction();
+      } else {
+        setPaused(true, "key", true);
+      }
       return;
     }
     if (e.code === "KeyB" && !e.repeat) { openBagModal(); return; }
@@ -863,7 +1033,7 @@
     if (e.code === "KeyM" && !e.repeat) { toggleMute(); return; }
     if (state.paused || !ui.modal.classList.contains("hidden")) return;
     if (e.code === "KeyF" && !e.repeat) { triggerInteract(); return; }
-    if (e.code === "Digit1" && !e.repeat) { useSkill(0); return; }
+    if (e.code === "Digit1" && !e.repeat) { holdAttackKey = true; useSkill(0); return; }
     if (e.code === "Digit2" && !e.repeat) { useSkill(1); return; }
     if (e.code === "Digit3" && !e.repeat) { useSkill(2); return; }
     if (e.code === "Digit4" && !e.repeat) { useSkill(3); return; }
@@ -872,12 +1042,19 @@
     keys.add(e.code);
     state.player.dest = null; // Clear click target when keyboard takes over
   });
-  window.addEventListener("keyup", (e) => keys.delete(e.code));
+  window.addEventListener("keyup", (e) => {
+    keys.delete(e.code);
+    if (e.code === "Digit1") holdAttackKey = false;
+  });
   window.addEventListener("blur", () => {
-    if (state.started && !state.paused) setPaused(true, "blur", ui.modal.classList.contains("hidden"));
+    clearInputs();
+    if (state.started) setPaused(true, "blur", !display.portrait && ui.modal.classList.contains("hidden"));
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && state.started && !state.paused) setPaused(true, "hidden", ui.modal.classList.contains("hidden"));
+    if (document.hidden) {
+      clearInputs();
+      if (state.started) setPaused(true, "hidden", !display.portrait && ui.modal.classList.contains("hidden"));
+    }
   });
 
   canvas.addEventListener("mousedown", (e) => {
@@ -915,8 +1092,9 @@
   ui.stick.addEventListener("pointerdown", (e) => {
     window.AUDIO.unlock();
     e.stopPropagation();
+    if (touchMove.active && touchMove.id !== e.pointerId) return;
     touchMove.active = true; touchMove.id = e.pointerId;
-    ui.stick.setPointerCapture(e.pointerId);
+    try { ui.stick.setPointerCapture(e.pointerId); } catch (_) {}
     updateStick(e.clientX, e.clientY);
   });
   ui.stick.addEventListener("pointermove", (e) => {
@@ -930,16 +1108,32 @@
   };
   ui.stick.addEventListener("pointerup", endStick);
   ui.stick.addEventListener("pointercancel", endStick);
+  ui.stick.addEventListener("lostpointercapture", endStick);
 
   document.querySelectorAll("[data-touch]").forEach(btn => {
+    const t = btn.dataset.touch;
     btn.addEventListener("pointerdown", (e) => {
       window.AUDIO.unlock(); e.stopPropagation();
-      if (state.paused) return;
-      const t = btn.dataset.touch;
+      if (state.paused || !ui.modal.classList.contains("hidden")) return;
       if (t === "dodge") triggerDodge();
       else if (t === "interact") triggerInteract();
-      else useSkill(Number(t));
+      else {
+        const slot = Number(t);
+        if (slot === 0) {
+          holdAttackTouchId = e.pointerId;
+          try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        useSkill(slot);
+      }
     });
+    if (t === "0") {
+      const endTouchAttack = (e) => {
+        if (e.pointerId === holdAttackTouchId) holdAttackTouchId = null;
+      };
+      btn.addEventListener("pointerup", endTouchAttack);
+      btn.addEventListener("pointercancel", endTouchAttack);
+      btn.addEventListener("lostpointercapture", endTouchAttack);
+    }
   });
 
   // Toolbar bindings
@@ -963,7 +1157,10 @@
   ui.btnBag.onclick = () => openBagModal();
   ui.btnQuests.onclick = () => openQuestModal();
   ui.btnSound.onclick = () => toggleMute();
-  ui.btnPause.onclick = () => setPaused(!state.paused, "btn");
+  ui.btnPause.onclick = () => {
+    if (state.paused) resumeFromExplicitAction();
+    else setPaused(true, "btn", true);
+  };
   ui.btnPortraitSave.onclick = () => {
     const ok = saveGame(true, "suspend", { force: true });
     if (ok) toast("💾 保存しました");
@@ -1010,8 +1207,12 @@
     syncHud();
   }
 
-  function openBagModal() {
-    window.AUDIO.unlock(); window.AUDIO.play("ui");
+  function openBagModal(preserveFocus = false) {
+    if (display.portrait || state.pauseReasons.has("save_error")) return;
+    if (!preserveFocus) {
+      window.AUDIO.unlock(); window.AUDIO.play("ui");
+    }
+    state.activeModalReason = "bag";
     setPaused(true, "bag", false);
     const p = state.player;
     ui.modalTitle.textContent = "持ち物・精霊カード";
@@ -1037,7 +1238,7 @@
     if (potBtn) {
       potBtn.onclick = () => {
         usePotion();
-        openBagModal();
+        openBagModal(true);
       };
     }
     ui.modalBody.querySelectorAll("[data-equip]").forEach(btn => {
@@ -1054,18 +1255,21 @@
         }
         window.AUDIO.play("ui");
         saveGame(false);
-        openBagModal();
+        openBagModal(true);
         syncHud();
       };
     });
     ui.modal.classList.remove("hidden");
+    refreshModalPadFocus(!preserveFocus);
   }
 
-  function openWorkshopModal(playSfx = true) {
+  function openWorkshopModal(playSfx = true, preserveFocus = false) {
+    if (display.portrait || state.pauseReasons.has("save_error")) return;
     if (playSfx) {
       window.AUDIO.unlock();
       window.AUDIO.play("ui");
     }
+    state.activeModalReason = "workshop";
     setPaused(true, "workshop", false);
     const p = state.player;
     ui.modalTitle.textContent = "小屋の工房（安全クラフト）";
@@ -1117,14 +1321,17 @@
         }
         saveGame(true);
         syncHud();
-        openWorkshopModal(false);
+        openWorkshopModal(false, true);
       };
     });
     ui.modal.classList.remove("hidden");
+    refreshModalPadFocus(!preserveFocus);
   }
 
   function openQuestModal() {
+    if (display.portrait || state.pauseReasons.has("save_error")) return;
     window.AUDIO.unlock(); window.AUDIO.play("ui");
+    state.activeModalReason = "quests";
     setPaused(true, "quests", false);
     ui.modalTitle.textContent = "進行中の依頼";
     ui.modalBody.innerHTML = state.quests.map(q => {
@@ -1138,6 +1345,7 @@
       </div>`;
     }).join("");
     ui.modal.classList.remove("hidden");
+    refreshModalPadFocus(true);
   }
 
   // Gameplay actions (strictly ignores off-screen enemies for auto-aim per Astra §2!)
@@ -1148,6 +1356,7 @@
 
   function getAimAngle(wx, wy) {
     if (wx != null && wy != null) return Math.atan2(wy - (state.player.y - 24), wx - state.player.x);
+    if (padAim.active) return padAim.angle;
     const near = state.enemies
       .filter(e => !e.dead && isInView(e.x, e.y, 0))
       .sort((a, b) => Math.hypot(a.x - state.player.x, a.y - state.player.y) - Math.hypot(b.x - state.player.x, b.y - state.player.y))[0];
@@ -1215,12 +1424,16 @@
     }
   }
 
-  function triggerDodge() {
+  function triggerDodge(padDx = 0, padDy = 0) {
     const p = state.player;
     if (p.downTimer > 0 || p.dodgeCd > 0) return;
     p.dodgeCd = 1.05; p.dodgeTimer = 0.2; p.invuln = 0.28;
-    const dx = (touchMove.active ? touchMove.dx : 0) || (Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft")));
-    const dy = (touchMove.active ? touchMove.dy : 0) || (Number(keys.has("KeyS") || keys.has("ArrowDown")) - Number(keys.has("KeyW") || keys.has("ArrowUp")));
+    const dx = (touchMove.active ? touchMove.dx : 0)
+      || (Math.abs(padDx) > 0.2 ? padDx : 0)
+      || (Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft")));
+    const dy = (touchMove.active ? touchMove.dy : 0)
+      || (Math.abs(padDy) > 0.2 ? padDy : 0)
+      || (Number(keys.has("KeyS") || keys.has("ArrowDown")) - Number(keys.has("KeyW") || keys.has("ArrowUp")));
     if (dx || dy) { const l = Math.hypot(dx, dy); p.dodgeDx = dx / l; p.dodgeDy = dy / l; }
     else {
       const m = { e: [1, 0], w: [-1, 0], n: [0, -1], s: [0, 1] }[p.dir] || [1, 0];
@@ -1515,11 +1728,14 @@
     p.facing = (ay + ax) || "s";
   }
 
-  // Standard Gamepad polling (disconnect triggers auto-pause per Astra §5!)
-  function pollGamepad() {
+  // Standard Gamepad polling (full gameplay + modal navigation; disconnect triggers auto-pause per Astra §5!)
+  function pollGamepad(dt = 0.016) {
     const pad = Array.from(navigator.getGamepads?.() || []).find(p => p?.connected);
     if (prevPadConnected && !pad) {
       prevPadConnected = false;
+      for (const k in prevPadBtns) delete prevPadBtns[k];
+      padNavDir = 0; padNavTimer = 0; padFocusIndex = 0;
+      clearInputs();
       setPaused(true, "gamepad_disconnect", true);
       return null;
     }
@@ -1532,25 +1748,106 @@
       prevPadBtns[idx] = now;
       return edge;
     };
-    if (btnPressed(9)) { // Menu / Start
-      if (!ui.modal.classList.contains("hidden")) closeModal();
-      else setPaused(!state.paused, "pad");
-    }
-    if (state.paused) return null;
-    if (btnPressed(2)) useSkill(0); // X
-    if (btnPressed(4)) useSkill(1); // LB
-    if (btnPressed(5)) useSkill(2); // RB
-    if (btnPressed(3)) useSkill(3); // Y
-    if (btnPressed(1)) triggerDodge(); // B
-    if (btnPressed(0)) triggerInteract(); // A
+
     const lx = Math.abs(pad.axes[0] || 0) > 0.2 ? pad.axes[0] : 0;
     const ly = Math.abs(pad.axes[1] || 0) > 0.2 ? pad.axes[1] : 0;
+    const rx = pad.axes[2] || 0;
+    const ry = pad.axes[3] || 0;
+    if (Math.hypot(rx, ry) > 0.25) {
+      padAim.active = true;
+      padAim.angle = Math.atan2(ry, rx);
+    } else {
+      padAim.active = false;
+    }
+
+    const startEdge = btnPressed(9); // Menu / Start
+    const aEdge = btnPressed(0);
+    const bEdge = btnPressed(1);
+    const xEdge = btnPressed(2);
+    const yEdge = btnPressed(3);
+    const lbEdge = btnPressed(4);
+    const rbEdge = btnPressed(5);
+    const ltEdge = btnPressed(6);
+    const rtEdge = btnPressed(7);
+    const selectEdge = btnPressed(8);
+    const l3Edge = btnPressed(10);
+    const dUp = !!pad.buttons[12]?.pressed;
+    const dDown = !!pad.buttons[13]?.pressed;
+    const dLeft = !!pad.buttons[14]?.pressed;
+    const dRight = !!pad.buttons[15]?.pressed;
+
+    if (startEdge) {
+      if (!ui.modal.classList.contains("hidden")) {
+        if (state.activeModalReason === "pause") resumeFromExplicitAction();
+        else closeModal();
+      } else if (state.paused) {
+        resumeFromExplicitAction();
+      } else {
+        setPaused(true, "pad", true);
+      }
+      return null;
+    }
+
+    // Modal navigation mode (D-pad / left stick + A confirm + B close)
+    if (!ui.modal.classList.contains("hidden")) {
+      holdAttackPad = false;
+      const step = (dDown || ly > 0.55 || dRight || lx > 0.55) ? 1
+        : (dUp || ly < -0.55 || dLeft || lx < -0.55) ? -1 : 0;
+      if (step !== 0) {
+        if (step !== padNavDir) {
+          padNavDir = step;
+          padNavTimer = 0.32;
+          moveModalPadFocus(step);
+        } else {
+          padNavTimer -= dt;
+          if (padNavTimer <= 0) {
+            padNavTimer = 0.14;
+            moveModalPadFocus(step);
+          }
+        }
+      } else {
+        padNavDir = 0;
+        padNavTimer = 0;
+      }
+      if (aEdge) {
+        const items = getModalFocusableItems();
+        const target = items[padFocusIndex] || items[0];
+        if (target) target.click();
+      } else if (bEdge) {
+        closeModal();
+      } else if (selectEdge && state.activeModalReason === "bag") {
+        closeModal();
+      } else if ((rtEdge || l3Edge) && state.activeModalReason === "quests") {
+        closeModal();
+      }
+      return null;
+    }
+
+    if (state.paused) {
+      holdAttackPad = false;
+      return null;
+    }
+
+    if (selectEdge) { openBagModal(); return null; }
+    if (rtEdge || l3Edge) { openQuestModal(); return null; }
+    if (ltEdge) usePotion();
+    if (xEdge) {
+      holdAttackPad = true;
+      useSkill(0);
+    } else if (!pad.buttons[2]?.pressed) {
+      holdAttackPad = false;
+    }
+    if (lbEdge) useSkill(1);
+    if (rbEdge) useSkill(2);
+    if (yEdge) useSkill(3);
+    if (bEdge) triggerDodge(lx, ly);
+    if (aEdge) triggerInteract();
     if (lx || ly) state.player.dest = null;
     return { lx, ly };
   }
 
   function update(dt) {
-    const padInput = pollGamepad();
+    const padInput = pollGamepad(dt);
     // Strict combat pause: nothing advances while paused! (Fixes Astra §5 blade/clock bug)
     if (state.paused || display.portrait) return;
 
@@ -1573,6 +1870,11 @@
     p.dodgeCd = Math.max(0, p.dodgeCd - dt);
     p.attackAnim = Math.max(0, p.attackAnim - dt);
     for (let i = 0; i < 4; i++) p.cds[i] = Math.max(0, p.cds[i] - dt);
+
+    // 0R-C: Hold-to-attack across keyboard/pad/touch (strictly >= 0.34s CD via p.cds[0])
+    if ((holdAttackKey || holdAttackPad || holdAttackTouchId !== null) && !state.paused && ui.modal.classList.contains("hidden") && p.downTimer <= 0 && p.cds[0] <= 0) {
+      useSkill(0);
+    }
 
     if (p.downTimer > 0) {
       p.downTimer -= dt;
@@ -2810,6 +3112,7 @@
         cam: { x: Math.round(state.cam.x * 10) / 10, y: Math.round(state.cam.y * 10) / 10 },
         player: { x: Math.round(state.player.x * 10) / 10, y: Math.round(state.player.y * 10) / 10 },
         paused: state.paused,
+        pauseReasons: [...state.pauseReasons],
         combatClock: Math.round(state.combatClock * 100) / 100,
         bladeAngle: Math.round(state.bladeAngle * 1000) / 1000,
       };
@@ -2918,13 +3221,15 @@
         const retryRes = loadGame();
         if (retryRes.ok) {
           state.cam = clampCam(state.player.x, state.player.y - 24);
-          state.pauseReason = "";
+          state.pauseReasons.delete("save_error");
+          syncPauseState();
           syncHud();
           toast("💾 セーブデータを復元しました");
           closeModal();
         } else if (retryRes.reason === "empty") {
           state.saveLoadBlocked = false;
-          state.pauseReason = "";
+          state.pauseReasons.delete("save_error");
+          syncPauseState();
           closeModal();
         } else {
           showSaveErrorModal("保存データの読み込みエラー", retryRes.message || "保存データを読み込めませんでした。", () => location.reload());
