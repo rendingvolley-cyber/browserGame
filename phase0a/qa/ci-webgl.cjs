@@ -41,7 +41,7 @@ async function run(){
     await page.waitForFunction(()=>document.querySelector('#view')?.dataset.museProps==='ready',{},{timeout:20000});
     await page.waitForFunction(()=>document.querySelector('#view')?.dataset.rig==='ready',{},{timeout:30000});
     scene.rig=await page.locator('#view').getAttribute('data-rig');
-    scene.environment=await page.locator('#view').getAttribute('data-environment');if(scene.environment!=='muse-selected-candidate')throw Error('Environment candidate missing');
+    scene.environment=await page.locator('#view').getAttribute('data-environment');if(scene.environment!=='muse-batch2-candidate')throw Error('Environment candidate missing');
     scene.museProps=await page.locator('#view').getAttribute('data-muse-props');
     scene.masonry=await page.locator('#view').getAttribute('data-masonry');if(scene.masonry!=='continuous')throw Error('Continuous masonry not loaded');
     for(const place of ['start','bridge','ridge']){
@@ -62,6 +62,8 @@ async function run(){
     await page.locator('#model').click();
     await waitRendered('start','ortho','model');
     scene.before=await page.locator('#stats').innerText();
+    scene.spriteColor=await page.locator('#view').getAttribute('data-sprite-color');if(!['linear-hdr','linear-ldr'].includes(scene.spriteColor))throw Error('Sprite linear readback not active');
+    scene.startTreeFade=await page.locator('#view').getAttribute('data-trunk-fade');
     scene.layout=await page.evaluate(()=>{
       const l=window.mossvaleLayout;const paths=[
        [[-8,1.5],[4.5,1.5],[6.5,.3],[8.6,-2.6],[9,-6]],

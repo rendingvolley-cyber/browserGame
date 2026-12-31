@@ -42,7 +42,7 @@ for(let i=0;i<17;i++){const x=-3.6+i*.45;box(i%3===0?wood:plank,x,bridgeY-.09,1.
 for(const z of [.15,2.85]){box(wood,0,bridgeY+.64,z,7.7,.15,.13);for(let i=0;i<7;i++){box(wood,-3.6+i*1.2,bridgeY+.24,z,.16,.82,.16);}}
 for(const x of [-2.7,2.7])for(const z of [.32,2.68])box(wood,x,-.5,z,.32,1.8,.32);
 // River stones and a raised stone wall alongside the ridge path.
-for(let i=0;i<95;i++){let x=(rnd()<.5?-1:1)*(2.7+rnd()*.85),z=-29+rnd()*58;const s=.25+rnd()*.42;mesh(ballGeo,stone,x,ground(x,z)+s*.18,z,s,s*.57,s*.8).rotation.y=rnd()*6;}
+const riverRocks=[];for(let i=0;i<95;i++){let x=(rnd()<.5?-1:1)*(2.7+rnd()*.85),z=-29+rnd()*58;const s=.25+rnd()*.42;const rock=mesh(ballGeo,stone,x,ground(x,z)+s*.18,z,s,s*.57,s*.8);rock.rotation.y=rnd()*6;riverRocks.push({rock,x,z,s});}
 const wallMeshes=[];for(const w of wallSections){const n=Math.ceil((w.end-w.start)/.48);for(let i=0;i<n;i++){const width=(w.end-w.start)/n,x=w.start+(i+.5)*width,y=ground(x,w.z);wallMeshes.push(box(stone,x,y+.27,w.z,width,.55,.55),box(mat(0x989781),x,y+.57,w.z,width,.14,.6));}}
 const treeTrunks=[];
 function tree(x,z,s){const y=ground(x,z),g=new T.Group();scene.add(g);g.position.set(x,y,z);box(bark,0,s*.8,0,.3*s,1.65*s,.32*s,g);for(let j=0;j<6;j++){const ang=j*2.4;const r=j===0?0:.5*s;mesh(ballGeo,leafs[j%4],Math.cos(ang)*r,1.75*s+(j%3)*.24*s,Math.sin(ang)*r,.90*s,.84*s,.91*s,g).rotation.y=j*.8;}g.traverse(o=>{if(o.isMesh)o.material=o.material.clone();});treeTrunks.push({x,z,r:.4*s,g,s,fade:1});}
@@ -69,7 +69,7 @@ for(const s of [-1,1]){let l=new T.Group();body.add(l);l.position.set(s*.13,.49,
 box(wood,0,-.42,.21,.10,.16,.10,arms[1]);box(metal,0,-.39,.47,.11,.09,.45,arms[1]);return {root,body,legs,arms};}
 function pose(c,phase,move,attack){const swing=move?Math.sin(phase)*.58:0;c.legs[0].rotation.x=swing;c.legs[1].rotation.x=-swing;c.arms[0].rotation.x=-swing*.65;c.arms[1].rotation.x=attack?-1.3*Math.sin(attack*Math.PI):swing*.65;c.body.position.y=move?Math.abs(Math.sin(phase))*.035:0;}
 let character=makeCourier(scene);
-const spriteScene=new T.Scene();spriteScene.add(new T.HemisphereLight(0xffeed7,0x617b89,2.1));const sl=new T.DirectionalLight(0xffdfab,3.1);sl.position.copy(sun.position);spriteScene.add(sl);let baked=makeCourier(spriteScene);const target=new T.WebGLRenderTarget(192,192,{depthBuffer:true});const spriteCam=new T.OrthographicCamera(-1.3,1.3,1.3,-1.3,.1,30);const spriteCache=new Map();
+const spriteScene=new T.Scene();spriteScene.add(new T.HemisphereLight(0xffeed7,0x617b89,2.1));const sl=new T.DirectionalLight(0xffdfab,3.1);sl.position.copy(sun.position);spriteScene.add(sl);let baked=makeCourier(spriteScene);const bakeType=!software&&renderer.extensions.has("EXT_color_buffer_float")?T.HalfFloatType:T.UnsignedByteType;const target=new T.WebGLRenderTarget(192,192,{depthBuffer:true,type:bakeType,colorSpace:T.LinearSRGBColorSpace});const spriteCam=new T.OrthographicCamera(-1.3,1.3,1.3,-1.3,.1,30);const spriteCache=new Map();
 const sprite=new T.Sprite(new T.SpriteMaterial({transparent:true,depthTest:true,depthWrite:false,alphaTest:.04}));sprite.scale.set(2.6,2.6,1);scene.add(sprite);sprite.visible=false;
 const shadow=mesh(new T.CircleGeometry(.32,24),new T.MeshBasicMaterial({color:0x203623,transparent:true,opacity:.25,depthWrite:false}),0,0,0,1,1,1);shadow.rotation.x=-Math.PI/2;shadow.castShadow=false;
 let mode='model',projection='ortho',paused=false;
@@ -143,23 +143,27 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
      for(let i=0;i<positions[k].length;i++){const {x,z,h}=positions[k][i];o.position.set(x,ground(x,z),z).add(new T.Vector3(0,h/2,0).applyQuaternion(facing));o.quaternion.copy(facing);o.scale.set(h*aspect,h,1);o.updateMatrix();inst.setMatrixAt(i,o.matrix);}
      inst.receiveShadow=true;inst.castShadow=false;scene.add(inst);
    }
-   for(const [i,t] of treeTrunks.entries()){
-     t.g.children.forEach(o=>{o.visible=false;}); const s=t.s;
-     // Actual branched trunks keep contact and collision; foliage is a few offset cutouts.
-     const trunkMat=new T.MeshStandardMaterial({color:0x766049,roughness:1,map:art.wood});
-     function limb(a,b,r0,r1){const av=new T.Vector3(...a),bv=new T.Vector3(...b),d=bv.clone().sub(av);const mid=av.clone().add(bv).multiplyScalar(.5);const o=mesh(new T.CylinderGeometry(r1,r0,d.length(),7),trunkMat,mid.x,mid.y,mid.z,1,1,1,t.g);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());}
-     limb([0,-.06,0],[.10*s,2.3*s,0],.19*s,.085*s);
-     for(let k=0;k<4;k++){const a=k*Math.PI/2+i*.8,x=Math.cos(a)*.40*s,z=Math.sin(a)*.40*s;limb([x,ground(t.x+x,t.z+z)-ground(t.x,t.z)+.035*s,z],[0,.34*s,0],.055*s,.13*s);}
-     limb([.035*s,.99*s,0],[-.78*s,2.35*s,.04*s],.105*s,.035*s);
-     limb([.06*s,1.25*s,0],[.72*s,2.42*s,-.13*s],.085*s,.035*s);
-     const foliage=new T.Group();t.g.add(foliage);t.foliage=foliage;t.fade=-1;
-     for(let j=0;j<3;j++){
-       const map=art.canopies[j%3===0?1:0], m=new T.MeshStandardMaterial({map,alphaTest:.27,side:T.DoubleSide,color:j===0?0xa8b39b:0xc1c5ac,roughness:1});
-       const h=(j===0?1.95:1.65)*s, x=[0,-.65,.65][j]*s, y=[2.7,2.35,2.42][j]*s,z=[-.25,.17,.19][j]*s;
-       const o=mesh(plane,m,x,y,z,h*(map.image.width/map.image.height),h,1,foliage);o.quaternion.copy(facing);o.castShadow=true;
-     }
+   // Use the selected full painted trees at the locked camera angle, with the existing
+   // solid collision footprint and shadow proxies retained. No trunk is painted twice.
+   for(const [i,t] of treeTrunks.entries()){ 
+     t.g.traverse(o=>{if(o.isMesh)shadowProxy(o);});
+     const variant=i%9===0?1:i%7===0?2:0,map=art.trees[variant];
+     const h=(variant===1?3.9:3.45)*t.s;
+     const spr=paintProp(map,t.x,ground(t.x,t.z)+.02,t.z,h,0);
+     spr.material.color.setHex(0xf3eddb);
+     t.painted=spr;t.fade=-1;t.trunkFade=-1;
    }
-   view.dataset.environment='muse-selected-candidate';
+   // Moss-covered rock groups and water-edge plants replace the uniformly spaced grey eggs.
+   for(const [i,r] of riverRocks.entries()){
+      r.rock.visible=false;
+      if(i%3===0||Math.abs(r.z-1.5)<2.05)continue;
+      const x=Math.sign(r.x)*Math.max(3.18,Math.abs(r.x)),z=r.z;const y=ground(x,z);
+      const map=art.rocks[i%5===0?0:1];const h=(i%5===0?.66:.32)+r.s*.34;
+      paintProp(map,x,y+.015,z,h,0);
+      if(i%3===1){const plant=art.banks[i%11===0?0:i%2?1:2];paintProp(plant,x+Math.sign(x)*.19,y+.01,z+.36,.46+r.s*.48,0);}
+   }
+   view.dataset.environment='muse-batch2-candidate';
+
  }
  function shadowProxy(o){if(!o.isMesh)return;const m=o.material.clone();m.colorWrite=false;m.depthWrite=false;o.material=m;o.receiveShadow=false;}
  view.dataset.museProps='loading';
@@ -189,7 +193,7 @@ function updateCam(){const aim=player.clone().add(new T.Vector3(0,.78,0));cam.po
 const frameCounts={Idle:4,Walk:8,Attack:6,Dodge:4,Hit:3,Death:5};
 function bake(dir,motion,t){const steps=frameCounts[motion],frame=Math.min(steps-1,Math.floor(t*steps));const key=[dir,motion,frame].join(':');if(spriteCache.has(key))return spriteCache.get(key);baked.root.rotation.y=dir*Math.PI/4;
  if(baked.setPose)baked.setPose(motion,frame/steps);else pose(baked,frame/steps*Math.PI*2,motion==='Walk',motion==='Attack'?frame/steps:0);
- const center=new T.Vector3(0,.95,0);spriteCam.position.copy(center).addScaledVector(viewOffset,6);spriteCam.lookAt(center);spriteCam.updateMatrixWorld();let old=renderer.getRenderTarget();renderer.setRenderTarget(target);renderer.setClearColor(0x000000,0);renderer.clear();renderer.render(spriteScene,spriteCam);const n=192,data=new Uint8Array(n*n*4);renderer.readRenderTargetPixels(target,0,0,n,n,data);renderer.setRenderTarget(old);const canvas=document.createElement('canvas');canvas.width=canvas.height=n;let ctx=canvas.getContext('2d'),im=ctx.createImageData(n,n);for(let y=0;y<n;y++)im.data.set(data.subarray((n-1-y)*n*4,(n-y)*n*4),y*n*4);ctx.putImageData(im,0,0);const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;spriteCache.set(key,tex);return tex;}
+ const center=new T.Vector3(0,.95,0);spriteCam.position.copy(center).addScaledVector(viewOffset,6);spriteCam.lookAt(center);spriteCam.updateMatrixWorld();let old=renderer.getRenderTarget();renderer.setRenderTarget(target);renderer.setClearColor(0x000000,0);renderer.clear();renderer.render(spriteScene,spriteCam);const n=192,data=bakeType===T.HalfFloatType?new Uint16Array(n*n*4):new Uint8Array(n*n*4);renderer.readRenderTargetPixels(target,0,0,n,n,data);renderer.setRenderTarget(old);let tex;if(software){const canvas=document.createElement('canvas');canvas.width=canvas.height=n;const ctx=canvas.getContext('2d'),im=ctx.createImageData(n,n);for(let y=0;y<n;y++)im.data.set(data.subarray((n-1-y)*n*4,(n-y)*n*4),y*n*4);ctx.putImageData(im,0,0);tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;}else{tex=new T.DataTexture(data,n,n,T.RGBAFormat,bakeType);tex.colorSpace=T.LinearSRGBColorSpace;tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;tex.generateMipmaps=false;tex.needsUpdate=true;}view.dataset.spriteColor=software?'fallback':bakeType===T.HalfFloatType?'linear-hdr':'linear-ldr';spriteCache.set(key,tex);return tex;}
 
 const right=new T.Vector3(),forward=new T.Vector3();const keys=new Set();const places={start:[-8,1.5],bridge:[0,1.5],east:[4.5,1],ridge:[9,-6],canal:[5.4,4.8]};
 function setPlace(k){let [x,z]=places[k];player.set(x,walkHeight(x,z),z);dest=null;updateCam();}
@@ -219,7 +223,12 @@ character.root.position.copy(player);character.root.rotation.y=yaw;
 if(character.setPose)character.setPose(motion,motionT);else pose(character,walk,moving,atk);
 shadow.position.set(player.x,player.y+.012,player.z);updateCam();
 if(mode==='sprite'){let d=((Math.round(yaw/(Math.PI/4))%8)+8)%8;const tex=bake(d,motion,motionT);if(sprite.material.map!==tex){sprite.material.map=tex;sprite.material.needsUpdate=true;}sprite.position.copy(player).add(new T.Vector3(0,.95,0));}
-for(const tree of treeTrunks){const dx=tree.x-player.x,dz=tree.z-player.z;const depth=dx* Math.sin(azimuth)+dz*Math.cos(azimuth),side=dx*Math.cos(azimuth)-dz*Math.sin(azimuth);const fade=depth>0.15&&depth<tree.s*3.2&&Math.abs(side)<tree.s*1.2;const opacity=fade?.53:1;tree.g.visible=!(software&&fade);if(tree.fade!==opacity){tree.fade=opacity;(tree.foliage||tree.g).traverse(o=>{if(o.isMesh){o.material.opacity=opacity;o.material.alphaTest=fade?.12:.27;o.material.transparent=fade;o.material.depthWrite=!fade;o.material.needsUpdate=true;}});}}
+for(const tree of treeTrunks){const dx=tree.x-player.x,dz=tree.z-player.z;const depth=dx* Math.sin(azimuth)+dz*Math.cos(azimuth),side=dx*Math.cos(azimuth)-dz*Math.sin(azimuth);const fade=depth>0.15&&depth<tree.s*3.2&&Math.abs(side)<tree.s*1.2;const trunkFade=depth>0.05&&depth<tree.s*3.2&&Math.abs(side)<tree.s*.60;
+const opacity=fade?.23:1;tree.g.visible=!(software&&fade);
+if(tree.painted){const o=fade?.16:1;if(tree.fade!==o){tree.fade=o;tree.painted.material.opacity=o;tree.painted.material.alphaTest=fade?.025:.12;tree.painted.material.transparent=fade;tree.painted.material.depthWrite=!fade;tree.painted.material.needsUpdate=true;}tree.trunkFade=trunkFade;continue;}
+if(tree.trunkMat&&tree.trunkFade!==trunkFade){tree.trunkFade=trunkFade;tree.trunkMat.opacity=trunkFade?.17:1;tree.trunkMat.transparent=trunkFade;tree.trunkMat.depthWrite=!trunkFade;tree.trunkMat.needsUpdate=true;}
+if(tree.fade!==opacity){tree.fade=opacity;(tree.foliage||tree.g).traverse(o=>{if(o.isMesh){o.material.opacity=opacity;o.material.alphaTest=fade?.045:.27;o.material.transparent=fade;o.material.depthWrite=!fade;o.material.needsUpdate=true;}});}}
+view.dataset.trunkFade=String(treeTrunks.filter(t=>t.trunkFade===true).length);
 renderer.render(scene,cam);
 if(Math.floor(now/350)!==Math.floor((now-raw)/350)){let sorted=frames.slice().sort((a,b)=>a-b);const med=sorted[Math.floor(sorted.length*.5)]||0,p95=sorted[Math.floor(sorted.length*.95)]||0;stats.textContent=`${med?Math.round(1000/med):0} fps · p95 ${p95.toFixed(1)} ms\n位置 ${player.x.toFixed(1)}, ${player.z.toFixed(1)} · 高さ ${player.y.toFixed(2)}m\n${projection==='ortho'?'平行':'透視'} / ${mode==='model'?'3D':'2D'}${pad?' · PAD':''}`;}
 }

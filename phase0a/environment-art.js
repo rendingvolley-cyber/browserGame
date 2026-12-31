@@ -1,10 +1,9 @@
 // Assemble the previously supplied paintings into reusable world-space materials.
 import * as T from 'three';
-import atlasURL from './assets/environment/material-atlas.webp';
-import beechURL from './assets/environment/beech.webp';
-import oakURL from './assets/environment/oak.webp';
 const assetURLs=import.meta.glob('./assets/muse/selected/*.webp',{eager:true,query:'?url',import:'default'});
 const asset=name=>assetURLs['./assets/muse/selected/'+name+'.webp'];
+const batch2=import.meta.glob('./assets/muse/batch2/*.webp',{eager:true,query:'?url',import:'default'});
+const asset2=name=>batch2['./assets/muse/batch2/'+name+'.webp'];
 const img=url=>new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error('Environment art load: '+url));i.src=url});
 const canvas=(w,h=w)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
 function tex(c){const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
@@ -12,13 +11,10 @@ function tiled(source,w,h,pw,ph=pw){const c=canvas(w,h),g=c.getContext('2d');for
 function imageTex(image){const t=new T.Texture(image);t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;t.anisotropy=4;return t;}
 export async function loadEnvironment(pathDist){
  const [lawn,dirt,stone,wood,water,large,small,reeds,flowers,bush]=await Promise.all(['grass_soil','dirt_path','stone_wall','wood','water','leaf_cluster_large','leaf_cluster_small','reeds','wildflowers','bush'].map(name=>img(asset(name))));
- const [atlas,beech,oak]=await Promise.all([atlasURL,beechURL,oakURL].map(img));
- const old=canvas(384);old.getContext('2d').drawImage(atlas,0,0,atlas.width/4,atlas.height/2,0,0,384,384);
- const size=4096,base=tiled(old,size,size,158),soil=tiled(dirt,size,size,180);
- const grassLayer=tiled(lawn,size,size,214);
- const bg0=base.getContext('2d');bg0.globalAlpha=.32;bg0.drawImage(grassLayer,0,0);bg0.globalAlpha=1;
- function fullCanopy(image){const h=Math.round(image.height*.69),c=canvas(image.width,h),g=c.getContext('2d');g.drawImage(image,0,0);g.globalCompositeOperation='destination-in';const f=g.createLinearGradient(0,h*.84,0,h);f.addColorStop(0,'white');f.addColorStop(1,'transparent');g.fillStyle=f;g.fillRect(0,0,c.width,c.height);return tex(c);}
-
+ const [freshGrass,freshStone,...newSprites]=await Promise.all(['grassland_seamless','stone_wall_seamless','tree_broad_main','tree_tall_variant','tree_windswept_variant','stones_boulders','stones_flat_cluster','waterside_iris','waterside_reeds','waterside_sedge'].map(name=>img(asset2(name))));
+ const size=4096,base=tiled(freshGrass,size,size,220),soil=tiled(dirt,size,size,180);
+ // A low-frequency shade field gives the uniform grass landscape structure without repeated stripes.
+ const bg0=base.getContext('2d');for(let j=0;j<12;j++)for(let i=0;i<12;i++){let x=i*360+170*Math.sin(j*1.6+i*.7),y=j*360+140*Math.cos(i*.9-j);let shade=.025+.07*(.5+.5*Math.sin(i*1.7+j*.6)),r=330+80*Math.cos(i+j*2);const g=bg0.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(72,91,46,${shade})`);g.addColorStop(1,'rgba(72,91,46,0)');bg0.fillStyle=g;bg0.fillRect(x-r,y-r,r*2,r*2);}
  const mask=canvas(1024),mg=mask.getContext('2d'),data=mg.createImageData(1024,1024);
  for(let j=0;j<1024;j++)for(let i=0;i<1024;i++){
    const x=(i+.5)*66/1024-33,z=(j+.5)*66/1024-33;
@@ -30,8 +26,8 @@ export async function loadEnvironment(pathDist){
  mg.putImageData(data,0,0);const sg=soil.getContext('2d');sg.globalCompositeOperation='destination-in';sg.drawImage(mask,0,0,size,size);
  const bg=base.getContext('2d');bg.drawImage(soil,0,0); // low-frequency variation reduces visible repetition
  const waterTile=tiled(water,512,2048,256,200);
- const stoneTile=tiled(stone,768,768,384);
+ const stoneTile=tiled(freshStone,768,768,768);
  const grain=canvas(768);grain.getContext('2d').drawImage(wood,0,0,wood.width,wood.height,0,0,768,768);
  const stream=tex(waterTile);stream.wrapT=T.RepeatWrapping;
- return {ground:tex(base),water:stream,stone:tex(stoneTile),wood:tex(grain),canopies:[fullCanopy(beech),fullCanopy(oak)],plants:[imageTex(reeds),imageTex(flowers),imageTex(bush)]};
+ return {ground:tex(base),water:stream,stone:tex(stoneTile),wood:tex(grain),trees:newSprites.slice(0,3).map(imageTex),rocks:newSprites.slice(3,5).map(imageTex),banks:newSprites.slice(5).map(imageTex),plants:[imageTex(reeds),imageTex(flowers),imageTex(bush)]};
 }

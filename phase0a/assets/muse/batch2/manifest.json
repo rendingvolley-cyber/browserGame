@@ -1,0 +1,216 @@
+{
+  "source": "Muse delivery batch2, original artwork",
+  "status": "CANDIDATE_NOT_APPROVED",
+  "items": [
+    {
+      "source": "grassland_seamless_1024.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "crop": null,
+      "file": "grassland_seamless.webp",
+      "outputSize": [
+        768,
+        768
+      ],
+      "source_sha256": "550ceb337afc9b1351be20372530f5665017c16e6f93d9f3dc2a8997187b1e56",
+      "output_sha256": "262980a81a9927c15ddc447eb6d2c24622c8df337151102e6432f9d6e10d52de",
+      "mode": "RGB",
+      "decision": "comparison candidate"
+    },
+    {
+      "source": "stone_wall_seamless_1024.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "crop": null,
+      "file": "stone_wall_seamless.webp",
+      "outputSize": [
+        768,
+        768
+      ],
+      "source_sha256": "5ed0cf7eb264f9478dbb73ba643628c129a9257422bf23984b2c0811f496acae",
+      "output_sha256": "405a77328e3638a7228b18c8d755a0811b4cc5aaf8c60e3fee21cdd349062c97",
+      "mode": "RGB",
+      "decision": "comparison candidate"
+    },
+    {
+      "source": "stones_boulders_512.png",
+      "size": [
+        512,
+        512
+      ],
+      "crop": [
+        30,
+        142,
+        482,
+        503
+      ],
+      "file": "stones_boulders.webp",
+      "outputSize": [
+        452,
+        361
+      ],
+      "source_sha256": "8092306c5c50f62eb6a38f0eaab1c2d08d0d16f8873ba48ef341077ba7e1e921",
+      "output_sha256": "a385e4e1fe0daf41fe39db1799ee014fc2eb0d975802921c52163c0994963b31",
+      "mode": "RGBA",
+      "decision": "comparison candidate"
+    },
+    {
+      "source": "stones_flat_cluster_512.png",
+      "size": [
+        512,
+        512
+      ],
+      "crop": [
+        17,
+        282,
+        495,
+        503
+      ],
+      "file": "stones_flat_cluster.webp",
+      "outputSize": [
+        478,
+        221
+      ],
+      "source_sha256": "50b010107a47a0568d9804f525cab5ef1ed472ad3042757d4247034ce58e284f",
+      "output_sha256": "3f86e88b087c92663afa81e6fb6d4c619801106eb97a8030735db90d0969f296",
+      "mode": "RGBA",
+      "decision": "comparison candidate"
+    },
+    {
+      "source": "tree_broad_main_512x1024.png",
+      "size": [
+        512,
+        1024
+      ],
+      "crop": [
+        3,
+        419,
+        509,
+        1002
+      ],
+      "file": "tree_broad_main.webp",
+      "outputSize": [
+        506,
+        583
+      ],
+      "source_sha256": "1b093f5d926e761f08fd97ac5e8a12aa41055c563ed66607a70e87f9684614c6",
+      "output_sha256": "53e5c4698473ff4940d46bf995e80ef6e0b3f63be8d4217b63eed70000564850",
+      "mode": "RGBA",
+      "decision": "comparison candidate"
+    },
+    {
+      "source": "tree_tall_variant_512x1024.png",
+      "size": [
+        512,
+        1024
+      ],
+      "crop": [
+        41,
+        259,
+        470,
+        1003
+      ],
+      "file": "tree_tall_variant.webp",
+      "outputSize": [
+        429,
+        744
+      ],
+      "source_sha256": "3910cd522f6a65d97cc5c04bd19a98750fda6735eb18d4b0c54ab6be2304c49e",
+      "output_sha256": "da5176c78faf58259b2b5c657dfb6627ef1759f7d2070d7f53844c39316fa022",
+      "mode": "RGBA",
+      "decision": "comparison candidate"
+    },
+    {
+      "source": "tree_windswept_variant_512x1024.png",
+      "size": [
+        512,
+        1024
+      ],
+      "crop": [
+        3,
+        460,
+        509,
+        1003
+      ],
+      "file": "tree_windswept_variant.webp",
+      "outputSize": [
+        506,
+        543
+      ],
+      "source_sha256": "32c21baf23f150cba0ab627b150a2e5aaee09be92bfb78f1c03fdfe0db90cfe3",
+      "output_sha256": "ab0d0e982e4a209d59ded619d30da7692c66090ed5438199e7094865512add36",
+      "mode": "RGBA",
+      "decision": "comparison candidate"
+    },
+    {
+      "source": "waterside_iris_512.png",
+      "size": [
+        512,
+        512
+      ],
+      "crop": [
+        25,
+        20,
+        487,
+        503
+      ],
+      "file": "waterside_iris.webp",
+      "outputSize": [
+        462,
+        483
+      ],
+      "source_sha256": "85979969319f971fa764cd31759c3e5b47cff2fea38bc98073c1dd72d31819de",
+      "output_sha256": "1cfd73520c0343b6e448fdd0cae77f43da11f3a28a9a4c92c9272fc28b2d6e8f",
+      "mode": "RGBA",
+      "decision": "comparison candidate"
+    },
+    {
+      "source": "waterside_reeds_512.png",
+      "size": [
+        512,
+        512
+      ],
+      "crop": [
+        76,
+        22,
+        436,
+        503
+      ],
+      "file": "waterside_reeds.webp",
+      "outputSize": [
+        360,
+        481
+      ],
+      "source_sha256": "21435233b301cb3e59b89c9ab54e7b8499e03c651afa8a314e7a1881f668b473",
+      "output_sha256": "71c4b33e78dd371e595a9ead96ba93aebcd46afda364956735c22b5acd33b933",
+      "mode": "RGBA",
+      "decision": "comparison candidate"
+    },
+    {
+      "source": "waterside_sedge_512.png",
+      "size": [
+        512,
+        512
+      ],
+      "crop": [
+        20,
+        101,
+        491,
+        503
+      ],
+      "file": "waterside_sedge.webp",
+      "outputSize": [
+        471,
+        402
+      ],
+      "source_sha256": "81c72660c1a89cee4c947f3a2b7eb1b00e0c144a0d81594c8c5bf490199dad56",
+      "output_sha256": "a8dcf023edbf34d45af7c78d723ddb9e238a8c76240d130414caf406167ca891",
+      "mode": "RGBA",
+      "decision": "comparison candidate"
+    }
+  ]
+}
