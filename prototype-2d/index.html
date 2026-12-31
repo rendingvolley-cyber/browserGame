@@ -2,158 +2,189 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>MOSSVALE 2.5D水彩試作 — 風見の水路</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div id="game-root">
-    <canvas id="game-canvas"></canvas>
+    <!-- 16:9 World Stage centered inside parchment letterbox margins -->
+    <div id="stage-frame">
+      <canvas id="game-canvas"></canvas>
 
-    <!-- Loading veil while Muse watercolor assets bake into the valley canvas -->
-    <div class="loading-veil" id="loading-veil">
-      <div class="hud-card loading-card">
-        <div class="loading-eyebrow">2.5D 水彩・絵本調 プロトタイプ</div>
-        <h1>MOSSVALE</h1>
-        <p id="loading-text">水彩の風景を紙に描いています…</p>
-        <div class="loading-bar"><div class="loading-bar-fill" id="loading-fill"></div></div>
+      <!-- Paper-framed subtle edge indicator when engaged enemy is near/outside edge -->
+      <div class="edge-indicators" id="edge-indicators"></div>
+
+      <!-- Loading veil while Muse watercolor assets bake into the 1.5 px/U valley canvas -->
+      <div class="loading-veil" id="loading-veil">
+        <div class="hud-card loading-card">
+          <div class="loading-eyebrow">2.5D 水彩・絵本調 プロトタイプ（共通16:9視野）</div>
+          <h1>MOSSVALE</h1>
+          <p id="loading-text">水彩の風景を紙に描いています…</p>
+          <div class="loading-bar"><div class="loading-bar-fill" id="loading-fill"></div></div>
+        </div>
       </div>
-    </div>
 
-    <!-- HUD Overlay (羊皮紙＋インク枠 / ユーザー参考画像準拠) -->
-    <div id="hud">
-      <!-- Top-Left: Level / Map / Gold / HP / MP -->
-      <section class="hud-card hud-player" aria-label="ステータス">
-        <div class="player-top-row">
-          <span class="lv-badge" id="hud-lv">Lv.1</span>
-          <span class="map-name" id="hud-map-name">風見の水路</span>
-          <span class="gold-label" id="hud-gold">50 G</span>
-        </div>
-        <div class="bar-row">
-          <span class="bar-label">HP</span>
-          <div class="bar-track">
-            <div class="bar-fill bar-hp" id="hud-hp-fill"></div>
-            <span class="bar-text" id="hud-hp-text">128/128</span>
+      <!-- HUD Overlay (羊皮紙＋インク枠) -->
+      <div id="hud">
+        <!-- Top-Left: Level / Map / Gold / HP / MP -->
+        <section class="hud-card hud-player" aria-label="ステータス">
+          <div class="player-top-row">
+            <span class="lv-badge" id="hud-lv">Lv.1</span>
+            <span class="map-name" id="hud-map-name">風見の水路</span>
+            <span class="gold-label" id="hud-gold">50 G</span>
           </div>
-        </div>
-        <div class="bar-row">
-          <span class="bar-label">MP</span>
-          <div class="bar-track">
-            <div class="bar-fill bar-mp" id="hud-mp-fill"></div>
-            <span class="bar-text" id="hud-mp-text">60/60</span>
+          <div class="bar-row">
+            <span class="bar-label">HP</span>
+            <div class="bar-track">
+              <div class="bar-fill bar-hp" id="hud-hp-fill"></div>
+              <span class="bar-text" id="hud-hp-text">128/128</span>
+            </div>
           </div>
-        </div>
-      </section>
-
-      <!-- Top-Center: Target / NPC / Enemy Nameplate -->
-      <section class="hud-card hud-target hidden" id="hud-target" aria-live="polite">
-        <div class="target-title-row">
-          <span id="hud-target-name">セドリック村長・風見の守人</span>
-          <span class="target-lv" id="hud-target-lv">Lv.1</span>
-        </div>
-        <div class="target-hp-wrap hidden" id="hud-target-hp-wrap">
-          <div class="target-hp-fill" id="hud-target-hp-fill"></div>
-        </div>
-      </section>
-
-      <!-- Top-Right: Toolbar + Active Quests -->
-      <div class="hud-top-right">
-        <nav class="hud-toolbar" aria-label="ツール">
-          <button class="tool-btn tool-btn-wide" id="btn-time" title="時間帯を切替 (朝昼 / 夕暮 / 夜)">
-            <span id="time-icon">☀</span>
-            <span id="time-label">朝昼</span>
-          </button>
-          <button class="tool-btn" id="btn-weather" title="天気切替 (晴 / 小雨)">🌧</button>
-          <button class="tool-btn" id="btn-bag" title="持ち物・カード [B]">🎒</button>
-          <button class="tool-btn" id="btn-quests" title="依頼一覧 [Q]">📜</button>
-          <button class="tool-btn" id="btn-sound" title="音量 [M]">🔊</button>
-          <button class="tool-btn" id="btn-pause" title="一時停止・ヘルプ [Esc]">⏸</button>
-        </nav>
-
-        <section class="hud-card hud-quests" id="hud-quests">
-          <div class="quest-header">
-            <span>進行中の依頼</span>
-            <span id="hud-quest-count">2件</span>
+          <div class="bar-row">
+            <span class="bar-label">MP</span>
+            <div class="bar-track">
+              <div class="bar-fill bar-mp" id="hud-mp-fill"></div>
+              <span class="bar-text" id="hud-mp-text">60/60</span>
+            </div>
           </div>
-          <div id="hud-quest-list"></div>
         </section>
+
+        <!-- Top-Center: Target / NPC / Enemy Nameplate -->
+        <section class="hud-card hud-target hidden" id="hud-target" aria-live="polite">
+          <div class="target-title-row">
+            <span id="hud-target-name">ミエル・風の運び手</span>
+            <span class="target-lv" id="hud-target-lv">Lv.1</span>
+          </div>
+          <div class="target-hp-wrap hidden" id="hud-target-hp-wrap">
+            <div class="target-hp-fill" id="hud-target-hp-fill"></div>
+          </div>
+        </section>
+
+        <!-- Top-Right: Toolbar + Active Quests -->
+        <div class="hud-top-right">
+          <nav class="hud-toolbar" aria-label="ツール">
+            <button class="tool-btn tool-btn-wide" id="btn-time" title="時間帯を切替 (朝昼 / 夕暮 / 夜)">
+              <span id="time-icon">☀</span>
+              <span id="time-label">朝昼</span>
+            </button>
+            <button class="tool-btn" id="btn-weather" title="天気切替 (晴 / 小雨)">🌧</button>
+            <button class="tool-btn" id="btn-bag" title="持ち物・カード [B]">🎒</button>
+            <button class="tool-btn" id="btn-quests" title="依頼一覧 [Q]">📜</button>
+            <button class="tool-btn" id="btn-sound" title="音量 [M]">🔊</button>
+            <button class="tool-btn" id="btn-pause" title="一時停止・保存・ヘルプ [Esc]">⏸</button>
+          </nav>
+
+          <section class="hud-card hud-quests" id="hud-quests">
+            <div class="quest-header">
+              <span>進行中の依頼</span>
+              <span id="hud-quest-count">2件</span>
+            </div>
+            <div id="hud-quest-list"></div>
+          </section>
+        </div>
+
+        <!-- Bottom-Left: Collapsible Log -->
+        <section class="hud-log-wrap">
+          <button class="hud-card log-toggle-btn" id="btn-log-toggle">
+            <span>💬</span>
+            <span id="log-toggle-label">ログを隠す</span>
+          </button>
+          <div class="hud-card hud-log" id="hud-log"></div>
+        </section>
+
+        <!-- Bottom-Center: Interact Prompt + Hotbar (PC) -->
+        <section class="hud-bottom-center">
+          <button class="interact-pill hidden" id="interact-pill">[F] レンと話す</button>
+
+          <div class="hud-card hotbar-shell">
+            <div class="hotbar-slots">
+              <button class="skill-slot" data-slot="0">
+                <span class="slot-key">1</span>
+                <span class="slot-cost"></span>
+                <span class="slot-name">斬撃</span>
+                <span class="slot-sub">近接連撃</span>
+                <div class="slot-cd" id="slot-cd-0"></div>
+              </button>
+              <button class="skill-slot" data-slot="1">
+                <span class="slot-key">2</span>
+                <span class="slot-cost">12</span>
+                <span class="slot-name">回転薙ぎ</span>
+                <span class="slot-sub">周囲範囲</span>
+                <div class="slot-cd" id="slot-cd-1"></div>
+              </button>
+              <button class="skill-slot" data-slot="2">
+                <span class="slot-key">3</span>
+                <span class="slot-cost">9</span>
+                <span class="slot-name">光矢</span>
+                <span class="slot-sub">遠隔光弾</span>
+                <div class="slot-cd" id="slot-cd-2"></div>
+              </button>
+              <button class="skill-slot" data-slot="3">
+                <span class="slot-key">4</span>
+                <span class="slot-cost">16</span>
+                <span class="slot-name">祈りの灯</span>
+                <span class="slot-sub">HP回復+PT</span>
+                <div class="slot-cd" id="slot-cd-3"></div>
+              </button>
+              <button class="skill-slot skill-dodge" data-slot="dodge">
+                <span class="slot-name">回避</span>
+                <span class="slot-sub">Space</span>
+                <div class="slot-cd" id="slot-cd-dodge"></div>
+              </button>
+            </div>
+            <div class="xp-track"><div class="xp-fill" id="hud-xp-fill"></div></div>
+          </div>
+        </section>
+
+        <!-- Bottom-Right: Compact Stats -->
+        <section class="hud-card hud-stats">
+          <span>ATK <strong id="stat-atk">21</strong></span>
+          <span>DEF <strong id="stat-def">7</strong></span>
+          <span>銅 <strong id="stat-copper">0</strong></span>
+        </section>
+
+        <!-- Compact Mobile Touch Controls (shown only on touch or height <= 500px) -->
+        <div class="touch-layer" id="touch-layer" aria-hidden="true">
+          <div class="touch-stick" id="touch-stick">
+            <div class="touch-stick-knob" id="touch-knob"></div>
+          </div>
+          <div class="touch-actions">
+            <button class="touch-btn touch-main" data-touch="0">斬</button>
+            <button class="touch-btn touch-s1" data-touch="1">回</button>
+            <button class="touch-btn touch-s2" data-touch="2">矢</button>
+            <button class="touch-btn touch-s3" data-touch="3">灯</button>
+            <button class="touch-btn touch-dodge" data-touch="dodge">避</button>
+            <button class="touch-btn touch-act hidden" id="touch-interact" data-touch="interact">調</button>
+          </div>
+        </div>
+
+        <!-- Toasts -->
+        <div class="toast-stack" id="toast-stack"></div>
+
+        <!-- Subtle Save Toast Pill -->
+        <div class="hud-card save-indicator hidden" id="save-indicator">保存済み</div>
       </div>
 
-      <!-- Bottom-Left: Collapsible Log -->
-      <section class="hud-log-wrap">
-        <button class="hud-card log-toggle-btn" id="btn-log-toggle">
-          <span>💬</span>
-          <span id="log-toggle-label">ログを隠す</span>
-        </button>
-        <div class="hud-card hud-log" id="hud-log"></div>
-      </section>
-
-      <!-- Bottom-Center: Interact Prompt + Hotbar -->
-      <section class="hud-bottom-center">
-        <button class="interact-pill hidden" id="interact-pill">[F] レンと話す</button>
-
-        <div class="hud-card hotbar-shell">
-          <div class="hotbar-slots">
-            <button class="skill-slot" data-slot="0">
-              <span class="slot-key">1</span>
-              <span class="slot-cost"></span>
-              <span class="slot-name">斬撃</span>
-              <span class="slot-sub">近接連撃</span>
-              <div class="slot-cd" id="slot-cd-0"></div>
-            </button>
-            <button class="skill-slot" data-slot="1">
-              <span class="slot-key">2</span>
-              <span class="slot-cost">12</span>
-              <span class="slot-name">回転薙ぎ</span>
-              <span class="slot-sub">周囲範囲</span>
-              <div class="slot-cd" id="slot-cd-1"></div>
-            </button>
-            <button class="skill-slot" data-slot="2">
-              <span class="slot-key">3</span>
-              <span class="slot-cost">9</span>
-              <span class="slot-name">光矢</span>
-              <span class="slot-sub">遠隔光弾</span>
-              <div class="slot-cd" id="slot-cd-2"></div>
-            </button>
-            <button class="skill-slot" data-slot="3">
-              <span class="slot-key">4</span>
-              <span class="slot-cost">16</span>
-              <span class="slot-name">祈りの灯</span>
-              <span class="slot-sub">HP回復+PT</span>
-              <div class="slot-cd" id="slot-cd-3"></div>
-            </button>
-            <button class="skill-slot skill-dodge" data-slot="dodge">
-              <span class="slot-name">回避</span>
-              <span class="slot-sub">Space</span>
-              <div class="slot-cd" id="slot-cd-dodge"></div>
-            </button>
-          </div>
-          <div class="xp-track"><div class="xp-fill" id="hud-xp-fill"></div></div>
+      <!-- Portrait Orientation Guard (Astra §2: stop & offer save when portrait cannot show safe playfield) -->
+      <div class="portrait-guard hidden" id="portrait-guard">
+        <div class="hud-card loading-card">
+          <div class="loading-eyebrow">表示領域の確認</div>
+          <h2 style="font-size:18px;margin-bottom:8px;">横向きにしてください</h2>
+          <p>安全に遊ぶため、横持ち（640×360以上）で再開してください。現在の進行状況は保存できます。</p>
+          <button class="mini-btn" id="btn-portrait-save">今すぐ保存</button>
         </div>
-      </section>
+      </div>
 
-      <!-- Bottom-Right: Compact Stats -->
-      <section class="hud-card hud-stats">
-        <span>ATK <strong id="stat-atk">21</strong></span>
-        <span>DEF <strong id="stat-def">7</strong></span>
-        <span>銅 <strong id="stat-copper">0</strong></span>
-      </section>
-
-      <!-- Toasts -->
-      <div class="toast-stack" id="toast-stack"></div>
-
-      <!-- Subtle mode badge (comparison reference only) -->
-      <div class="mode-badge">2.5D水彩 + Yソート試作 · WASD/矢印/クリック移動 · F調べる · 1-4/左クリック攻撃</div>
-    </div>
-
-    <!-- Modal for Bag/Cards, Quests, Pause/Controls -->
-    <div class="modal-backdrop hidden" id="modal-backdrop">
-      <div class="hud-card modal-window" role="dialog" aria-modal="true">
-        <header class="modal-header">
-          <h2 id="modal-title">持ち物・精霊カード</h2>
-          <button class="modal-close" id="modal-close">✕</button>
-        </header>
-        <div class="modal-body" id="modal-body"></div>
+      <!-- Modal for Bag/Cards, Quests, Pause/Save/Controls -->
+      <div class="modal-backdrop hidden" id="modal-backdrop">
+        <div class="hud-card modal-window" role="dialog" aria-modal="true">
+          <header class="modal-header">
+            <h2 id="modal-title">持ち物・精霊カード</h2>
+            <button class="modal-close" id="modal-close">✕</button>
+          </header>
+          <div class="modal-body" id="modal-body"></div>
+        </div>
       </div>
     </div>
   </div>

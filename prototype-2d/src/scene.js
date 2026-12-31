@@ -205,11 +205,13 @@
     ctx.lineTo(last[0], last[1]);
   }
 
-  // Bake cohesive base terrain ONCE onto an offscreen canvas (NO harsh mirror-tile seams!)
-  function bakeTerrain(assets) {
+  // Bake cohesive base terrain ONCE onto an offscreen canvas at terrainScale (default 1.5 px/U = Full HD crisp!)
+  function bakeTerrain(assets, terrainScale = 1.5) {
     const c = document.createElement("canvas");
-    c.width = WORLD_W; c.height = WORLD_H;
+    c.width = Math.round(WORLD_W * terrainScale);
+    c.height = Math.round(WORLD_H * terrainScale);
     const g = c.getContext("2d");
+    g.scale(terrainScale, terrainScale);
 
     // 1. Soft sage meadow wash base
     g.fillStyle = "#9aa864";
