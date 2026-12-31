@@ -118,6 +118,7 @@
     rngState: 0x5A17C0DE,
     killSeq: 0,
     saveLoadBlocked: false,
+    lastLoadError: null,
     lastSaveError: null,
     timeIdx: 0,
     rain: false,
@@ -302,7 +303,7 @@
         x: p.x, y: p.y,
         dir: p.dir, facing: p.facing,
         lv: p.lv, xp: p.xp, nextXp: p.nextXp,
-        hp: saveMode === "suspend" && p.downTimer > 0 ? p.hp : Math.ceil(p.hp),
+        hp: p.downTimer > 0 ? p.hp : Math.ceil(p.hp),
         maxHp: p.maxHp,
         mp: p.mp, maxMp: p.maxMp,
         baseAtk: p.baseAtk, baseDef: p.baseDef, gold: p.gold,
@@ -367,18 +368,55 @@
         if (onRetry) onRetry();
       };
     }
+    ui.modal.classList.add("save-error-modal");
     ui.modal.classList.remove("hidden");
     refreshModalPadFocus(true);
   }
 
+  function retryLoadFromModal() {
+    const retryRes = loadGame();
+    if (retryRes.ok) {
+      state.cam = clampCam(state.player.x, state.player.y - 24);
+      state.pauseReasons.delete("save_error");
+      state.lastLoadError = null;
+      syncPauseState();
+      syncHud();
+      toast("💾 セーブデータを復元しました");
+      ui.modal.classList.remove("save-error-modal");
+      closeModal();
+    } else if (retryRes.reason === "empty") {
+      state.saveLoadBlocked = false;
+      state.lastLoadError = null;
+      state.pauseReasons.delete("save_error");
+      syncPauseState();
+      ui.modal.classList.remove("save-error-modal");
+      closeModal();
+    } else {
+      state.saveLoadBlocked = true;
+      state.lastLoadError = retryRes.message || "保存データを読み込めませんでした。";
+      showSaveErrorModal("保存データの読み込みエラー", state.lastLoadError, retryLoadFromModal);
+    }
+  }
+
   function saveGame(showBadge = false, saveMode = "progress", options = {}) {
-    if (state.saveLoadBlocked && !options.force) return false;
+    if (state.saveLoadBlocked) {
+      if (!options.silent) {
+        toast("読み込みエラー中のため既存セーブを保護しています");
+        showSaveErrorModal(
+          "保存保護中（読み込みエラー）",
+          state.lastLoadError || "既存の保存データが破損または未対応形式のため、上書きを停止しています。",
+          retryLoadFromModal
+        );
+      }
+      return false;
+    }
     try {
       const payload = JSON.stringify(serializeSave(saveMode));
       localStorage.setItem(SAVE_KEY, payload);
       state.lastSaveError = null;
       state.saveLoadBlocked = false;
       state.pauseReasons.delete("save_error");
+      ui.modal.classList.remove("save-error-modal");
       syncPauseState();
       if (showBadge) {
         ui.saveInd.classList.remove("hidden");
@@ -390,7 +428,7 @@
       state.lastSaveError = e?.message || "保存に失敗しました";
       if (!options.silent) {
         showSaveErrorModal("保存エラー", `進行状況の保存に失敗しました（${state.lastSaveError}）。`, () => {
-          const ok = saveGame(true, saveMode, { force: true });
+          const ok = saveGame(true, saveMode);
           if (ok) {
             state.pauseReasons.delete("save_error");
             syncPauseState();
@@ -405,6 +443,113 @@
 
   function clampNum(v, fb, min, max) {
     return Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fb;
+  }
+
+  function validateV2Save(d) {
+    if (d.saveMode !== "progress" && d.saveMode !== "suspend") {
+      return { ok: false, message: "保存モード（saveMode）が不正です。" };
+    }
+    if (!Number.isFinite(d.rngState)) {
+      return { ok: false, message: "乱数状態（rngState）が欠損しています。" };
+    }
+    const dp = d.player;
+    const reqPlayerNums = [
+      "x", "y", "hp", "maxHp", "mp", "maxMp", "lv", "xp", "nextXp",
+      "baseAtk", "baseDef", "gold", "copper", "herbs", "jelly", "potions",
+      "weaponTier", "cardSlots", "dodgeCd", "dodgeTimer", "dodgeDx", "dodgeDy",
+      "invuln", "downTimer", "hurtFlash",
+    ];
+    for (const key of reqPlayerNums) {
+      if (!Number.isFinite(dp[key])) {
+        return { ok: false, message: `プレイヤー項目（${key}）が不正または欠損しています。` };
+      }
+    }
+    if (!["n", "s", "e", "w"].includes(dp.dir) || !["n", "s", "e", "w", "ne", "nw", "se", "sw"].includes(dp.facing)) {
+      return { ok: false, message: "プレイヤー向き情報が不正です。" };
+    }
+    if (!Array.isArray(dp.cardsOwned) || !Array.isArray(dp.equippedCards) || !Array.isArray(dp.cds) || dp.cds.length !== 4 || !dp.cds.every(Number.isFinite)) {
+      return { ok: false, message: "プレイヤー配列データ（cds/cards）が不正です。" };
+    }
+    if (!d.companion || typeof d.companion !== "object" || typeof d.companion.joined !== "boolean") {
+      return { ok: false, message: "仲間データが不正または欠損しています。" };
+    }
+    for (const key of ["x", "y", "attackCd", "healCd", "manualHealCd"]) {
+      if (!Number.isFinite(d.companion[key])) {
+        return { ok: false, message: `仲間項目（${key}）が不正です。` };
+      }
+    }
+    if (!Array.isArray(d.enemies) || d.enemies.length !== state.enemies.length) {
+      return { ok: false, message: "敵配列データが不正または欠損しています。" };
+    }
+    for (const baseEnemy of state.enemies) {
+      const se = d.enemies.find(item => item && item.id === baseEnemy.id);
+      if (!se || se.type !== baseEnemy.type || typeof se.dead !== "boolean") {
+        return { ok: false, message: `敵データ（${baseEnemy.id}）が不正または欠損しています。` };
+      }
+      const reqEnemyNums = [
+        "x", "y", "homeX", "homeY", "hp", "maxHp", "respawn",
+        "attackCd", "heavyCd", "telegraph", "telegraphMax", "telegraphRadius",
+        "telegraphX", "telegraphY", "knockX", "knockY", "hitFlash", "spawnGen", "awardedGen",
+      ];
+      for (const k of reqEnemyNums) {
+        if (!Number.isFinite(se[k])) {
+          return { ok: false, message: `敵項目（${baseEnemy.id}.${k}）が不正です。` };
+        }
+      }
+    }
+    if (!Array.isArray(d.projectiles)) {
+      return { ok: false, message: "弾配列データ（projectiles）が欠損しています。" };
+    }
+    for (const pr of d.projectiles) {
+      if (!pr || typeof pr !== "object" || !Number.isFinite(pr.x) || !Number.isFinite(pr.y) || !Number.isFinite(pr.vx) || !Number.isFinite(pr.vy) || !Number.isFinite(pr.dmg) || !Number.isFinite(pr.life) || pr.life <= 0) {
+        return { ok: false, message: "飛翔弾データ（projectiles）が不正です。" };
+      }
+    }
+    if (!Array.isArray(d.gatherNodes) || d.gatherNodes.length !== state.gatherNodes.length) {
+      return { ok: false, message: "採取ノード配列（gatherNodes）が不正です。" };
+    }
+    for (const bn of state.gatherNodes) {
+      const sn = d.gatherNodes.find(item => item && item.id === bn.id);
+      if (!sn || typeof sn.active !== "boolean" || !Number.isFinite(sn.respawn)) {
+        return { ok: false, message: `採取ノード（${bn.id}）が不正または欠損しています。` };
+      }
+    }
+    if (!Array.isArray(d.drops)) {
+      return { ok: false, message: "ドロップ配列（drops）が欠損しています。" };
+    }
+    for (const sd of d.drops) {
+      if (!sd || typeof sd !== "object" || !Number.isFinite(sd.x) || !Number.isFinite(sd.y) || !Number.isFinite(sd.bob)) {
+        return { ok: false, message: "ドロップ項目が不正です。" };
+      }
+      if (sd.kind === "card") {
+        if (!CARD_DEFS[sd.cardId]) return { ok: false, message: "未知のカードドロップが含まれています。" };
+      } else if (sd.kind !== "jelly") {
+        return { ok: false, message: "未知のドロップ種別が含まれています。" };
+      }
+    }
+    if (!Array.isArray(d.openedChests) || !d.openedChests.every(id => typeof id === "string")) {
+      return { ok: false, message: "宝箱履歴（openedChests）が不正です。" };
+    }
+    if (!Array.isArray(d.quests)) {
+      return { ok: false, message: "依頼データ（quests）が欠損しています。" };
+    }
+    const baseQuests = defaultQuests();
+    for (const bq of baseQuests) {
+      const sq = d.quests.find(q => q && typeof q === "object" && q.id === bq.id);
+      if (!sq || typeof sq.done !== "boolean") {
+        return { ok: false, message: `依頼項目（${bq.id}）が不正または欠損しています。` };
+      }
+      if (Array.isArray(bq.objectives)) {
+        if (!Array.isArray(sq.objectives)) return { ok: false, message: `依頼目標（${bq.id}）が欠損しています。` };
+        for (const bo of bq.objectives) {
+          const so = sq.objectives.find(o => o && typeof o === "object" && o.key === bo.key);
+          if (!so || !Number.isFinite(so.cur)) return { ok: false, message: `依頼目標（${bq.id}.${bo.key}）が不正です。` };
+        }
+      } else if (!Number.isFinite(sq.cur)) {
+        return { ok: false, message: `依頼進捗（${bq.id}.cur）が不正です。` };
+      }
+    }
+    return { ok: true };
   }
 
   function loadGame() {
@@ -435,10 +580,17 @@
       return { ok: false, reason: "corrupt", message: "保存データのマップまたはプレイヤー情報が不正です。" };
     }
 
+    if (d.v === SAVE_VERSION) {
+      const check = validateV2Save(d);
+      if (!check.ok) {
+        return { ok: false, reason: "corrupt", message: check.message };
+      }
+    }
+
     try {
       const p = state.player;
       const dp = d.player;
-      const saveMode = (d.v >= 2 && d.saveMode === "suspend") ? "suspend" : "progress";
+      const isV2 = d.v === SAVE_VERSION;
 
       if (Number.isFinite(dp.x) && Number.isFinite(dp.y) && !isBlocked(dp.x, dp.y)) {
         p.x = dp.x; p.y = dp.y;
@@ -471,7 +623,8 @@
         p.equippedCards = [];
       }
 
-      if (saveMode === "suspend" && Number.isFinite(dp.downTimer) && dp.downTimer > 0) {
+      // 0R-B2: In v2, preserve downTimer > 0 and hp = 0 across both progress & suspend saves so death recovery runs intact
+      if (isV2 && Number.isFinite(dp.downTimer) && dp.downTimer > 0) {
         p.downTimer = clampNum(dp.downTimer, 1.2, 0.001, 10);
         p.hp = Number.isFinite(dp.hp) ? Math.max(0, Math.min(p.maxHp, dp.hp)) : 0;
       } else {
@@ -479,15 +632,15 @@
         p.hp = (Number.isFinite(dp.hp) && dp.hp > 0) ? Math.min(p.maxHp, dp.hp) : p.maxHp;
       }
 
-      p.cds = Array.isArray(dp.cds) && dp.cds.length === 4
+      p.cds = isV2
         ? dp.cds.map(v => clampNum(v, 0, 0, 60))
         : [0, 0, 0, 0];
-      p.dodgeCd = clampNum(dp.dodgeCd, 0, 0, 10);
-      p.dodgeTimer = clampNum(dp.dodgeTimer, 0, 0, 2);
-      p.dodgeDx = clampNum(dp.dodgeDx, 1, -1, 1);
-      p.dodgeDy = clampNum(dp.dodgeDy, 0, -1, 1);
-      p.invuln = clampNum(dp.invuln, 0, 0, 10);
-      p.hurtFlash = clampNum(dp.hurtFlash, 0, 0, 5);
+      p.dodgeCd = isV2 ? clampNum(dp.dodgeCd, 0, 0, 10) : 0;
+      p.dodgeTimer = isV2 ? clampNum(dp.dodgeTimer, 0, 0, 2) : 0;
+      p.dodgeDx = isV2 ? clampNum(dp.dodgeDx, 1, -1, 1) : 1;
+      p.dodgeDy = isV2 ? clampNum(dp.dodgeDy, 0, -1, 1) : 0;
+      p.invuln = isV2 ? clampNum(dp.invuln, 0, 0, 10) : 0;
+      p.hurtFlash = isV2 ? clampNum(dp.hurtFlash, 0, 0, 5) : 0;
       p.attackAnim = 0;
       p.dest = null;
 
@@ -499,25 +652,21 @@
       if (["n", "s", "e", "w", "ne", "nw", "se", "sw"].includes(d.companion?.dir)) {
         state.companion.dir = d.companion.dir;
       }
-      state.companion.attackCd = clampNum(d.companion?.attackCd, 0, 0, 30);
-      state.companion.healCd = clampNum(d.companion?.healCd, 0, 0, 60);
-      state.companion.manualHealCd = clampNum(d.companion?.manualHealCd, 0, 0, 60);
+      state.companion.attackCd = isV2 ? clampNum(d.companion.attackCd, 0, 0, 30) : 0;
+      state.companion.healCd = isV2 ? clampNum(d.companion.healCd, 0, 0, 60) : 0;
+      state.companion.manualHealCd = isV2 ? clampNum(d.companion.manualHealCd, 0, 0, 60) : 0;
 
-      if (Number.isFinite(d.rngState)) state.rngState = (d.rngState >>> 0) || 1;
-      if (Number.isFinite(d.killSeq)) state.killSeq = Math.max(0, Math.floor(d.killSeq));
-      if (Number.isFinite(d.combatClock)) state.combatClock = Math.max(0, d.combatClock);
-      if (Number.isFinite(d.bladeAngle)) state.bladeAngle = d.bladeAngle;
-      state.targetId = typeof d.targetId === "string" ? d.targetId : null;
+      if (isV2) {
+        state.rngState = (d.rngState >>> 0) || 1;
+        state.killSeq = Number.isFinite(d.killSeq) ? Math.max(0, Math.floor(d.killSeq)) : 0;
+        if (Number.isFinite(d.combatClock)) state.combatClock = Math.max(0, d.combatClock);
+        if (Number.isFinite(d.bladeAngle)) state.bladeAngle = d.bladeAngle;
+        state.targetId = typeof d.targetId === "string" ? d.targetId : null;
 
-      if (Array.isArray(d.enemies)) {
-        for (let i = 0; i < state.enemies.length; i++) {
-          const e = state.enemies[i];
-          const se = d.enemies.find(item => item && item.id === e.id) || d.enemies[i];
-          if (!se || typeof se !== "object") continue;
-          if (Number.isFinite(se.homeX)) e.homeX = se.homeX;
-          if (Number.isFinite(se.homeY)) e.homeY = se.homeY;
-          if (Number.isFinite(se.x)) e.x = se.x;
-          if (Number.isFinite(se.y)) e.y = se.y;
+        for (const e of state.enemies) {
+          const se = d.enemies.find(item => item.id === e.id);
+          e.homeX = se.homeX; e.homeY = se.homeY;
+          e.x = se.x; e.y = se.y;
           e.maxHp = Math.floor(clampNum(se.maxHp, e.maxHp, 1, 99999));
           e.hp = clampNum(se.hp, e.maxHp, 0, e.maxHp);
           e.dead = !!se.dead || e.hp <= 0;
@@ -528,8 +677,8 @@
           e.telegraph = clampNum(se.telegraph, 0, 0, 10);
           e.telegraphMax = clampNum(se.telegraphMax, e.telegraphMax, 0.05, 10);
           e.telegraphRadius = clampNum(se.telegraphRadius, e.telegraphRadius, 10, 500);
-          e.telegraphX = Number.isFinite(se.telegraphX) ? se.telegraphX : e.x;
-          e.telegraphY = Number.isFinite(se.telegraphY) ? se.telegraphY : e.y;
+          e.telegraphX = se.telegraphX;
+          e.telegraphY = se.telegraphY;
           e.attackKind = se.attackKind === "heavy" ? "heavy" : "normal";
           e.knockX = clampNum(se.knockX, 0, -2000, 2000);
           e.knockY = clampNum(se.knockY, 0, -2000, 2000);
@@ -538,36 +687,22 @@
           e.awardedGen = Math.max(0, Math.floor(clampNum(se.awardedGen, e.dead ? e.spawnGen : 0, 0, e.spawnGen)));
           e.lastKillSeq = Math.max(0, Math.floor(clampNum(se.lastKillSeq, 0, 0, 999999)));
         }
-      }
 
-      if (Array.isArray(d.projectiles)) {
-        state.projectiles = d.projectiles
-          .filter(pr => pr && Number.isFinite(pr.x) && Number.isFinite(pr.y) && Number.isFinite(pr.vx) && Number.isFinite(pr.vy) && Number.isFinite(pr.dmg) && Number.isFinite(pr.life) && pr.life > 0)
-          .map(pr => ({
-            x: pr.x, y: pr.y, vx: pr.vx, vy: pr.vy,
-            dmg: pr.dmg, life: pr.life, fromPlayer: !!pr.fromPlayer,
-            color: typeof pr.color === "string" ? pr.color : "#f7d463",
-          }));
-      }
+        state.projectiles = d.projectiles.map(pr => ({
+          x: pr.x, y: pr.y, vx: pr.vx, vy: pr.vy,
+          dmg: pr.dmg, life: pr.life, fromPlayer: !!pr.fromPlayer,
+          color: typeof pr.color === "string" ? pr.color : "#f7d463",
+        }));
 
-      if (Array.isArray(d.gatherNodes)) {
         for (const n of state.gatherNodes) {
-          const sn = d.gatherNodes.find(item => item && item.id === n.id);
-          if (!sn) continue;
+          const sn = d.gatherNodes.find(item => item.id === n.id);
           n.active = !!sn.active;
           n.respawn = clampNum(sn.respawn, 0, 0, 120);
         }
-      }
 
-      if (Array.isArray(d.drops)) {
         const seenDropIds = new Set();
         state.drops = d.drops.filter(sd => {
-          if (!sd || !Number.isFinite(sd.x) || !Number.isFinite(sd.y)) return false;
-          if (sd.kind === "card") {
-            if (!CARD_DEFS[sd.cardId] || p.cardsOwned.includes(sd.cardId)) return false;
-          } else if (sd.kind !== "jelly") {
-            return false;
-          }
+          if (sd.kind === "card" && p.cardsOwned.includes(sd.cardId)) return false;
           if (sd.id) {
             if (seenDropIds.has(sd.id)) return false;
             seenDropIds.add(sd.id);
@@ -631,7 +766,8 @@
       window.AUDIO?.setRain?.(state.rain);
       clearInputs();
       state.saveLoadBlocked = false;
-      return { ok: true, saveMode };
+      state.lastLoadError = null;
+      return { ok: true, saveMode: isV2 ? d.saveMode : "progress" };
     } catch (e) {
       console.warn("Load failed:", e);
       return { ok: false, reason: "corrupt", message: "保存データの復元に失敗しました。" };
@@ -907,7 +1043,7 @@
     `;
     document.getElementById("btn-resume-game").onclick = () => resumeFromExplicitAction();
     document.getElementById("btn-manual-save").onclick = () => {
-      const ok = saveGame(true, "suspend", { force: true });
+      const ok = saveGame(true, "suspend");
       if (ok) toast("💾 セーブしました！");
     };
     document.getElementById("btn-reset-save").onclick = () => resetSaveAndReload();
@@ -945,11 +1081,13 @@
       clearInputs();
       if (!wasPaused) {
         const saveOk = saveGame(false, "suspend", { silent: state.saveLoadBlocked });
-        if (!saveOk && state.lastSaveError) return;
+        if (!saveOk && (state.pauseReasons.has("save_error") || state.lastSaveError)) return false;
       }
-      if (showModal && !state.pauseReasons.has("save_error")) {
+      if (state.pauseReasons.has("save_error")) return false;
+      if (showModal) {
         renderPauseModal();
       }
+      return true;
     } else if (r === "test") {
       state.pauseReasons.delete("test");
       syncPauseState();
@@ -959,8 +1097,10 @@
         ui.modal.classList.add("hidden");
         clearModalPadFocus();
       }
+      return !state.paused;
     } else {
       resumeFromExplicitAction();
+      return !state.paused;
     }
   }
 
@@ -1162,7 +1302,7 @@
     else setPaused(true, "btn", true);
   };
   ui.btnPortraitSave.onclick = () => {
-    const ok = saveGame(true, "suspend", { force: true });
+    const ok = saveGame(true, "suspend");
     if (ok) toast("💾 保存しました");
   };
   ui.interact.onclick = () => triggerInteract();
@@ -1212,8 +1352,8 @@
     if (!preserveFocus) {
       window.AUDIO.unlock(); window.AUDIO.play("ui");
     }
+    if (!setPaused(true, "bag", false) || state.pauseReasons.has("save_error")) return;
     state.activeModalReason = "bag";
-    setPaused(true, "bag", false);
     const p = state.player;
     ui.modalTitle.textContent = "持ち物・精霊カード";
     const cardsHtml = p.cardsOwned.length === 0
@@ -1269,8 +1409,8 @@
       window.AUDIO.unlock();
       window.AUDIO.play("ui");
     }
+    if (!setPaused(true, "workshop", false) || state.pauseReasons.has("save_error")) return;
     state.activeModalReason = "workshop";
-    setPaused(true, "workshop", false);
     const p = state.player;
     ui.modalTitle.textContent = "小屋の工房（安全クラフト）";
     const canPotion = p.herbs >= 2 && p.jelly >= 1;
@@ -1331,8 +1471,8 @@
   function openQuestModal() {
     if (display.portrait || state.pauseReasons.has("save_error")) return;
     window.AUDIO.unlock(); window.AUDIO.play("ui");
+    if (!setPaused(true, "quests", false) || state.pauseReasons.has("save_error")) return;
     state.activeModalReason = "quests";
-    setPaused(true, "quests", false);
     ui.modalTitle.textContent = "進行中の依頼";
     ui.modalBody.innerHTML = state.quests.map(q => {
       const lines = q.objectives
@@ -2078,7 +2218,11 @@
       pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.life -= dt;
       if (pr.fromPlayer) {
         const hit = state.enemies.find(e => !e.dead && Math.hypot(e.x - pr.x, enemyHitCenterY(e) - pr.y) < e.radius + 14);
-        if (hit) { damageEnemy(hit, pr.dmg, "#c98b18"); state.projectiles.splice(i, 1); continue; }
+        if (hit) {
+          state.projectiles.splice(i, 1);
+          damageEnemy(hit, pr.dmg, "#c98b18");
+          continue;
+        }
       }
       if (pr.life <= 0) state.projectiles.splice(i, 1);
     }
@@ -3217,24 +3361,8 @@
     setTimeout(() => ui.veil.classList.add("hidden"), 660);
     if (!loadRes.ok && loadRes.reason !== "empty") {
       state.saveLoadBlocked = true;
-      showSaveErrorModal("保存データの読み込みエラー", loadRes.message || "保存データを読み込めませんでした。", () => {
-        const retryRes = loadGame();
-        if (retryRes.ok) {
-          state.cam = clampCam(state.player.x, state.player.y - 24);
-          state.pauseReasons.delete("save_error");
-          syncPauseState();
-          syncHud();
-          toast("💾 セーブデータを復元しました");
-          closeModal();
-        } else if (retryRes.reason === "empty") {
-          state.saveLoadBlocked = false;
-          state.pauseReasons.delete("save_error");
-          syncPauseState();
-          closeModal();
-        } else {
-          showSaveErrorModal("保存データの読み込みエラー", retryRes.message || "保存データを読み込めませんでした。", () => location.reload());
-        }
-      });
+      state.lastLoadError = loadRes.message || "保存データを読み込めませんでした。";
+      showSaveErrorModal("保存データの読み込みエラー", state.lastLoadError, retryLoadFromModal);
     }
     requestAnimationFrame(loop);
   });

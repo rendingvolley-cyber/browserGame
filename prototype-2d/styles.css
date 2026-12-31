@@ -556,6 +556,10 @@ html, body {
   padding: 14px;
 }
 
+.modal-backdrop.save-error-modal {
+  z-index: 90;
+}
+
 .modal-window {
   width: min(560px, 100%);
   max-height: 86%;
