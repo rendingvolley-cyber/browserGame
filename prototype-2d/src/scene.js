@@ -118,45 +118,45 @@
 
   // World prop placements (carefully composed so first viewport = postcard!)
   const PROPS = [
-    // West bank cottage (left mid-ground)
-    { type: "hut", img: "hut", x: 515, y: 500, h: 274, anchorY: 0.90, collide: { rx: 92, ry: 44, ox: 0, oy: -28 }, fade: true },
+    // West bank cottage (left mid-ground, ToS diorama scale ~5.0x player)
+    { type: "hut", img: "hut", x: 515, y: 500, h: 352, anchorY: 0.90, collide: { rx: 112, ry: 50, ox: 0, oy: -38 }, fade: true },
     // Signpost right at the bridge west approach
     { type: "sign", img: "sign", x: 716, y: 604, h: 96, anchorY: 0.94, collide: { rx: 14, ry: 10, ox: 0, oy: -4 } },
     // Cohesive terraced rocky outcrop beneath the east windmill (cliffLeft + cliff + cliffRight + moss stone terrace)
-    { type: "cliff", img: "cliffLeft", x: 1198, y: 424, h: 196, anchorY: 0.88, collide: { rx: 56, ry: 34, ox: 0, oy: -32 } },
-    { type: "cliff", img: "cliff", x: 1272, y: 428, h: 204, anchorY: 0.88, collide: { rx: 84, ry: 38, ox: 0, oy: -34 } },
-    { type: "cliff", img: "cliffRight", x: 1348, y: 432, h: 196, anchorY: 0.88, collide: { rx: 56, ry: 34, ox: 0, oy: -32 } },
-    // Windmill landmark crowning the east ridge (visible in the opening postcard frame!)
-    { type: "windmill", img: "tower", x: 1296, y: 378, h: 268, anchorY: 0.92, collide: { rx: 56, ry: 30, ox: 0, oy: -18 }, fade: true },
+    { type: "cliff", img: "cliffLeft", x: 1210, y: 480, h: 204, anchorY: 0.88, collide: { rx: 52, ry: 30, ox: 0, oy: -48 } },
+    { type: "cliff", img: "cliff", x: 1286, y: 484, h: 212, anchorY: 0.88, collide: { rx: 84, ry: 32, ox: 0, oy: -50 } },
+    { type: "cliff", img: "cliffRight", x: 1362, y: 486, h: 204, anchorY: 0.88, collide: { rx: 52, ry: 30, ox: 0, oy: -48 } },
+    // Windmill landmark crowning the east ridge (5.3x player; framed so roof eaves & blades read from bridge & start)
+    { type: "windmill", img: "tower", x: 1286, y: 462, h: 376, anchorY: 0.92, collide: { rx: 68, ry: 32, ox: 0, oy: -34 }, fade: true },
     // Flat stepping boulders along meadow edges & riverbank accents (clear of bridge!)
     { type: "flatStones", img: "flatStones", x: 636, y: 766, h: 66, anchorY: 0.86 },
     { type: "flatStones", img: "flatStones", x: 1142, y: 752, h: 64, anchorY: 0.86 },
     { type: "flatStones", img: "flatStones", x: 822, y: 468, h: 58, anchorY: 0.86 },
     { type: "flatStones", img: "flatStones", x: 998, y: 804, h: 62, anchorY: 0.86 },
     // Mossy boulder clusters
-    { type: "boulder", img: "boulders", x: 356, y: 790, h: 86, anchorY: 0.90, collide: { rx: 38, ry: 18, ox: 0, oy: -10 } },
-    { type: "boulder", img: "boulders", x: 1492, y: 690, h: 98, anchorY: 0.90, collide: { rx: 42, ry: 20, ox: 0, oy: -10 } },
-    { type: "boulder", img: "boulders", x: 740, y: 446, h: 74, anchorY: 0.90, collide: { rx: 30, ry: 15, ox: 0, oy: -8 } },
-    { type: "boulder", img: "boulders", x: 1094, y: 842, h: 80, anchorY: 0.90, collide: { rx: 34, ry: 16, ox: 0, oy: -8 } },
+    { type: "boulder", img: "boulders", x: 356, y: 790, h: 96, anchorY: 0.90, collide: { rx: 40, ry: 19, ox: 0, oy: -10 } },
+    { type: "boulder", img: "boulders", x: 1492, y: 690, h: 108, anchorY: 0.90, collide: { rx: 44, ry: 21, ox: 0, oy: -10 } },
+    { type: "boulder", img: "boulders", x: 740, y: 446, h: 82, anchorY: 0.90, collide: { rx: 32, ry: 16, ox: 0, oy: -8 } },
+    { type: "boulder", img: "boulders", x: 1094, y: 842, h: 88, anchorY: 0.90, collide: { rx: 36, ry: 17, ox: 0, oy: -8 } },
 
-    // Framing & background swaying watercolor trees (with canopy fade!)
-    { type: "tree", img: "treeBroad", x: 312, y: 472, h: 312, anchorY: 0.96, collide: { rx: 26, ry: 14 }, sway: 0.8, fade: true },
-    { type: "tree", img: "treeTall", x: 696, y: 382, h: 325, anchorY: 0.96, collide: { rx: 24, ry: 14 }, sway: 1.0, fade: true },
-    { type: "tree", img: "treeWind", x: 1510, y: 454, h: 330, anchorY: 0.96, collide: { rx: 26, ry: 14 }, sway: 1.3, fade: true },
-    { type: "tree", img: "treeBroad", x: 1656, y: 610, h: 296, anchorY: 0.96, collide: { rx: 24, ry: 14 }, sway: 0.9, fade: true },
-    { type: "tree", img: "treeTall", x: 246, y: 748, h: 288, anchorY: 0.96, collide: { rx: 22, ry: 12 }, sway: 1.1, fade: true },
-    { type: "tree", img: "treeWind", x: 1092, y: 330, h: 274, anchorY: 0.96, collide: { rx: 22, ry: 12 }, sway: 1.4, fade: true },
-    { type: "tree", img: "treeBroad", x: 1682, y: 892, h: 332, anchorY: 0.96, collide: { rx: 28, ry: 14 }, sway: 0.85, fade: true },
-    { type: "tree", img: "treeTall", x: 438, y: 988, h: 316, anchorY: 0.96, collide: { rx: 24, ry: 14 }, sway: 1.0, fade: true },
-    { type: "tree", img: "treeBroad", x: 582, y: 970, h: 280, anchorY: 0.96, collide: { rx: 22, ry: 12 }, sway: 1.0, fade: true },
+    // Framing & background swaying watercolor trees (ToS diorama scale 5.2-6.0x player, with canopy fade!)
+    { type: "tree", img: "treeBroad", x: 312, y: 472, h: 392, anchorY: 0.96, collide: { rx: 32, ry: 16 }, sway: 0.8, fade: true },
+    { type: "tree", img: "treeTall", x: 696, y: 382, h: 416, anchorY: 0.96, collide: { rx: 30, ry: 16 }, sway: 1.0, fade: true },
+    { type: "tree", img: "treeWind", x: 1510, y: 454, h: 422, anchorY: 0.96, collide: { rx: 32, ry: 16 }, sway: 1.3, fade: true },
+    { type: "tree", img: "treeBroad", x: 1656, y: 610, h: 384, anchorY: 0.96, collide: { rx: 30, ry: 16 }, sway: 0.9, fade: true },
+    { type: "tree", img: "treeTall", x: 246, y: 748, h: 378, anchorY: 0.96, collide: { rx: 28, ry: 14 }, sway: 1.1, fade: true },
+    { type: "tree", img: "treeWind", x: 1092, y: 330, h: 368, anchorY: 0.96, collide: { rx: 28, ry: 14 }, sway: 1.4, fade: true },
+    { type: "tree", img: "treeBroad", x: 1682, y: 892, h: 430, anchorY: 0.96, collide: { rx: 34, ry: 18 }, sway: 0.85, fade: true },
+    { type: "tree", img: "treeTall", x: 438, y: 988, h: 408, anchorY: 0.96, collide: { rx: 30, ry: 16 }, sway: 1.0, fade: true },
+    { type: "tree", img: "treeBroad", x: 582, y: 970, h: 372, anchorY: 0.96, collide: { rx: 28, ry: 14 }, sway: 1.0, fade: true },
 
-    // Grounding shrubbery hugging cliff bases (makes cliff merge naturally into grass!)
-    { type: "plant", img: "bush", x: 1144, y: 456, h: 88, anchorY: 0.92, sway: 0.7 },
-    { type: "plant", img: "leafLarge", x: 1190, y: 468, h: 82, anchorY: 0.92, sway: 0.8 },
-    { type: "plant", img: "fern", x: 1236, y: 472, h: 82, anchorY: 0.92, sway: 1.0 },
-    { type: "plant", img: "fernFlower", x: 1322, y: 476, h: 86, anchorY: 0.92, sway: 1.0 },
-    { type: "plant", img: "bush", x: 1396, y: 468, h: 90, anchorY: 0.92, sway: 0.75 },
-    { type: "plant", img: "denseLeaf", x: 1442, y: 476, h: 92, anchorY: 0.92, sway: 0.8 },
+    // Grounding shrubbery hugging cliff bases (aligned beneath repositioned east cliff)
+    { type: "plant", img: "bush", x: 1154, y: 492, h: 90, anchorY: 0.92, sway: 0.7 },
+    { type: "plant", img: "leafLarge", x: 1204, y: 496, h: 82, anchorY: 0.92, sway: 0.8 },
+    { type: "plant", img: "fern", x: 1252, y: 498, h: 82, anchorY: 0.92, sway: 1.0 },
+    { type: "plant", img: "fernFlower", x: 1338, y: 500, h: 86, anchorY: 0.92, sway: 1.0 },
+    { type: "plant", img: "bush", x: 1408, y: 496, h: 92, anchorY: 0.92, sway: 0.75 },
+    { type: "plant", img: "denseLeaf", x: 1456, y: 502, h: 92, anchorY: 0.92, sway: 0.8 },
 
     // Waterside plants (pushed cleanly clear of bridge railings!)
     { type: "plant", img: "reeds", x: 774, y: 544, h: 86, anchorY: 0.94, sway: 1.6 },
@@ -191,10 +191,10 @@
 
   // Warm oil lanterns around the hut and bridge for twilight/night glow
   const LANTERNS = [
-    { x: 462, y: 452 }, // Hut porch lantern
+    { x: 447, y: 438 }, // Hut porch lantern (scaled for 352U hut)
     { x: 754, y: 612 }, // Bridge west post
     { x: 1058, y: 612 }, // Bridge east post
-    { x: 1272, y: 342 }, // Windmill window glow
+    { x: 1316, y: 372 }, // Windmill window glow (scaled & repositioned)
   ];
 
   function createPaperCanvas() {
@@ -321,10 +321,10 @@
       }
       mg.restore();
       // Cottage yard & cliff apron
-      softDab(515, 500, 175, 0.92);
-      softDab(1272, 446, 210, 0.90);
-      softDab(1170, 470, 130, 0.72);
-      softDab(1390, 472, 135, 0.72);
+      softDab(515, 500, 195, 0.92);
+      softDab(1286, 488, 220, 0.90);
+      softDab(1184, 496, 135, 0.72);
+      softDab(1402, 498, 135, 0.72);
       // Tree root soil beds
       for (const p of PROPS) {
         if (p.type === "tree") softDab(p.x + (rnd() - 0.5) * 16, p.y + 4, 94 + rnd() * 28, 0.78);
@@ -347,8 +347,8 @@
       { x: 1780, y: 180, r: 440, c0: "rgba(54,58,86,0.34)", c1: "rgba(54,58,86,0)" },
       { x: 160, y: 1080, r: 440, c0: "rgba(52,58,84,0.36)", c1: "rgba(52,58,84,0)" },
       { x: 1760, y: 1040, r: 460, c0: "rgba(52,58,84,0.36)", c1: "rgba(52,58,84,0)" },
-      { x: 312, y: 472, r: 270, c0: "rgba(56,60,90,0.30)", c1: "rgba(56,60,90,0)" },
-      { x: 1272, y: 416, r: 310, c0: "rgba(54,58,86,0.34)", c1: "rgba(54,58,86,0)" },
+      { x: 312, y: 472, r: 290, c0: "rgba(56,60,90,0.30)", c1: "rgba(56,60,90,0)" },
+      { x: 1286, y: 468, r: 320, c0: "rgba(54,58,86,0.34)", c1: "rgba(54,58,86,0)" },
       { x: 1560, y: 520, r: 320, c0: "rgba(54,60,84,0.28)", c1: "rgba(54,60,84,0)" },
       { x: 520, y: 980, r: 350, c0: "rgba(50,60,82,0.32)", c1: "rgba(50,60,82,0)" },
     ];
@@ -411,18 +411,18 @@
     g.restore();
 
     // 6. Cohesive east ridge stone-wall & cliff backing (bridges rock_left/front/right seamlessly)
-    stampMaskedTexture(g, assets.cliffSeamless, 0.36, 0, 1100, 290, 0.88, (mg) => {
+    stampMaskedTexture(g, assets.cliffSeamless, 0.36, 0, 1115, 340, 0.88, (mg) => {
       mg.filter = "blur(10px)";
       mg.fillStyle = "rgba(255,255,255,0.95)";
       mg.beginPath();
-      mg.ellipse(1272, 396, 148, 56, 0, 0, Math.PI * 2);
+      mg.ellipse(1286, 448, 152, 58, 0, 0, Math.PI * 2);
       mg.fill();
     });
-    stampMaskedTexture(g, assets.stoneWallMoss, 0.28, 0, 1120, 395, 0.82, (mg) => {
+    stampMaskedTexture(g, assets.stoneWallMoss, 0.28, 0, 1135, 448, 0.82, (mg) => {
       mg.filter = "blur(7px)";
       mg.fillStyle = "rgba(255,255,255,0.92)";
       mg.beginPath();
-      mg.roundRect(1140, 412, 265, 38, 16);
+      mg.roundRect(1152, 464, 268, 38, 16);
       mg.fill();
     });
 

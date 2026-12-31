@@ -69,6 +69,9 @@
   let waterPattern = null;
   let bridgeDeckPattern = null;
   let riverMaskPath = null;
+  let giantSlimeCache = null;
+  let fgCanopyCanvas = null;
+  let fgLeafCanvas = null;
 
   // Display geometry (derived strictly from safe container inner CSS size)
   const display = { cssW: 1280, cssH: 720, scale: 1, bufW: 1280, bufH: 720, dpr: 1, compact: false, portrait: false };
@@ -390,7 +393,7 @@
       atk: isBoss ? 20 : isWisp ? 17 : 13,
       xp: isBoss ? 120 : isWisp ? 26 : 18,
       gold: isBoss ? 110 : isWisp ? 16 : 10,
-      radius: isBoss ? 40 : isWisp ? 20 : 22,
+      radius: isBoss ? 58 : isWisp ? 19 : 21,
       hitFlash: 0, knockX: 0, knockY: 0,
       hop: Math.random() * Math.PI * 2,
       attackCd: 1.2 + Math.random(),
@@ -400,6 +403,34 @@
     };
   }
 
+  function enemyHitCenterY(e) {
+    if (e.type === "giant_slime") return e.y - 84;
+    if (e.type === "dew_wisp") return e.y - 26;
+    return e.y - 22;
+  }
+
+  function buildTintedSprite(img, filter) {
+    if (!img) return null;
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext("2d");
+    g.filter = filter;
+    g.drawImage(img, 0, 0);
+    g.filter = "none";
+    return c;
+  }
+
+  function initVisualCaches() {
+    giantSlimeCache = {
+      idle: buildTintedSprite(assets.mossSlimeIdle, "brightness(0.84) saturate(1.18) hue-rotate(-8deg)"),
+      hop: buildTintedSprite(assets.mossSlimeHop, "brightness(0.84) saturate(1.18) hue-rotate(-8deg)"),
+      idleFlash: buildTintedSprite(assets.mossSlimeIdle, "brightness(1.38) saturate(1.05) hue-rotate(-8deg)"),
+      hopFlash: buildTintedSprite(assets.mossSlimeHop, "brightness(1.38) saturate(1.05) hue-rotate(-8deg)"),
+    };
+    fgCanopyCanvas = buildTintedSprite(assets.treeCanopy, "brightness(0.44) saturate(0.75)");
+    fgLeafCanvas = buildTintedSprite(assets.leafLarge, "brightness(0.42) saturate(0.75)");
+  }
   function buildRiverPath() {
     const p = new Path2D();
     for (let y = -40; y <= WORLD_H + 40; y += 20) {
@@ -530,7 +561,7 @@
     const w = screenToWorld(e.clientX, e.clientY);
     if (!w.inside) return; // Ignore clicks outside the 16:9 world frame
     if (e.button === 2) { useSkill(1, w.x, w.y); return; }
-    const clickedEnemy = state.enemies.find(en => !en.dead && Math.hypot(en.x - w.x, en.y - (en.type === "giant_slime" ? 50 : 20) - w.y) < en.radius + 22);
+    const clickedEnemy = state.enemies.find(en => !en.dead && Math.hypot(en.x - w.x, enemyHitCenterY(en) - w.y) < en.radius + 24);
     if (clickedEnemy) {
       state.targetId = clickedEnemy.id;
       const dist = Math.hypot(clickedEnemy.x - state.player.x, clickedEnemy.y - state.player.y);
@@ -882,14 +913,14 @@
     const knockScale = e.type === "giant_slime" ? 0.25 : 1;
     e.knockX = Math.cos(ang) * (heavy ? 180 : 110) * knockScale;
     e.knockY = Math.sin(ang) * (heavy ? 180 : 110) * knockScale;
-    addFloat(e.x + (Math.random() - 0.5) * 16, e.y - (e.type === "giant_slime" ? 96 : 48), crit ? `${total}!` : String(total), crit ? "#c47412" : color, crit ? 18 : 14);
+    addFloat(e.x + (Math.random() - 0.5) * 16, enemyHitCenterY(e) - (e.type === "giant_slime" ? 90 : 28), crit ? `${total}!` : String(total), crit ? "#c47412" : color, crit ? 18 : 14);
     state.hitstop = Math.max(state.hitstop, heavy || crit ? 0.045 : 0.025);
     state.shake = Math.max(state.shake, heavy || crit ? 4.5 : 2);
     window.AUDIO.play("hit");
     for (let i = 0; i < (crit ? 10 : 6); i++) {
       const a = Math.random() * Math.PI * 2;
       state.particles.push({
-        x: e.x, y: e.y - 22, vx: Math.cos(a) * (60 + Math.random() * 90), vy: Math.sin(a) * 50 - 30 - Math.random() * 50,
+        x: e.x, y: enemyHitCenterY(e), vx: Math.cos(a) * (60 + Math.random() * 90), vy: Math.sin(a) * 50 - 30 - Math.random() * 50,
         life: 0.42, maxLife: 0.42, color: e.type === "dew_wisp" ? "#9de0eb" : "#b8e08d", r: 3.5 + Math.random() * 2.5,
       });
     }
@@ -904,9 +935,9 @@
     if (hasChain && Math.random() < 0.30) {
       const other = state.enemies.find(o => !o.dead && o.id !== e.id && Math.hypot(o.x - e.x, o.y - e.y) < 170);
       if (other) {
-        state.slashes.push({ x: e.x, y: e.y - 24, tx: other.x, ty: other.y - 24, beam: true, t: 0, maxT: 0.2, color: "#9ee2f5" });
+        state.slashes.push({ x: e.x, y: enemyHitCenterY(e), tx: other.x, ty: enemyHitCenterY(other), beam: true, t: 0, maxT: 0.2, color: "#9ee2f5" });
         other.hp -= Math.round(total * 0.5);
-        addFloat(other.x, other.y - 52, `${Math.round(total * 0.5)}`, "#3a89b8", 13);
+        addFloat(other.x, enemyHitCenterY(other) - 30, `${Math.round(total * 0.5)}`, "#3a89b8", 13);
         if (other.hp <= 0) defeatEnemy(other);
       }
     }
@@ -918,18 +949,18 @@
     const isBoss = e.type === "giant_slime";
     e.dead = true; e.respawn = isBoss ? 45 : 12; e.telegraph = 0;
     window.AUDIO.play("purify");
-    addFloat(e.x, e.y - (isBoss ? 100 : 60), "浄化!", "#4d8a3c", isBoss ? 18 : 15);
+    addFloat(e.x, enemyHitCenterY(e) - (isBoss ? 98 : 38), "浄化!", "#4d8a3c", isBoss ? 18 : 15);
     for (let i = 0; i < (isBoss ? 28 : 18); i++) {
       const a = Math.random() * Math.PI * 2;
       state.particles.push({
-        x: e.x, y: e.y - 18, vx: Math.cos(a) * (40 + Math.random() * 110), vy: Math.sin(a) * 50 - 50 - Math.random() * 60,
+        x: e.x, y: enemyHitCenterY(e), vx: Math.cos(a) * (40 + Math.random() * 110), vy: Math.sin(a) * 50 - 50 - Math.random() * 60,
         life: 0.65, maxLife: 0.65, color: i % 2 === 0 ? "#fff5d2" : e.type === "dew_wisp" ? "#8ad6ed" : "#9bd474", r: 3 + Math.random() * 3.5,
       });
     }
     gainXp(e.xp); state.player.gold += e.gold;
     if (isBoss) {
       state.player.copper += 3;
-      addFloat(e.x, e.y - 78, "銅鉱石 +3", "#995c22", 14);
+      addFloat(e.x, enemyHitCenterY(e) - 66, "銅鉱石 +3", "#995c22", 14);
       addLog("大苔スライムから銅鉱石を 3個 獲得しました！", "loot");
       const unowned = Object.keys(CARD_DEFS).find(k => !state.player.cardsOwned.includes(k));
       if (unowned) {
@@ -1245,6 +1276,8 @@
         if (e.respawn <= 0) {
           e.dead = false; e.hp = e.maxHp; e.x = e.homeX; e.y = e.homeY;
           e.telegraph = 0; e.heavyCd = 2.0;
+          e.attackCd = 1.2 + Math.random();
+          e.knockX = 0; e.knockY = 0; e.hitFlash = 0;
         }
         continue;
       }
@@ -1253,8 +1286,8 @@
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.knockX *= Math.pow(0.001, dt); e.knockY *= Math.pow(0.001, dt);
       const kx = e.x + e.knockX * dt, ky = e.y + e.knockY * dt;
-      if (!isBlocked(kx, e.y, isBoss ? 28 : 14)) e.x = kx;
-      if (!isBlocked(e.x, ky, isBoss ? 28 : 14)) e.y = ky;
+      if (!isBlocked(kx, e.y, isBoss ? 36 : 14)) e.x = kx;
+      if (!isBlocked(e.x, ky, isBoss ? 36 : 14)) e.y = ky;
       e.attackCd = Math.max(0, e.attackCd - dt);
       if (isBoss) e.heavyCd = Math.max(0, e.heavyCd - dt);
 
@@ -1264,7 +1297,7 @@
         if (e.telegraph <= 0) {
           if (isBoss && e.attackKind === "heavy") {
             state.shake = Math.max(state.shake, 6);
-            spawnRipple(e.x, e.y, "#c47c38", 124);
+            spawnRipple(e.x, e.y, "#c47c38", 144);
           }
           if (d <= e.telegraphRadius && p.invuln <= 0 && p.downTimer <= 0) {
             const rawAtk = isBoss && e.attackKind === "heavy" ? Math.round(e.atk * 1.4) : e.atk;
@@ -1272,7 +1305,7 @@
             p.hp = Math.max(0, p.hp - dmg);
             p.hurtFlash = 0.2;
             window.AUDIO.play("hurt");
-            addFloat(p.x, p.y - 62, `-${dmg}`, "#b83b2a", 15);
+            addFloat(p.x, p.y - 54, `-${dmg}`, "#b83b2a", 15);
             if (p.hp <= 0) {
               p.downTimer = 1.2;
               p.dest = null;
@@ -1285,24 +1318,24 @@
             }
           }
         }
-      } else if (p.downTimer <= 0 && isBoss && e.hp <= e.maxHp * 0.70 && e.heavyCd <= 0 && d <= 116 && e.attackCd <= 0) {
+      } else if (p.downTimer <= 0 && isBoss && e.hp <= e.maxHp * 0.70 && e.heavyCd <= 0 && d <= 136 && e.attackCd <= 0) {
         e.attackKind = "heavy";
         e.telegraphMax = 0.85;
         e.telegraph = 0.85;
-        e.telegraphRadius = 124;
+        e.telegraphRadius = 144;
         e.attackCd = 2.2;
         e.heavyCd = 5.5;
-      } else if (p.downTimer <= 0 && d <= (isBoss ? 68 : 48) && e.attackCd <= 0) {
+      } else if (p.downTimer <= 0 && d <= (isBoss ? 86 : 48) && e.attackCd <= 0) {
         e.attackKind = "normal";
         e.telegraphMax = isBoss ? 0.50 : 0.36;
         e.telegraph = e.telegraphMax;
-        e.telegraphRadius = isBoss ? 72 : 66;
+        e.telegraphRadius = isBoss ? 92 : 66;
         e.attackCd = isBoss ? 1.85 : 1.65;
-      } else if (p.downTimer <= 0 && d < (isBoss ? 320 : 290) && d > (isBoss ? 62 : 40)) {
+      } else if (p.downTimer <= 0 && d < (isBoss ? 320 : 290) && d > (isBoss ? 78 : 40)) {
         const spd = isBoss ? 52 : e.type === "dew_wisp" ? 56 : 64;
         const nx = e.x + ((p.x - e.x) / d) * spd * dt;
         const ny = e.y + ((p.y - e.y) / d) * spd * dt;
-        const cr = isBoss ? 28 : 14;
+        const cr = isBoss ? 36 : 14;
         if (!isBlocked(nx, e.y, cr)) e.x = nx;
         if (!isBlocked(e.x, ny, cr)) e.y = ny;
       }
@@ -1314,7 +1347,7 @@
       const pr = state.projectiles[i];
       pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.life -= dt;
       if (pr.fromPlayer) {
-        const hit = state.enemies.find(e => !e.dead && Math.hypot(e.x - pr.x, e.y - 22 - pr.y) < e.radius + 14);
+        const hit = state.enemies.find(e => !e.dead && Math.hypot(e.x - pr.x, enemyHitCenterY(e) - pr.y) < e.radius + 14);
         if (hit) { damageEnemy(hit, pr.dmg, "#c98b18"); state.projectiles.splice(i, 1); continue; }
       }
       if (pr.life <= 0) state.projectiles.splice(i, 1);
@@ -1575,8 +1608,8 @@
     if (p.sway) ctx.transform(1, 0, Math.sin(state.combatClock * 1.15 + p.x * 0.015) * 0.018 * p.sway, 1, 0, 0);
     ctx.drawImage(img, -dw * 0.5, -dh * p.anchorY, dw, dh);
     if (p.type === "windmill" && assets.blades) {
-      ctx.save(); ctx.translate(2, -dh * 0.66); ctx.rotate(state.bladeAngle);
-      const bs = dh * 0.92; ctx.drawImage(assets.blades, -bs * 0.5, -bs * 0.5, bs, bs); ctx.restore();
+      ctx.save(); ctx.translate(2, -dh * 0.62); ctx.rotate(state.bladeAngle);
+      const bs = dh * 0.90; ctx.drawImage(assets.blades, -bs * 0.5, -bs * 0.5, bs, bs); ctx.restore();
     }
     ctx.restore();
   }
@@ -1592,11 +1625,11 @@
       else { key = `p_walk_e_${frame}`; flip = true; }
     }
     const img = assets[key] || assets.p_idle_se;
-    const h = 88, scale = h / img.height, dw = img.width * scale;
-    const breathe = p.moving ? Math.abs(Math.sin(p.walkTime * Math.PI * 0.5)) * 2.5 : Math.sin(state.combatClock * 2.4) * 1.4;
+    const h = 74, scale = h / img.height, dw = img.width * scale;
+    const breathe = p.moving ? Math.abs(Math.sin(p.walkTime * Math.PI * 0.5)) * 2.2 : Math.sin(state.combatClock * 2.4) * 1.2;
     ctx.save();
     ctx.fillStyle = "rgba(48, 44, 66, 0.30)";
-    ctx.beginPath(); ctx.ellipse(p.x + 2, p.y - 1, 20, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(p.x + 2, p.y - 1, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
     ctx.translate(p.x, p.y - breathe);
     if (p.downTimer > 0) {
       ctx.globalAlpha = 0.55;
@@ -1615,10 +1648,10 @@
   function drawCompanion() {
     const c = state.companion;
     const img = assets["npc_idle_" + c.dir] || assets.npc_idle_se;
-    const h = 92, scale = h / img.height, dw = img.width * scale, bob = Math.sin(c.bob) * 1.4;
+    const h = 77, scale = h / img.height, dw = img.width * scale, bob = Math.sin(c.bob) * 1.2;
     ctx.save();
     ctx.fillStyle = "rgba(48, 44, 66, 0.28)";
-    ctx.beginPath(); ctx.ellipse(c.x + 2, c.y - 1, 20, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(c.x + 2, c.y - 1, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
     ctx.drawImage(img, c.x - dw * 0.5, c.y - h * 0.955 - bob, dw, h);
     if (c.joined || Math.hypot(c.x - state.player.x, c.y - state.player.y) < 220) {
       ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
@@ -1655,25 +1688,25 @@
     }
     ctx.save();
     if (e.type === "dew_wisp") {
-      const hover = 8 + Math.sin(e.hop) * 6;
+      const hover = 7 + Math.sin(e.hop) * 5.5;
       const shScale = 1 - (hover / 60);
       ctx.fillStyle = "rgba(52, 48, 72, 0.24)";
-      ctx.beginPath(); ctx.ellipse(e.x + 2, e.y + 1, 18 * shScale, 6.5 * shScale, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(e.x + 2, e.y + 1, 17 * shScale, 6 * shScale, 0, 0, Math.PI * 2); ctx.fill();
       // Soft translucent additive aura glow
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      const glowY = e.y - 28 - hover;
-      const g = ctx.createRadialGradient(e.x, glowY, 3, e.x, glowY, 42);
+      const glowY = e.y - 26 - hover;
+      const g = ctx.createRadialGradient(e.x, glowY, 3, e.x, glowY, 38);
       g.addColorStop(0, "rgba(182, 242, 246, 0.38)");
       g.addColorStop(0.55, "rgba(116, 200, 224, 0.16)");
       g.addColorStop(1, "rgba(116, 200, 224, 0)");
       ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(e.x, glowY, 42, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(e.x, glowY, 38, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
 
       const img = assets.dewWisp;
       if (img) {
-        const h = 74;
+        const h = 70;
         const dw = img.width * (h / img.height);
         ctx.translate(e.x, e.y - hover);
         if (e.hitFlash > 0) ctx.filter = "brightness(1.5)";
@@ -1683,48 +1716,50 @@
     } else {
       const sq = Math.sin(e.hop);
       const hopping = sq > 0.25;
-      const img = hopping ? assets.mossSlimeHop : assets.mossSlimeIdle;
+      const baseImg = hopping ? assets.mossSlimeHop : assets.mossSlimeIdle;
+      const img = isBoss && giantSlimeCache
+        ? (hopping ? (e.hitFlash > 0 ? giantSlimeCache.hopFlash : giantSlimeCache.hop) : (e.hitFlash > 0 ? giantSlimeCache.idleFlash : giantSlimeCache.idle))
+        : baseImg;
       const anchorY = hopping ? 0.8750 : 0.9688;
-      const h = isBoss ? 156 : 82;
+      const h = isBoss ? 260 : 78;
       const dw = img ? img.width * (h / img.height) : h;
       const sx = 1 - sq * 0.06;
       const sy = 1 + sq * 0.06;
       const lift = hopping ? ((sq - 0.25) / 0.75) * ((48 / 512) * h) : 0;
-      const shScale = Math.max(0.76, 1 - lift / (isBoss ? 68 : 36));
+      const shScale = Math.max(0.76, 1 - lift / (isBoss ? 105 : 36));
 
       ctx.fillStyle = "rgba(50, 46, 70, 0.28)";
-      ctx.beginPath(); ctx.ellipse(e.x + 2, e.y + 1, (isBoss ? 42 : 22) * sx * shScale, (isBoss ? 14 : 7.5) * shScale, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(e.x + 2, e.y + 1, (isBoss ? 68 : 21) * sx * shScale, (isBoss ? 22 : 7.2) * shScale, 0, 0, Math.PI * 2); ctx.fill();
 
       if (isBoss) {
-        const aura = ctx.createRadialGradient(e.x, e.y - 24, 6, e.x, e.y - 24, 62);
+        const aura = ctx.createRadialGradient(e.x, e.y - 44, 10, e.x, e.y - 44, 96);
         aura.addColorStop(0, "rgba(246, 210, 108, 0.26)");
         aura.addColorStop(1, "rgba(246, 210, 108, 0)");
         ctx.fillStyle = aura;
-        ctx.beginPath(); ctx.ellipse(e.x, e.y - 12, 62, 28, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(e.x, e.y - 20, 96, 40, 0, 0, Math.PI * 2); ctx.fill();
       }
 
       if (img) {
         ctx.save();
         ctx.translate(e.x, e.y - lift);
         ctx.scale(sx, sy);
-        if (e.hitFlash > 0) ctx.filter = "brightness(1.5)";
-        else if (isBoss) ctx.filter = "brightness(0.84) saturate(1.18) hue-rotate(-8deg)";
+        if (!isBoss && e.hitFlash > 0) ctx.filter = "brightness(1.5)";
         ctx.drawImage(img, -dw * 0.5, -h * anchorY, dw, h);
-        ctx.filter = "none";
+        if (!isBoss && e.hitFlash > 0) ctx.filter = "none";
         if (isBoss) {
-          // Small golden crown accent above mini-boss
-          const cy = hopping ? -h * 0.84 : -h * 0.74;
+          // Scaled golden crown accent cleanly above boss leaf sprout
+          const cy = hopping ? -h * 0.80 : -h * 0.71;
           ctx.fillStyle = "#f2c64b";
           ctx.strokeStyle = "#4d3518";
-          ctx.lineWidth = 1.6;
+          ctx.lineWidth = 2.0;
           ctx.beginPath();
-          ctx.moveTo(-12, cy);
-          ctx.lineTo(-14, cy - 11);
-          ctx.lineTo(-6, cy - 5);
-          ctx.lineTo(0, cy - 14);
-          ctx.lineTo(6, cy - 5);
-          ctx.lineTo(14, cy - 11);
-          ctx.lineTo(12, cy);
+          ctx.moveTo(-18, cy);
+          ctx.lineTo(-21, cy - 16);
+          ctx.lineTo(-9, cy - 7);
+          ctx.lineTo(0, cy - 20);
+          ctx.lineTo(9, cy - 7);
+          ctx.lineTo(21, cy - 16);
+          ctx.lineTo(18, cy);
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
@@ -1734,8 +1769,8 @@
     }
     ctx.restore();
     if (e.hp < e.maxHp || isBoss) {
-      const bw = isBoss ? 72 : 42;
-      const barY = isBoss ? e.y - 134 : e.y - 68;
+      const bw = isBoss ? 104 : 42;
+      const barY = isBoss ? e.y - 216 : e.y - 66;
       ctx.fillStyle = "#342921"; ctx.fillRect(e.x - bw / 2 - 1, barY, bw + 2, 6);
       ctx.fillStyle = "#e8dfc8"; ctx.fillRect(e.x - bw / 2, barY + 1, bw, 4);
       ctx.fillStyle = isBoss ? "#b8442a" : "#c85c38"; ctx.fillRect(e.x - bw / 2, barY + 1, bw * Math.max(0, e.hp / e.maxHp), 4);
@@ -1785,6 +1820,39 @@
     ctx.restore();
   }
 
+  function drawParallaxForeground() {
+    if (!fgCanopyCanvas && !fgLeafCanvas) return;
+    // 1.18x relative parallax shift around world center keeps corner silhouettes skimming edges cleanly
+    const px = (state.cam.x - WORLD_W * 0.5) * 0.18;
+    const py = (state.cam.y - WORLD_H * 0.5) * 0.18;
+    const sway = Math.sin(state.combatClock * 0.9) * 3.5;
+
+    ctx.save();
+    if (fgCanopyCanvas) {
+      // Top-left foreground bough
+      ctx.save();
+      ctx.globalAlpha = 0.42;
+      ctx.drawImage(fgCanopyCanvas, -108 - px + sway, -124 - py, 246, 238);
+      ctx.restore();
+
+      // Top-right foreground bough (flipped)
+      ctx.save();
+      ctx.globalAlpha = 0.36;
+      ctx.translate(VIEW_W + 108 - px - sway * 0.8, -128 - py);
+      ctx.scale(-1, 1);
+      ctx.drawImage(fgCanopyCanvas, 0, 0, 236, 228);
+      ctx.restore();
+    }
+    if (fgLeafCanvas) {
+      // Bottom-left foreground leaf silhouette
+      ctx.save();
+      ctx.globalAlpha = 0.44;
+      ctx.drawImage(fgLeafCanvas, -82 - px + sway * 0.6, VIEW_H - 120 - py, 206, 196);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function draw() {
     ctx.save();
     // Map logical 1280×720 U space onto internal Full HD/mobile backing canvas cleanly!
@@ -1823,8 +1891,28 @@
     drawList.push({ y: state.companion.y, id: 8000, fn: drawCompanion });
     drawList.push({ y: state.player.y, id: 8001, fn: drawPlayer });
     // Deterministic sort key (same Y keeps stable order per Astra §6!)
+    // Insert subtle aerial perspective haze between background props (y < 475) and midground/foreground
     drawList.sort((a, b) => a.y - b.y || a.id - b.id);
-    for (const item of drawList) item.fn();
+    let hazeDrawn = false;
+    const drawAerialHaze = () => {
+      hazeDrawn = true;
+      const topY = state.cam.y - HALF_H;
+      const hazeBottom = 510;
+      if (topY >= hazeBottom) return;
+      ctx.save();
+      const hg = ctx.createLinearGradient(0, topY, 0, hazeBottom);
+      hg.addColorStop(0, "rgba(232, 235, 244, 0.18)");
+      hg.addColorStop(0.55, "rgba(220, 226, 240, 0.08)");
+      hg.addColorStop(1, "rgba(220, 226, 240, 0)");
+      ctx.fillStyle = hg;
+      ctx.fillRect(state.cam.x - HALF_W - 20, topY - 20, VIEW_W + 40, hazeBottom - topY + 20);
+      ctx.restore();
+    };
+    for (const item of drawList) {
+      if (!hazeDrawn && item.y >= 475) drawAerialHaze();
+      item.fn();
+    }
+    if (!hazeDrawn) drawAerialHaze();
 
     for (const s of state.slashes) {
       const a = 1 - s.t / s.maxT;
@@ -1869,6 +1957,9 @@
       ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y); ctx.restore();
     }
     ctx.restore();
+
+    // Parallax foreground foliage framing (1.18x speed, skims outer corners without obscuring playfield/HUD)
+    drawParallaxForeground();
 
     // Screen-space unification passes over exact VIEW_W × VIEW_H
     if (mode === "day") {
@@ -1952,6 +2043,7 @@
     paperPattern = ctx.createPattern(createPaperCanvas(), "repeat");
     waterPattern = ctx.createPattern(assets.water, "repeat");
     bridgeDeckPattern = ctx.createPattern(assets.bridgeWood, "repeat");
+    initVisualCaches();
     bridgeDeckPattern.setTransform(new DOMMatrix().scale(0.32, 0.32));
     riverMaskPath = buildRiverPath();
     initWorldEntities();
