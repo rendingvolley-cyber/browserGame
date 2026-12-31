@@ -75,3 +75,10 @@ PCブラウザの一人用クォータービューRPG。MMOの冒険・狩場選
 - docs/research/06_PLAYER_NEEDS_SUPPLEMENT.md：プレイヤーニーズ補足
 
 原資料は提供内容を保存したもので、外部出典・市場規模・原作品の内部方式は今回新規に検証していない。正式設計の決定事項を変更しない。追加費用や公開設定変更は無断で行わない。
+
+
+## 2026-12-31 — R13 integrated alternate method (not approved)
+- User reaffirmed ToS-level quality as the goal. Current public R7 is a failed technology prototype, not a game-quality deliverable. Stop presenting it as success.
+- R10/R11 screenshots confirmed failures. R12 method comparison CI is 52904240901; no approval yet.
+- Muse Batch06 generated, saved to Library as MOSSVALE_Muse_Art_Batch06.zip. New painted character has 8 idle directions only and 4.5–5 heads (target 3.5–4), original independent rock units and painted hut. Do not claim animation is complete.
+- New branch qa/phase0a-r13-modular-set, commit e048bc10159e640f3abcf445286fc6ee2a53a740. Build passed; WebGL and art validation are pending. It restores R10 bank/tree approach, adds relief-based independent modular rock units with footprints, updated hut and new comparison character. No deployment or merge. Verify actual viewport at both sizes and motion/occlusion; if scene still fails, halt this approach rather than individual asset tweaking. Astra recalibration should concentrate on a cohesive real-time reference scene and a production-ready character/animation method. No new asset generation inside Codex.
