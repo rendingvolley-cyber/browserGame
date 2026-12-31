@@ -1294,6 +1294,13 @@
     // Companion AI
     c.bob += dt * 2.4;
     if (c.joined) {
+      if (Math.hypot(p.x - c.x, p.y - c.y) > 220) {
+        const candidates = [[-48, 8], [48, 8], [0, 36], [0, -36], [-36, -24], [36, -24], [0, 0]];
+        for (const [ox, oy] of candidates) {
+          const tx = p.x + ox, ty = p.y + oy;
+          if (!isBlocked(tx, ty, 12)) { c.x = tx; c.y = ty; break; }
+        }
+      }
       const dx = p.x - 62 - c.x, dy = p.y + 8 - c.y, d = Math.hypot(dx, dy);
       if (d > 26) {
         const spd = Math.min(200, d * 2.2);
@@ -1447,7 +1454,7 @@
       if (d < bestD) { best = { type: "node", label: `[F] ${n.name}を${n.kind === "herb" ? "採取" : "採掘"}する`, ref: n }; bestD = d; }
     }
     const dHut = Math.hypot(520 - p.x, 520 - p.y);
-    if (p.downTimer <= 0 && dHut <= 90 && (!best || dHut < bestD)) {
+    if (p.downTimer <= 0 && dHut <= 90 && (c.joined || !best || dHut < bestD)) {
       best = { type: "workshop", label: "[F] 小屋の工房を使う" };
       bestD = dHut;
     }
