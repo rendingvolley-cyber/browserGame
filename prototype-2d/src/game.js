@@ -53,6 +53,8 @@
     modalClose: document.getElementById("modal-close"),
     timeIcon: document.getElementById("time-icon"),
     timeLabel: document.getElementById("time-label"),
+    heroLabel: document.getElementById("hero-label"),
+    btnHero: document.getElementById("btn-hero"),
     btnTime: document.getElementById("btn-time"),
     btnWeather: document.getElementById("btn-weather"),
     btnBag: document.getElementById("btn-bag"),
@@ -82,6 +84,17 @@
     { id: "dusk", label: "夕暮", icon: "🌇" },
     { id: "night", label: "夜",  icon: "🌙" },
   ];
+
+  const HERO_VARIANTS = {
+    a: { id: "a", label: "A少女", assetKey: "playerNbA", h: 94, anchorY: 0.9688 },
+    b: { id: "b", label: "B少年", assetKey: "playerNbB", h: 94, anchorY: 0.9688 },
+    old: { id: "old", label: "旧", assetKey: "playerDoll", h: 82, anchorY: 0.9688 },
+  };
+
+  function parseHeroFromSearch(search) {
+    const m = String(search || "").match(/(?:^|[?&])hero=(a|b|old)(?:&|$)/i);
+    return m ? m[1].toLowerCase() : "a";
+  }
 
   const CARD_DEFS = {
     moss_slime: { id: "moss_slime", name: "苔スライムのカード", desc: "攻撃命中時 HP +4 回復・ATK +3", atk: 3, leech: 4 },
@@ -121,6 +134,7 @@
     lastLoadError: null,
     lastSaveError: null,
     timeIdx: 0,
+    heroVariant: parseHeroFromSearch(window.location?.search),
     rain: false,
     combatClock: 0,
     hitstop: 0,
@@ -1096,10 +1110,19 @@
         <li>袋：<strong>B</strong>（パッド：<strong>Select</strong>）／ 依頼：<strong>Q</strong>（パッド：<strong>RT</strong>）／ 一時停止：<strong>Esc</strong>（パッド：<strong>Start</strong>）／ 音量：<strong>M</strong></li>
         <li>モーダル操作：<strong>十字キー / 左スティック</strong>で選択、<strong>A</strong> 決定、<strong>B</strong> 戻る</li>
       </ul>
+      <div style="margin:6px 0 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span style="font-size:11.5px;color:#5f4f42;">主人公：</span>
+        <button class="mini-btn ${state.heroVariant === "a" ? "" : "off"}" style="margin:0;" id="btn-hero-a">A少女</button>
+        <button class="mini-btn ${state.heroVariant === "b" ? "" : "off"}" style="margin:0;" id="btn-hero-b">B少年</button>
+        <button class="mini-btn ${state.heroVariant === "old" ? "" : "off"}" style="margin:0;" id="btn-hero-old">旧モデル</button>
+      </div>
       <button class="mini-btn" id="btn-resume-game" ${blockedResume ? "disabled" : ""}>ゲームを再開する</button>
       <button class="mini-btn" id="btn-manual-save">今すぐ保存</button>
       <button class="mini-btn off" id="btn-reset-save">最初からやり直す</button>
     `;
+    document.getElementById("btn-hero-a").onclick = () => { setHeroVariant("a"); renderPauseModal(); };
+    document.getElementById("btn-hero-b").onclick = () => { setHeroVariant("b"); renderPauseModal(); };
+    document.getElementById("btn-hero-old").onclick = () => { setHeroVariant("old"); renderPauseModal(); };
     document.getElementById("btn-resume-game").onclick = () => resumeFromExplicitAction();
     document.getElementById("btn-manual-save").onclick = () => {
       const ok = saveGame(true, "suspend");
@@ -1335,7 +1358,36 @@
     }
   });
 
+  function syncHeroUi() {
+    const def = HERO_VARIANTS[state.heroVariant] || HERO_VARIANTS.a;
+    if (ui.heroLabel) ui.heroLabel.textContent = def.label;
+    if (ui.btnHero) ui.btnHero.classList.toggle("active", state.heroVariant === "b");
+  }
+
+  function setHeroVariant(variant) {
+    const next = HERO_VARIANTS[variant] ? variant : "a";
+    state.heroVariant = next;
+    syncHeroUi();
+    try {
+      if (typeof URL === "function" && typeof window.history?.replaceState === "function" && window.location?.href) {
+        const u = new URL(window.location.href);
+        if (next === "a") u.searchParams.delete("hero");
+        else u.searchParams.set("hero", next);
+        window.history.replaceState(null, "", u.toString());
+      }
+    } catch (_) {}
+    if (state.started && assets) draw();
+  }
+
   // Toolbar bindings
+  if (ui.btnHero) {
+    ui.btnHero.onclick = () => {
+      window.AUDIO.unlock(); window.AUDIO.play("ui");
+      const next = state.heroVariant === "a" ? "b" : "a";
+      setHeroVariant(next);
+      toast(`主人公を「${HERO_VARIANTS[next].label}」に切り替えました`);
+    };
+  }
   ui.btnTime.onclick = () => {
     window.AUDIO.unlock(); window.AUDIO.play("ui");
     state.timeIdx = (state.timeIdx + 1) % TIME_MODES.length;
@@ -2819,12 +2871,14 @@
 
   function drawPlayer() {
     const p = state.player;
-    const doll = assets.playerDoll;
+    const heroDef = HERO_VARIANTS[state.heroVariant] || HERO_VARIANTS.a;
+    const doll = assets[heroDef.assetKey] || assets.playerNbA || assets.playerNbB || assets.playerDoll;
     ctx.save();
     drawGroundContactShadow(p.x, p.y - 1, 17, 6, 0.24, 0.44);
 
     if (doll) {
-      const h = 82, scale = h / doll.height, dw = doll.width * scale;
+      const h = (doll === assets.playerDoll) ? 82 : heroDef.h;
+      const scale = h / doll.height, dw = doll.width * scale;
       const flip = p.dir === "e" || (p.dir !== "w" && p.facing.includes("e"));
       const breathPhase = state.combatClock * 2.4;
       const bob = p.moving ? Math.abs(Math.sin(p.walkTime * Math.PI)) * 3.0 : Math.sin(breathPhase) * 0.9;
@@ -2843,7 +2897,7 @@
       ctx.rotate(tilt + (p.attackAnim > 0 ? p.attackAnim * 0.45 : 0));
       ctx.scale(sx, sy);
       if (p.hurtFlash > 0) ctx.filter = "brightness(1.5)";
-      ctx.drawImage(doll, -dw * 0.5, -h * 0.9688, dw, h);
+      ctx.drawImage(doll, -dw * 0.5, -h * heroDef.anchorY, dw, h);
       ctx.filter = "none";
       ctx.restore();
       return;
@@ -3407,6 +3461,7 @@
         player: { x: Math.round(state.player.x * 10) / 10, y: Math.round(state.player.y * 10) / 10 },
         paused: state.paused,
         pauseReasons: [...state.pauseReasons],
+        heroVariant: state.heroVariant,
         combatClock: Math.round(state.combatClock * 100) / 100,
         bladeAngle: Math.round(state.bladeAngle * 1000) / 1000,
       };
@@ -3505,6 +3560,7 @@
     ui.loadFill.style.width = "100%";
     addLog(loadRes.ok ? "システム: 前回の続きから再開しました。" : "システム: 風見の水路へようこそ。木橋を渡って冒険を始めよう。");
     addLog("ミエル: 橋の向こう、苔スライムが少し増えてきたみたいです。[F]で一緒に行きましょう！", "npc");
+    syncHeroUi();
     syncHud();
     state.started = true;
     setTimeout(() => ui.veil.classList.add("fade"), 220);

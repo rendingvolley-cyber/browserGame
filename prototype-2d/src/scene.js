@@ -90,6 +90,8 @@
     logsA: ASSET_ROOT + "batch9/logs_a.webp",
     logsB: ASSET_ROOT + "batch9/logs_b.webp",
     playerDoll: ASSET_ROOT + "batch9/player_doll_v2_b.webp",
+    playerNbA: ASSET_ROOT + "batch13_hero_nb/player_nb_a.webp",
+    playerNbB: ASSET_ROOT + "batch13_hero_nb/player_nb_b.webp",
     mielDoll: ASSET_ROOT + "batch9/companion_miel_v2_a.webp",
   };
 

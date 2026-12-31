@@ -746,6 +746,10 @@ body.compact-hud .hud-top-right {
   right: 8px;
 }
 
+body.compact-hud .hud-toolbar {
+  gap: 3px;
+}
+
 body.compact-hud .tool-btn {
   height: 30px;
   min-width: 30px;
@@ -753,6 +757,6 @@ body.compact-hud .tool-btn {
 }
 
 body.compact-hud .tool-btn-wide {
-  padding: 0 6px;
-  font-size: 11px;
+  padding: 0 5px;
+  font-size: 10.5px;
 }
