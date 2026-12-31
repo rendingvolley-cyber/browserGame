@@ -43,7 +43,7 @@ async function run(){
     await page.waitForFunction(()=>document.querySelector('#view')?.dataset.painted==='ready',{},{timeout:30000});
     scene.painted=await page.locator('#view').getAttribute('data-painted');
     scene.rig=await page.locator('#view').getAttribute('data-rig');
-    scene.environment=await page.locator('#view').getAttribute('data-environment');if(scene.environment!=='muse-r10-composition')throw Error('Environment candidate missing');
+    scene.environment=await page.locator('#view').getAttribute('data-environment');if(scene.environment!=='muse-r11-cliff-composition')throw Error('Environment candidate missing');
     scene.museProps=await page.locator('#view').getAttribute('data-muse-props');
     scene.masonry=await page.locator('#view').getAttribute('data-masonry');if(scene.masonry!=='continuous')throw Error('Continuous masonry not loaded');
     for(const place of ['start','bridge','ridge']){

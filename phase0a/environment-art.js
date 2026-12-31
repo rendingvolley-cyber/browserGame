@@ -16,6 +16,9 @@ export async function loadEnvironment(pathDist,bankDistance,riverHalf){
  const b4img=n=>img(b4['./assets/muse/batch4/'+n+'.webp']);
  const [bridgeWood,wetRock,...clusters]=await Promise.all(['bridge_wood_grey_variant','waterside_rocky_variant','fern_cluster','fern_flower_cluster','dense_leaf_cluster','broadleaf_violet_cluster'].map(b4img));
  const [plaster,roof]=await Promise.all(['plaster','roof_tiles'].map(n=>img(asset(n))));
+ const b5=import.meta.glob('./assets/muse/batch5/*.webp',{eager:true,query:'?url',import:'default'});
+ const b5img=n=>img(b5['./assets/muse/batch5/'+n+'.webp']);
+ const [cliff,roof5,canopy]=await Promise.all(['cliff_front_seamless','roof_tiles_seamless','tree_canopy'].map(b5img));
  const size=4096,base=tiled(freshGrass,size,size,220),soil=tiled(dirt,size,size,180);
  // A low-frequency shade field gives the uniform grass landscape structure without repeated stripes.
  const bg0=base.getContext('2d');for(let j=0;j<12;j++)for(let i=0;i<12;i++){let x=i*360+170*Math.sin(j*1.6+i*.7),y=j*360+140*Math.cos(i*.9-j);let shade=.025+.07*(.5+.5*Math.sin(i*1.7+j*.6)),r=330+80*Math.cos(i+j*2);const g=bg0.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(72,91,46,${shade})`);g.addColorStop(1,'rgba(72,91,46,0)');bg0.fillStyle=g;bg0.fillRect(x-r,y-r,r*2,r*2);}
@@ -37,5 +40,5 @@ export async function loadEnvironment(pathDist,bankDistance,riverHalf){
  const stoneTile=tiled(freshStone,768,768,768);
  const grain=canvas(768);grain.getContext('2d').drawImage(bridgeWood,0,0,bridgeWood.width,bridgeWood.height,0,0,768,768);
  const stream=tex(waterTile);stream.wrapT=T.RepeatWrapping;
- return {clusters:clusters.map(imageTex),plaster:imageTex(plaster),roof:imageTex(roof),ground:tex(base),water:stream,stone:tex(stoneTile),wood:tex(grain),trees:newSprites.slice(0,3).map(imageTex),rocks:newSprites.slice(3,5).map(imageTex),banks:newSprites.slice(5).map(imageTex),plants:[imageTex(reeds),imageTex(flowers),imageTex(bush)]};
+ return {clusters:clusters.map(imageTex),plaster:imageTex(plaster),roof:imageTex(roof5),cliff:imageTex(cliff),canopy:imageTex(canopy),ground:tex(base),water:stream,stone:tex(stoneTile),wood:tex(grain),trees:newSprites.slice(0,3).map(imageTex),rocks:newSprites.slice(3,5).map(imageTex),banks:newSprites.slice(5).map(imageTex),plants:[imageTex(reeds),imageTex(flowers),imageTex(bush)]};
 }

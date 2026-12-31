@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {loadCourierRig} from './courier-rig.js';
+import {buildCliffBanks} from './cliff-banks.js';
 import {treeGroups,plantGroups,riverCenter,riverHalf,bankDistance,terrainHeight} from './scene-layout.js';
 import {paintedShadow} from './painted-shadows.js';
 import {loadPaintedCourier} from './painted-courier.js';
@@ -41,16 +42,21 @@ const geo=new T.PlaneGeometry(66,66,132,132);geo.rotateX(-Math.PI/2);const p=geo
 for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=ground(x,z);p.setY(i,h);let c=new T.Color(Math.abs(x)<3?0x8a9271:0x778e53);let blend=1-T.MathUtils.smoothstep(pathDist(x,z),1.05,2.05);c.lerp(new T.Color(0xc5aa7c),blend);let shade=.94+rnd()*.08+.035*Math.sin(x*.8+z*.5);c.multiplyScalar(shade);colors.push(c.r,c.g,c.b);}geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const terrain=mesh(geo,mat(0xffffff,{vertexColors:true}),0,0,0);terrain.castShadow=false;
 const waterGeo=new T.PlaneGeometry(1,66,8,132);waterGeo.rotateX(-Math.PI/2);
 const wp=waterGeo.attributes.position;for(let i=0;i<wp.count;i++){const z=wp.getZ(i);wp.setX(i,riverCenter(z)+wp.getX(i)*(riverHalf(z)*2+.45));}waterGeo.computeVertexNormals();
-const water=mesh(waterGeo,mat(0x5b9d9d,{roughness:.55,metalness:.04,transparent:true,opacity:.94}),0,-.58,0);water.castShadow=false;
+const water=mesh(waterGeo,mat(0x5b9d9d,{roughness:.55,metalness:.04,transparent:true,opacity:.94}),0,-1.02,0);water.castShadow=false;
 const bridgeY=.48;
 for(let i=0;i<17;i++){const x=-3.6+i*.45;box(i%3===0?wood:plank,x,bridgeY-.09,1.5,.42,.18,2.9);}
 for(const z of [.15,2.85]){box(wood,0,bridgeY+.64,z,7.7,.15,.13);for(let i=0;i<7;i++){box(wood,-3.6+i*1.2,bridgeY+.24,z,.16,.82,.16);}}
-for(const x of [-2.7,2.7])for(const z of [.32,2.68])box(wood,x,-.5,z,.32,1.8,.32);
+for(const x of [-2.7,2.7])for(const z of [.32,2.68])box(wood,x,-.82,z,.43,2.5,.43);
+for(const z of [.40,2.60]){box(wood,0,bridgeY-.26,z,7.5,.27,.22);for(const side of [-1,1]){const beam=box(wood,side*1.5,-.30,z,2.75,.18,.19);beam.rotation.z=side*.48;}}
+
 // River stones and a raised stone wall alongside the ridge path.
 const riverRocks=[];for(let i=0;i<95;i++){let z=-29+rnd()*58,x=riverCenter(z)+(rnd()<.5?-1:1)*(riverHalf(z)+rnd()*.55);const s=.25+rnd()*.42;const rock=mesh(ballGeo,stone,x,ground(x,z)+s*.18,z,s,s*.57,s*.8);rock.rotation.y=rnd()*6;riverRocks.push({rock,x,z,s});}
 const wallMeshes=[];for(const w of wallSections){const n=Math.ceil((w.end-w.start)/.48);for(let i=0;i<n;i++){const width=(w.end-w.start)/n,x=w.start+(i+.5)*width,y=ground(x,w.z);wallMeshes.push(box(stone,x,y+.27,w.z,width,.55,.55),box(mat(0x989781),x,y+.57,w.z,width,.14,.6));}}
 const treeTrunks=[];
-function tree(x,z,s){const y=ground(x,z),g=new T.Group();scene.add(g);g.position.set(x,y,z);box(bark,0,s*.8,0,.3*s,1.65*s,.32*s,g);for(let j=0;j<6;j++){const ang=j*2.4;const r=j===0?0:.5*s;mesh(ballGeo,leafs[j%4],Math.cos(ang)*r,1.75*s+(j%3)*.24*s,Math.sin(ang)*r,.90*s,.84*s,.91*s,g).rotation.y=j*.8;}g.traverse(o=>{if(o.isMesh)o.material=o.material.clone();});treeTrunks.push({x,z,r:.4*s,g,s,fade:1});}
+function tree(x,z,s){const y=ground(x,z),g=new T.Group();scene.add(g);g.position.set(x,y,z);const trunk=mesh(new T.CylinderGeometry(.13,.25,1.75,7),bark,0,s*.875,0,s,s,s,g);trunk.rotation.z=-.075;
+ const upper=mesh(new T.CylinderGeometry(.045,.14,.85,6),bark,-s*.08,1.8*s,0,s,s,s,g);upper.rotation.z=.17;
+ for(const side of [-1,1]){const branch=mesh(new T.CylinderGeometry(.035,.10,.9,6),bark,side*.26*s,1.55*s,.03*s,s,s,s,g);branch.rotation.z=-side*.68;branch.name='trunk';}
+ trunk.name=upper.name='trunk';for(let j=0;j<6;j++){const ang=j*2.4;const r=j===0?0:.5*s;mesh(ballGeo,leafs[j%4],Math.cos(ang)*r,1.75*s+(j%3)*.24*s,Math.sin(ang)*r,.90*s,.84*s,.91*s,g).rotation.y=j*.8;}g.traverse(o=>{if(o.isMesh)o.material=o.material.clone();});treeTrunks.push({x,z,r:.4*s,g,s,fade:1});}
 for(const [x,z,h] of treeGroups){if(bankDistance(x,z)>riverHalf(z)+.75&&pathDist(x,z)>2.15)tree(x,z,h);}
 // Windmill landmark; its base sits on the bank.
 let mill=new T.Group();mill.position.set(12,ground(12,-8),-8);scene.add(mill);
@@ -142,7 +148,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
  function applyEnvironment(art){
    terrain.material.map=art.ground;terrain.material.vertexColors=false;terrain.material.color.setHex(0xc4c8bd);terrain.material.needsUpdate=true;
    water.material.map=art.water;water.material.color.setHex(0xa1c8c5);water.material.opacity=.94;water.material.roughness=.7;water.material.metalness=0;water.material.needsUpdate=true;
-   for(const m of [wood,plank,beamMat,doorMat]){m.map=art.wood;m.color.setHex(m===plank?0xd1c8b4:0xa59786);m.needsUpdate=true;}plasterMat.map=art.plaster;plasterMat.needsUpdate=true;roofMat.map=art.roof;roofMat.needsUpdate=true;foundationMat.map=art.stone;foundationMat.needsUpdate=true;
+   for(const m of [wood,plank,beamMat,doorMat]){m.map=art.wood;m.color.setHex(m===plank?0xd1c8b4:0xa59786);m.needsUpdate=true;}plasterMat.map=art.plaster;plasterMat.needsUpdate=true;roofMat.map=art.roof;roofMat.needsUpdate=true;foundationMat.map=art.stone;foundationMat.needsUpdate=true;buildCliffBanks(scene,ground,riverCenter,riverHalf,art.cliff);
    oldGrass.visible=false;oldFlowers.forEach(o=>o.visible=false);
    const facing=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),viewOffset);
    const plane=new T.PlaneGeometry(1,1);
@@ -162,6 +168,16 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
    // Use the selected full painted trees at the locked camera angle, with the existing
    // solid collision footprint and shadow proxies retained. No trunk is painted twice.
    for(const [i,t] of treeTrunks.entries()){ 
+     if(i%3===0){
+       t.g.traverse(o=>{if(o.isMesh&&o.name!=='trunk')shadowProxy(o);});
+       const h=2.25*t.s,map=art.canopy;
+       const y=ground(t.x,t.z)+1.25*t.s;
+       const primary=paintProp(map,t.x,y,t.z,h,0);
+       const secondary=paintProp(map,t.x+.48*t.s,y+.30*t.s,t.z-.32*t.s,h*.66,0);
+       secondary.material.color.setHex(0xe4ebd9);t.painted=primary;t.secondary=secondary;t.fade=-1;t.trunkFade=-1;
+       t.softShadow=paintedShadow(scene,ground,map,t.x,t.z,2.4*t.s,2.3*t.s,.25);
+       continue;
+     }
      t.g.traverse(o=>{if(o.isMesh)shadowProxy(o);});
      const variant=i%9===0?1:i%7===0?2:0,map=art.trees[variant];
      const h=(variant===1?3.9:3.45)*t.s;
@@ -179,7 +195,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
       paintProp(map,x,y+.015,z,h,0);
       if(i%3===1){const plant=art.banks[i%11===0?0:i%2?1:2];paintProp(plant,x+Math.sign(x)*.19,y+.01,z+.36,.46+r.s*.48,0);}
    }
-   view.dataset.environment='muse-r10-composition';view.dataset.propShadow='alpha-draped-candidate';
+   view.dataset.environment='muse-r11-cliff-composition';view.dataset.propShadow='alpha-draped-candidate';
 
  }
  function shadowProxy(o){if(!o.isMesh)return;const m=o.material.clone();m.colorWrite=false;m.depthWrite=false;o.material=m;o.receiveShadow=false;o.castShadow=false;}
@@ -239,7 +255,8 @@ if(mode==='sprite'){let d=((Math.round(yaw/(Math.PI/4))%8)+8)%8;const tex=bake(d
 if(mode==='painted'&&paintedCourier){const p=paintedCourier.update(player,yaw,azimuth,motion,motionT);view.dataset.paintedDirection=p.dir;view.dataset.paintedFrame=p.name;view.dataset.paintedUnsupported=String(p.unsupported);}
 for(const tree of treeTrunks){const dx=tree.x-player.x,dz=tree.z-player.z;const depth=dx* Math.sin(azimuth)+dz*Math.cos(azimuth),side=dx*Math.cos(azimuth)-dz*Math.sin(azimuth);const fade=depth>0.15&&depth<tree.s*3.2&&Math.abs(side)<tree.s*1.2;const trunkFade=depth>0.05&&depth<tree.s*3.2&&Math.abs(side)<tree.s*.60;
 const opacity=fade?.23:1;tree.g.visible=!(software&&fade);
-if(tree.painted){const o=fade?.16:1;if(tree.fade!==o){tree.fade=o;tree.painted.material.opacity=o;tree.painted.material.alphaTest=fade?.025:.12;tree.painted.material.transparent=fade;tree.painted.material.depthWrite=!fade;tree.painted.material.needsUpdate=true;}tree.trunkFade=trunkFade;continue;}
+if(tree.painted){const o=fade?.16:1;if(tree.fade!==o){tree.fade=o;tree.painted.material.opacity=o;tree.painted.material.alphaTest=fade?.025:.12;tree.painted.material.transparent=fade;tree.painted.material.depthWrite=!fade;tree.painted.material.needsUpdate=true;if(tree.secondary){const m=tree.secondary.material;m.opacity=o;m.alphaTest=fade?.025:.12;m.transparent=fade;m.depthWrite=!fade;m.needsUpdate=true;}}
+if(tree.secondary&&tree.trunkFade!==trunkFade){tree.g.traverse(o=>{if(o.isMesh&&o.name==='trunk'){o.material.opacity=trunkFade?.38:1;o.material.transparent=trunkFade;o.material.depthWrite=!trunkFade;o.material.needsUpdate=true;}});}tree.trunkFade=trunkFade;continue;}
 if(tree.trunkMat&&tree.trunkFade!==trunkFade){tree.trunkFade=trunkFade;tree.trunkMat.opacity=trunkFade?.17:1;tree.trunkMat.transparent=trunkFade;tree.trunkMat.depthWrite=!trunkFade;tree.trunkMat.needsUpdate=true;}
 if(tree.fade!==opacity){tree.fade=opacity;(tree.foliage||tree.g).traverse(o=>{if(o.isMesh){o.material.opacity=opacity;o.material.alphaTest=fade?.045:.27;o.material.transparent=fade;o.material.depthWrite=!fade;o.material.needsUpdate=true;}});}}
 view.dataset.trunkFade=String(treeTrunks.filter(t=>t.trunkFade===true).length);

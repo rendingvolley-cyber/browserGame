@@ -26,5 +26,5 @@ export function terrainHeight(x,z){
  h+=.95*smooth(11,16,x)*smooth(4,-2,z);
  h+=1.15*smooth(-10,-17,x)*smooth(0,-7,z);
  h+=.7*smooth(-10,-17,x)*smooth(3,9,z);
- return h*bank-1.22*(1-bank);
+ return h*bank-2.05*(1-bank);
 }
