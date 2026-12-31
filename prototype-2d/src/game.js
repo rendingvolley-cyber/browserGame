@@ -90,6 +90,9 @@
         { key: "pt", label: "冒険者をPTに誘う", cur: 0, req: 1 },
         { key: "herb", label: "川辺の露草を採取", cur: 0, req: 2 },
       ], done: false, rewardGold: 90, rewardXp: 85 },
+      { id: "windmill", title: "風車の異変", objectives: [
+        { key: "boss", label: "大苔スライムを浄化", cur: 0, req: 1 },
+      ], done: false, rewardGold: 160, rewardXp: 140, rewardCopper: 3 },
     ];
   }
 
@@ -307,7 +310,12 @@
       }
       state.companion.joined = !!d.companion?.joined;
       if (d.companion?.x) { state.companion.x = d.companion.x; state.companion.y = d.companion.y; }
-      if (Array.isArray(d.quests) && d.quests.length) state.quests = d.quests;
+      if (Array.isArray(d.quests) && d.quests.length) {
+        state.quests = d.quests;
+        for (const dq of defaultQuests()) {
+          if (!state.quests.some(q => q.id === dq.id)) state.quests.push(dq);
+        }
+      }
       if (typeof d.timeIdx === "number") {
         state.timeIdx = d.timeIdx % TIME_MODES.length;
         ui.timeIcon.textContent = TIME_MODES[state.timeIdx].icon;
@@ -335,6 +343,7 @@
       spawnEnemy("dew_wisp",   1436, 578),
       spawnEnemy("moss_slime", 1292, 834),
       spawnEnemy("dew_wisp",   1526, 772),
+      spawnEnemy("giant_slime", 1240, 505),
     ];
     state.gatherNodes = [
       { id: "h1", kind: "herb", name: "川辺の露草", x: 742, y: 748, active: true, respawn: 0 },
@@ -367,23 +376,25 @@
   }
 
   function spawnEnemy(type, x, y) {
+    const isBoss = type === "giant_slime";
     const isWisp = type === "dew_wisp";
     return {
       id: "e_" + Math.random().toString(36).slice(2, 8),
       type,
-      name: isWisp ? "露ボタル" : "苔スライム",
-      lv: isWisp ? 2 : 1,
+      name: isBoss ? "大苔スライム" : isWisp ? "露ボタル" : "苔スライム",
+      lv: isBoss ? 3 : isWisp ? 2 : 1,
       x, y, homeX: x, homeY: y,
-      hp: isWisp ? 92 : 74,
-      maxHp: isWisp ? 92 : 74,
-      atk: isWisp ? 17 : 13,
-      xp: isWisp ? 26 : 18,
-      gold: isWisp ? 16 : 10,
-      radius: isWisp ? 20 : 22,
+      hp: isBoss ? 420 : isWisp ? 92 : 74,
+      maxHp: isBoss ? 420 : isWisp ? 92 : 74,
+      atk: isBoss ? 20 : isWisp ? 17 : 13,
+      xp: isBoss ? 120 : isWisp ? 26 : 18,
+      gold: isBoss ? 110 : isWisp ? 16 : 10,
+      radius: isBoss ? 40 : isWisp ? 20 : 22,
       hitFlash: 0, knockX: 0, knockY: 0,
       hop: Math.random() * Math.PI * 2,
       attackCd: 1.2 + Math.random(),
-      telegraph: 0,
+      heavyCd: 2.0,
+      telegraph: 0, telegraphMax: 0.36, telegraphRadius: 66, attackKind: "normal",
       dead: false, respawn: 0,
     };
   }
@@ -518,7 +529,7 @@
     const w = screenToWorld(e.clientX, e.clientY);
     if (!w.inside) return; // Ignore clicks outside the 16:9 world frame
     if (e.button === 2) { useSkill(1, w.x, w.y); return; }
-    const clickedEnemy = state.enemies.find(en => !en.dead && Math.hypot(en.x - w.x, en.y - 20 - w.y) < 44);
+    const clickedEnemy = state.enemies.find(en => !en.dead && Math.hypot(en.x - w.x, en.y - (en.type === "giant_slime" ? 50 : 20) - w.y) < en.radius + 22);
     if (clickedEnemy) {
       state.targetId = clickedEnemy.id;
       const dist = Math.hypot(clickedEnemy.x - state.player.x, clickedEnemy.y - state.player.y);
@@ -763,7 +774,7 @@
       return `<div class="bag-card" style="margin-bottom:8px;">
         <strong>${q.done ? "✅ " : ""}${q.title}</strong>
         <p>${lines}</p>
-        <p>報酬：${q.rewardGold} G ／ 経験値 ${q.rewardXp}</p>
+        <p>報酬：${q.rewardGold} G ／ 経験値 ${q.rewardXp}${q.rewardCopper ? ` ／ 銅鉱石 +${q.rewardCopper}` : ""}</p>
       </div>`;
     }).join("");
     ui.modal.classList.remove("hidden");
@@ -867,9 +878,10 @@
     const total = Math.round(dmg * (crit ? 1.55 : 1));
     e.hp -= total; e.hitFlash = 0.16; state.targetId = e.id;
     const ang = Math.atan2(e.y - state.player.y, e.x - state.player.x);
-    e.knockX = Math.cos(ang) * (heavy ? 180 : 110);
-    e.knockY = Math.sin(ang) * (heavy ? 180 : 110);
-    addFloat(e.x + (Math.random() - 0.5) * 16, e.y - 48, crit ? `${total}!` : String(total), crit ? "#c47412" : color, crit ? 18 : 14);
+    const knockScale = e.type === "giant_slime" ? 0.25 : 1;
+    e.knockX = Math.cos(ang) * (heavy ? 180 : 110) * knockScale;
+    e.knockY = Math.sin(ang) * (heavy ? 180 : 110) * knockScale;
+    addFloat(e.x + (Math.random() - 0.5) * 16, e.y - (e.type === "giant_slime" ? 96 : 48), crit ? `${total}!` : String(total), crit ? "#c47412" : color, crit ? 18 : 14);
     state.hitstop = Math.max(state.hitstop, heavy || crit ? 0.045 : 0.025);
     state.shake = Math.max(state.shake, heavy || crit ? 4.5 : 2);
     window.AUDIO.play("hit");
@@ -902,10 +914,11 @@
 
   function defeatEnemy(e) {
     if (e.dead) return;
-    e.dead = true; e.respawn = 12; e.telegraph = 0;
+    const isBoss = e.type === "giant_slime";
+    e.dead = true; e.respawn = isBoss ? 45 : 12; e.telegraph = 0;
     window.AUDIO.play("purify");
-    addFloat(e.x, e.y - 60, "浄化!", "#4d8a3c", 15);
-    for (let i = 0; i < 18; i++) {
+    addFloat(e.x, e.y - (isBoss ? 100 : 60), "浄化!", "#4d8a3c", isBoss ? 18 : 15);
+    for (let i = 0; i < (isBoss ? 28 : 18); i++) {
       const a = Math.random() * Math.PI * 2;
       state.particles.push({
         x: e.x, y: e.y - 18, vx: Math.cos(a) * (40 + Math.random() * 110), vy: Math.sin(a) * 50 - 50 - Math.random() * 60,
@@ -913,14 +926,31 @@
       });
     }
     gainXp(e.xp); state.player.gold += e.gold;
-    if (Math.random() < 0.85) {
-      state.drops.push({ x: e.x + (Math.random() - 0.5) * 28, y: e.y + (Math.random() - 0.5) * 14, kind: "jelly", name: "苔ゼリー", rare: false, bob: Math.random() * 6 });
-    }
-    const cardKey = e.type === "dew_wisp" ? "dew_wisp" : "moss_slime";
-    if (!state.player.cardsOwned.includes(cardKey) && Math.random() < 0.42) {
-      state.drops.push({ x: e.x + (Math.random() - 0.5) * 32, y: e.y + 8, kind: "card", cardId: cardKey, name: CARD_DEFS[cardKey].name, rare: true, bob: 0 });
-      window.AUDIO.play("rare");
-      toast(`✨ ${CARD_DEFS[cardKey].name} が輝いている！`, "rare");
+    if (isBoss) {
+      state.player.copper += 3;
+      addFloat(e.x, e.y - 78, "銅鉱石 +3", "#995c22", 14);
+      addLog("大苔スライムから銅鉱石を 3個 獲得しました！", "loot");
+      const unowned = Object.keys(CARD_DEFS).find(k => !state.player.cardsOwned.includes(k));
+      if (unowned) {
+        state.drops.push({ x: e.x + 18, y: e.y + 8, kind: "card", cardId: unowned, name: CARD_DEFS[unowned].name, rare: true, bob: 0 });
+        window.AUDIO.play("rare");
+        toast(`✨ ${CARD_DEFS[unowned].name} が輝いている！`, "rare");
+      }
+      const bq = state.quests.find(x => x.id === "windmill");
+      if (bq && !bq.done) {
+        const obj = bq.objectives.find(o => o.key === "boss");
+        if (obj) { obj.cur = 1; completeQuest(bq); }
+      }
+    } else {
+      if (Math.random() < 0.85) {
+        state.drops.push({ x: e.x + (Math.random() - 0.5) * 28, y: e.y + (Math.random() - 0.5) * 14, kind: "jelly", name: "苔ゼリー", rare: false, bob: Math.random() * 6 });
+      }
+      const cardKey = e.type === "dew_wisp" ? "dew_wisp" : "moss_slime";
+      if (!state.player.cardsOwned.includes(cardKey) && Math.random() < 0.42) {
+        state.drops.push({ x: e.x + (Math.random() - 0.5) * 32, y: e.y + 8, kind: "card", cardId: cardKey, name: CARD_DEFS[cardKey].name, rare: true, bob: 0 });
+        window.AUDIO.play("rare");
+        toast(`✨ ${CARD_DEFS[cardKey].name} が輝いている！`, "rare");
+      }
     }
     if (e.type === "moss_slime") {
       const q = state.quests.find(x => x.id === "slime");
@@ -942,9 +972,13 @@
   }
 
   function completeQuest(q) {
-    q.done = true; state.player.gold += q.rewardGold; gainXp(q.rewardXp);
-    toast(`📜 依頼達成「${q.title}」 +${q.rewardGold} G`);
-    addLog(`依頼「${q.title}」を達成！ ${q.rewardGold} G と経験値 ${q.rewardXp} を獲得。`, "quest");
+    q.done = true;
+    state.player.gold += q.rewardGold;
+    if (q.rewardCopper) state.player.copper += q.rewardCopper;
+    gainXp(q.rewardXp);
+    const extra = q.rewardCopper ? `・銅鉱石 +${q.rewardCopper}` : "";
+    toast(`📜 依頼達成「${q.title}」 +${q.rewardGold} G${extra}`);
+    addLog(`依頼「${q.title}」を達成！ ${q.rewardGold} G・経験値 ${q.rewardXp}${extra} を獲得。`, "quest");
     saveGame(true);
   }
 
@@ -1207,44 +1241,69 @@
     for (const e of state.enemies) {
       if (e.dead) {
         e.respawn -= dt;
-        if (e.respawn <= 0) { e.dead = false; e.hp = e.maxHp; e.x = e.homeX; e.y = e.homeY; e.telegraph = 0; }
+        if (e.respawn <= 0) {
+          e.dead = false; e.hp = e.maxHp; e.x = e.homeX; e.y = e.homeY;
+          e.telegraph = 0; e.heavyCd = 2.0;
+        }
         continue;
       }
-      e.hop += dt * (e.type === "dew_wisp" ? 3.2 : 4.2);
+      const isBoss = e.type === "giant_slime";
+      e.hop += dt * (isBoss ? 2.8 : e.type === "dew_wisp" ? 3.2 : 4.2);
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.knockX *= Math.pow(0.001, dt); e.knockY *= Math.pow(0.001, dt);
-      e.x += e.knockX * dt; e.y += e.knockY * dt;
+      const kx = e.x + e.knockX * dt, ky = e.y + e.knockY * dt;
+      if (!isBlocked(kx, e.y, isBoss ? 28 : 14)) e.x = kx;
+      if (!isBlocked(e.x, ky, isBoss ? 28 : 14)) e.y = ky;
       e.attackCd = Math.max(0, e.attackCd - dt);
+      if (isBoss) e.heavyCd = Math.max(0, e.heavyCd - dt);
 
       const d = Math.hypot(p.x - e.x, p.y - e.y);
       if (e.telegraph > 0) {
         e.telegraph -= dt;
-        if (e.telegraph <= 0 && d <= 66 && p.invuln <= 0 && p.downTimer <= 0) {
-          const dmg = Math.max(2, e.atk - Math.round(getDef() * 0.3));
-          p.hp = Math.max(0, p.hp - dmg);
-          p.hurtFlash = 0.2;
-          window.AUDIO.play("hurt");
-          addFloat(p.x, p.y - 62, `-${dmg}`, "#b83b2a", 15);
-          if (p.hp <= 0) {
-            p.downTimer = 1.2;
-            p.dest = null;
-            p.dodgeTimer = 0;
-            p.invuln = 1.5;
-            addLog("力尽きてしまった… 橋の西詰へ戻ります。", "quest");
-            toast("💫 力尽きた… 橋の西詰へ戻ります");
-          } else {
-            p.invuln = 0.5;
+        if (e.telegraph <= 0) {
+          if (isBoss && e.attackKind === "heavy") {
+            state.shake = Math.max(state.shake, 6);
+            spawnRipple(e.x, e.y, "#c47c38", 124);
+          }
+          if (d <= e.telegraphRadius && p.invuln <= 0 && p.downTimer <= 0) {
+            const rawAtk = isBoss && e.attackKind === "heavy" ? Math.round(e.atk * 1.4) : e.atk;
+            const dmg = Math.max(2, rawAtk - Math.round(getDef() * 0.3));
+            p.hp = Math.max(0, p.hp - dmg);
+            p.hurtFlash = 0.2;
+            window.AUDIO.play("hurt");
+            addFloat(p.x, p.y - 62, `-${dmg}`, "#b83b2a", 15);
+            if (p.hp <= 0) {
+              p.downTimer = 1.2;
+              p.dest = null;
+              p.dodgeTimer = 0;
+              p.invuln = 1.5;
+              addLog("力尽きてしまった… 橋の西詰へ戻ります。", "quest");
+              toast("💫 力尽きた… 橋の西詰へ戻ります");
+            } else {
+              p.invuln = 0.5;
+            }
           }
         }
-      } else if (p.downTimer <= 0 && d < 290 && d > 40) {
-        const spd = e.type === "dew_wisp" ? 56 : 64;
+      } else if (p.downTimer <= 0 && isBoss && e.hp <= e.maxHp * 0.70 && e.heavyCd <= 0 && d <= 116 && e.attackCd <= 0) {
+        e.attackKind = "heavy";
+        e.telegraphMax = 0.85;
+        e.telegraph = 0.85;
+        e.telegraphRadius = 124;
+        e.attackCd = 2.2;
+        e.heavyCd = 5.5;
+      } else if (p.downTimer <= 0 && d <= (isBoss ? 68 : 48) && e.attackCd <= 0) {
+        e.attackKind = "normal";
+        e.telegraphMax = isBoss ? 0.50 : 0.36;
+        e.telegraph = e.telegraphMax;
+        e.telegraphRadius = isBoss ? 72 : 66;
+        e.attackCd = isBoss ? 1.85 : 1.65;
+      } else if (p.downTimer <= 0 && d < (isBoss ? 320 : 290) && d > (isBoss ? 62 : 40)) {
+        const spd = isBoss ? 52 : e.type === "dew_wisp" ? 56 : 64;
         const nx = e.x + ((p.x - e.x) / d) * spd * dt;
         const ny = e.y + ((p.y - e.y) / d) * spd * dt;
-        if (!isBlocked(nx, e.y, 14)) e.x = nx;
-        if (!isBlocked(e.x, ny, 14)) e.y = ny;
-      } else if (p.downTimer <= 0 && d <= 48 && e.attackCd <= 0) {
-        e.attackCd = 1.65;
-        e.telegraph = 0.36; // Clear visual wind-up ring before damage lands!
+        const cr = isBoss ? 28 : 14;
+        if (!isBlocked(nx, e.y, cr)) e.x = nx;
+        if (!isBlocked(e.x, ny, cr)) e.y = ny;
       }
     }
 
@@ -1549,17 +1608,25 @@
   }
 
   function drawEnemy(e) {
-    if (e.dead || !isInView(e.x, e.y, 70)) return;
-    // Hatched danger telegraph ring before melee attack (accessible without color alone!)
+    if (e.dead || !isInView(e.x, e.y, 140)) return;
+    const isBoss = e.type === "giant_slime";
+    // Hatched danger telegraph ring before melee / shockwave attack (accessible without color alone!)
     if (e.telegraph > 0) {
       ctx.save();
-      const prog = 1 - e.telegraph / 0.36;
-      ctx.strokeStyle = "rgba(196, 72, 48, 0.88)"; ctx.lineWidth = 2.2;
-      ctx.setLineDash([6, 4]);
-      ctx.beginPath(); ctx.ellipse(e.x, e.y, 52, 24, 0, 0, Math.PI * 2); ctx.stroke();
+      const maxT = e.telegraphMax || 0.36;
+      const prog = Math.min(1, Math.max(0, 1 - e.telegraph / maxT));
+      const rx = e.telegraphRadius || 52;
+      const ry = Math.round(rx * 0.46);
+      const isHeavy = isBoss && e.attackKind === "heavy";
+      ctx.strokeStyle = isHeavy ? "rgba(182, 42, 32, 0.94)" : "rgba(196, 72, 48, 0.88)";
+      ctx.lineWidth = isHeavy ? 3.0 : 2.2;
+      ctx.setLineDash(isHeavy ? [9, 5] : [6, 4]);
+      ctx.beginPath(); ctx.ellipse(e.x, e.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = `rgba(204, 82, 54, ${0.14 + prog * 0.22})`;
-      ctx.beginPath(); ctx.ellipse(e.x, e.y, 52 * prog, 24 * prog, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = isHeavy
+        ? `rgba(216, 74, 42, ${0.14 + prog * 0.28})`
+        : `rgba(204, 82, 54, ${0.14 + prog * 0.22})`;
+      ctx.beginPath(); ctx.ellipse(e.x, e.y, rx * prog, ry * prog, 0, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
     ctx.save();
@@ -1594,30 +1661,60 @@
       const hopping = sq > 0.25;
       const img = hopping ? assets.mossSlimeHop : assets.mossSlimeIdle;
       const anchorY = hopping ? 0.8750 : 0.9688;
-      const h = 82;
+      const h = isBoss ? 156 : 82;
       const dw = img ? img.width * (h / img.height) : h;
       const sx = 1 - sq * 0.06;
       const sy = 1 + sq * 0.06;
       const lift = hopping ? ((sq - 0.25) / 0.75) * ((48 / 512) * h) : 0;
-      const shScale = Math.max(0.76, 1 - lift / 36);
+      const shScale = Math.max(0.76, 1 - lift / (isBoss ? 68 : 36));
 
       ctx.fillStyle = "rgba(50, 46, 70, 0.28)";
-      ctx.beginPath(); ctx.ellipse(e.x + 2, e.y + 1, 22 * sx * shScale, 7.5 * shScale, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(e.x + 2, e.y + 1, (isBoss ? 42 : 22) * sx * shScale, (isBoss ? 14 : 7.5) * shScale, 0, 0, Math.PI * 2); ctx.fill();
+
+      if (isBoss) {
+        const aura = ctx.createRadialGradient(e.x, e.y - 24, 6, e.x, e.y - 24, 62);
+        aura.addColorStop(0, "rgba(246, 210, 108, 0.26)");
+        aura.addColorStop(1, "rgba(246, 210, 108, 0)");
+        ctx.fillStyle = aura;
+        ctx.beginPath(); ctx.ellipse(e.x, e.y - 12, 62, 28, 0, 0, Math.PI * 2); ctx.fill();
+      }
 
       if (img) {
+        ctx.save();
         ctx.translate(e.x, e.y - lift);
         ctx.scale(sx, sy);
         if (e.hitFlash > 0) ctx.filter = "brightness(1.5)";
+        else if (isBoss) ctx.filter = "brightness(0.84) saturate(1.18) hue-rotate(-8deg)";
         ctx.drawImage(img, -dw * 0.5, -h * anchorY, dw, h);
         ctx.filter = "none";
+        if (isBoss) {
+          // Small golden crown accent above mini-boss
+          const cy = hopping ? -h * 0.84 : -h * 0.74;
+          ctx.fillStyle = "#f2c64b";
+          ctx.strokeStyle = "#4d3518";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-12, cy);
+          ctx.lineTo(-14, cy - 11);
+          ctx.lineTo(-6, cy - 5);
+          ctx.lineTo(0, cy - 14);
+          ctx.lineTo(6, cy - 5);
+          ctx.lineTo(14, cy - 11);
+          ctx.lineTo(12, cy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
       }
     }
     ctx.restore();
-    if (e.hp < e.maxHp) {
-      const bw = 42;
-      ctx.fillStyle = "#342921"; ctx.fillRect(e.x - bw / 2 - 1, e.y - 68, bw + 2, 6);
-      ctx.fillStyle = "#e8dfc8"; ctx.fillRect(e.x - bw / 2, e.y - 67, bw, 4);
-      ctx.fillStyle = "#c85c38"; ctx.fillRect(e.x - bw / 2, e.y - 67, bw * Math.max(0, e.hp / e.maxHp), 4);
+    if (e.hp < e.maxHp || isBoss) {
+      const bw = isBoss ? 72 : 42;
+      const barY = isBoss ? e.y - 134 : e.y - 68;
+      ctx.fillStyle = "#342921"; ctx.fillRect(e.x - bw / 2 - 1, barY, bw + 2, 6);
+      ctx.fillStyle = "#e8dfc8"; ctx.fillRect(e.x - bw / 2, barY + 1, bw, 4);
+      ctx.fillStyle = isBoss ? "#b8442a" : "#c85c38"; ctx.fillRect(e.x - bw / 2, barY + 1, bw * Math.max(0, e.hp / e.maxHp), 4);
     }
   }
 
