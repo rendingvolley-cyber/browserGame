@@ -43,7 +43,7 @@ async function run(){
     await page.waitForFunction(()=>document.querySelector('#view')?.dataset.painted==='ready',{},{timeout:30000});
     scene.painted=await page.locator('#view').getAttribute('data-painted');
     scene.rig=await page.locator('#view').getAttribute('data-rig');
-    scene.environment=await page.locator('#view').getAttribute('data-environment');if(scene.environment!=='muse-r12-relief-compare')throw Error('Environment candidate missing');
+    scene.environment=await page.locator('#view').getAttribute('data-environment');if(scene.environment!=='muse-r13-module-comparison')throw Error('Environment candidate missing');
     scene.museProps=await page.locator('#view').getAttribute('data-muse-props');
     scene.masonry=await page.locator('#view').getAttribute('data-masonry');if(scene.masonry!=='continuous')throw Error('Continuous masonry not loaded');
     for(const place of ['start','bridge','ridge']){
@@ -85,13 +85,14 @@ async function run(){
     await page.locator('[data-place="ridge"]').click();
     await page.locator('#ortho').click();
     await page.waitForFunction(()=>document.querySelector('#view')?.dataset.hutReady==='yes',{},{timeout:20000});
-    await page.locator('#relief').click();
+    await page.waitForFunction(()=>document.querySelector('#view')?.dataset.rockModules==='ready'&&document.querySelector('#view')?.dataset.newCharacter==='ready',{},{timeout:30000});
+    await page.locator('#relief').click();await page.locator('#painted-new').click();
     await page.waitForFunction(()=>document.querySelector('#view')?.dataset.hutRepresentation==='relief');
     const refName=width+'x'+height+'-ridge-relief.png';
     await page.screenshot({path:path.join(output,refName)});scene.images.push(refName);
     await page.locator('#persp').click();await page.waitForTimeout(500);
     const refName2=width+'x'+height+'-ridge-persp-relief.png';await page.screenshot({path:path.join(output,refName2)});scene.images.push(refName2);
-    await page.locator('#solid-art').click();await page.locator('#ortho').click();
+    await page.locator('#solid-art').click();await page.locator('#ortho').click();await page.locator('#model').click();
     await page.locator('details summary').click();
     await page.locator('#weapon-probe').selectOption('bow');
     await page.locator('#coat-probe').selectOption('alt');

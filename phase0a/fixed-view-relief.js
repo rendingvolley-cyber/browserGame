@@ -1,7 +1,7 @@
 // Experimental textured relief geometry for a locked camera. The original painting
 // is mapped across a tessellated depth surface, not an upright billboard or background.
 import * as T from 'three';
-const hutURL=new URL('./assets/muse/batch5/hut_diagonal_cutout.webp',import.meta.url).href;
+const hutURL=new URL('./assets/muse/batch6/hut_variant_a.webp',import.meta.url).href;
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 export function createReliefGeometry(width,height,azimuth,elevation,anchorX=.56){
  const n=40,vertices=[],uv=[],indices=[];

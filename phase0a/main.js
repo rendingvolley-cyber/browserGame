@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {loadCourierRig} from './courier-rig.js';
 import {loadHutRelief} from './fixed-view-relief.js';
-import {buildCliffBanks} from './cliff-banks.js';
+import {loadRockReliefs,rockFootprints} from './modular-reliefs.js';
 import {treeGroups,plantGroups,riverCenter,riverHalf,bankDistance,terrainHeight} from './scene-layout.js';
 import {paintedShadow} from './painted-shadows.js';
 import {loadPaintedCourier} from './painted-courier.js';
@@ -43,13 +43,11 @@ const geo=new T.PlaneGeometry(66,66,132,132);geo.rotateX(-Math.PI/2);const p=geo
 for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=ground(x,z);p.setY(i,h);let c=new T.Color(Math.abs(x)<3?0x8a9271:0x778e53);let blend=1-T.MathUtils.smoothstep(pathDist(x,z),1.05,2.05);c.lerp(new T.Color(0xc5aa7c),blend);let shade=.94+rnd()*.08+.035*Math.sin(x*.8+z*.5);c.multiplyScalar(shade);colors.push(c.r,c.g,c.b);}geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const terrain=mesh(geo,mat(0xffffff,{vertexColors:true}),0,0,0);terrain.castShadow=false;
 const waterGeo=new T.PlaneGeometry(1,66,8,132);waterGeo.rotateX(-Math.PI/2);
 const wp=waterGeo.attributes.position;for(let i=0;i<wp.count;i++){const z=wp.getZ(i);wp.setX(i,riverCenter(z)+wp.getX(i)*(riverHalf(z)*2+.45));}waterGeo.computeVertexNormals();
-const water=mesh(waterGeo,mat(0x5b9d9d,{roughness:.55,metalness:.04,transparent:true,opacity:.94}),0,-1.02,0);water.castShadow=false;
+const water=mesh(waterGeo,mat(0x5b9d9d,{roughness:.55,metalness:.04,transparent:true,opacity:.94}),0,-.58,0);water.castShadow=false;
 const bridgeY=.48;
 for(let i=0;i<17;i++){const x=-3.6+i*.45;box(i%3===0?wood:plank,x,bridgeY-.09,1.5,.42,.18,2.9);}
 for(const z of [.15,2.85]){box(wood,0,bridgeY+.64,z,7.7,.15,.13);for(let i=0;i<7;i++){box(wood,-3.6+i*1.2,bridgeY+.24,z,.16,.82,.16);}}
-for(const x of [-2.7,2.7])for(const z of [.32,2.68])box(wood,x,-.82,z,.43,2.5,.43);
-for(const z of [.40,2.60]){box(wood,0,bridgeY-.26,z,7.5,.27,.22);for(const side of [-1,1]){const beam=box(wood,side*1.5,-.30,z,2.75,.18,.19);beam.rotation.z=side*.48;}}
-
+for(const x of [-2.7,2.7])for(const z of [.32,2.68])box(wood,x,-.5,z,.32,1.8,.32);
 // River stones and a raised stone wall alongside the ridge path.
 const riverRocks=[];for(let i=0;i<95;i++){let z=-29+rnd()*58,x=riverCenter(z)+(rnd()<.5?-1:1)*(riverHalf(z)+rnd()*.55);const s=.25+rnd()*.42;const rock=mesh(ballGeo,stone,x,ground(x,z)+s*.18,z,s,s*.57,s*.8);rock.rotation.y=rnd()*6;riverRocks.push({rock,x,z,s});}
 const wallMeshes=[];for(const w of wallSections){const n=Math.ceil((w.end-w.start)/.48);for(let i=0;i<n;i++){const width=(w.end-w.start)/n,x=w.start+(i+.5)*width,y=ground(x,w.z);wallMeshes.push(box(stone,x,y+.27,w.z,width,.55,.55),box(mat(0x989781),x,y+.57,w.z,width,.14,.6));}}
@@ -83,10 +81,13 @@ let character=makeCourier(scene);
 const spriteScene=new T.Scene();spriteScene.add(new T.HemisphereLight(0xffeed7,0x617b89,2.1));const sl=new T.DirectionalLight(0xffdfab,3.1);sl.position.copy(sun.position);spriteScene.add(sl);let baked=makeCourier(spriteScene);const bakeType=!software&&renderer.extensions.has("EXT_color_buffer_float")?T.HalfFloatType:T.UnsignedByteType;const target=new T.WebGLRenderTarget(192,192,{depthBuffer:true,type:bakeType,colorSpace:T.LinearSRGBColorSpace});const spriteCam=new T.OrthographicCamera(-1.3,1.3,1.3,-1.3,.1,30);const spriteCache=new Map();
 const sprite=new T.Sprite(new T.SpriteMaterial({transparent:true,depthTest:true,depthWrite:false,alphaTest:.04}));sprite.scale.set(2.6,2.6,1);scene.add(sprite);sprite.visible=false;
 const shadow=mesh(new T.CircleGeometry(.32,24),new T.MeshBasicMaterial({color:0x203623,transparent:true,opacity:.25,depthWrite:false}),0,0,0,1,1,1);shadow.rotation.x=-Math.PI/2;shadow.castShadow=false;
-let mode='model',projection='persp',paused=false,paintedCourier=null;
+let mode='model',projection='persp',paused=false,paintedCourier=null,newCourier=null;
 const paintedButton=document.querySelector('#painted');paintedButton.disabled=true;
 view.dataset.painted='loading';
 if(!software)loadPaintedCourier(scene).then(c=>{paintedCourier=c;paintedButton.disabled=false;view.dataset.painted='ready';}).catch(e=>{view.dataset.painted='failed';console.error(e);});else view.dataset.painted='fallback';
+const newButton=document.querySelector('#painted-new');newButton.disabled=true;
+view.dataset.newCharacter='loading';
+if(!software)loadPaintedCourier(scene,6).then(c=>{newCourier=c;newButton.disabled=false;view.dataset.newCharacter='ready';}).catch(e=>{view.dataset.newCharacter='failed';console.error(e);});
 let probeClock=0, probeMotion='normal', weapon='sword', coat='default';
 function clearBakes(){for(const t of spriteCache.values())t.dispose();spriteCache.clear();}
 function updateGear(){character.setGear?.(weapon,coat);baked.setGear?.(weapon,coat);clearBakes();}
@@ -132,6 +133,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
  if(!software)loadHutRelief(scene,ground,12,-8,azimuth,elevation).then(o=>{hutRelief=o;reliefButton.disabled=false;view.dataset.hutReady='yes';}).catch(e=>{console.error('hut relief',e);view.dataset.hutReady='failed';});
 
 
+ if(!software)loadRockReliefs(scene,ground,azimuth,elevation).then(()=>{view.dataset.rockModules='ready';}).catch(e=>{view.dataset.rockModules='failed';console.error(e);});
  let environment=null;
  function paintProp(tex,x,y,z,height,anchorY=0){
   const material=new T.SpriteMaterial({map:tex,transparent:true,alphaTest:.08,depthWrite:true,toneMapped:false});
@@ -165,7 +167,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
  function applyEnvironment(art){
    terrain.material.map=art.ground;terrain.material.vertexColors=false;terrain.material.color.setHex(0xc4c8bd);terrain.material.needsUpdate=true;
    water.material.map=art.water;water.material.color.setHex(0xa1c8c5);water.material.opacity=.94;water.material.roughness=.7;water.material.metalness=0;water.material.needsUpdate=true;
-   for(const m of [wood,plank,beamMat,doorMat]){m.map=art.wood;m.color.setHex(m===plank?0xd1c8b4:0xa59786);m.needsUpdate=true;}plasterMat.map=art.plaster;plasterMat.needsUpdate=true;roofMat.map=art.roof;roofMat.needsUpdate=true;foundationMat.map=art.stone;foundationMat.needsUpdate=true;buildCliffBanks(scene,ground,riverCenter,riverHalf,art.cliff);for(const o of houseMaterials){const m=o.userData.originalMaterial;o.material.map=m.map;o.material.color.copy(m.color);o.material.needsUpdate=true;}
+   for(const m of [wood,plank,beamMat,doorMat]){m.map=art.wood;m.color.setHex(m===plank?0xd1c8b4:0xa59786);m.needsUpdate=true;}plasterMat.map=art.plaster;plasterMat.needsUpdate=true;roofMat.map=art.roof;roofMat.needsUpdate=true;foundationMat.map=art.stone;foundationMat.needsUpdate=true;for(const o of houseMaterials){const m=o.userData.originalMaterial;o.material.map=m.map;o.material.color.copy(m.color);o.material.needsUpdate=true;}
    oldGrass.visible=false;oldFlowers.forEach(o=>o.visible=false);
    const facing=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),viewOffset);
    const plane=new T.PlaneGeometry(1,1);
@@ -185,16 +187,6 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
    // Use the selected full painted trees at the locked camera angle, with the existing
    // solid collision footprint and shadow proxies retained. No trunk is painted twice.
    for(const [i,t] of treeTrunks.entries()){ 
-     if(i%3===0){
-       t.g.traverse(o=>{if(o.isMesh&&o.name!=='trunk')shadowProxy(o);});
-       const h=2.25*t.s,map=art.canopy;
-       const y=ground(t.x,t.z)+1.25*t.s;
-       const primary=paintProp(map,t.x,y,t.z,h,0);
-       const secondary=paintProp(map,t.x+.48*t.s,y+.30*t.s,t.z-.32*t.s,h*.66,0);
-       secondary.material.color.setHex(0xe4ebd9);t.painted=primary;t.secondary=secondary;t.fade=-1;t.trunkFade=-1;
-       t.softShadow=paintedShadow(scene,ground,map,t.x,t.z,2.4*t.s,2.3*t.s,.25);
-       continue;
-     }
      t.g.traverse(o=>{if(o.isMesh)shadowProxy(o);});
      const variant=i%9===0?1:i%7===0?2:0,map=art.trees[variant];
      const h=(variant===1?3.9:3.45)*t.s;
@@ -212,7 +204,7 @@ const elevation=40*Math.PI/180,azimuth=28*Math.PI/180,viewOffset=new T.Vector3(M
       paintProp(map,x,y+.015,z,h,0);
       if(i%3===1){const plant=art.banks[i%11===0?0:i%2?1:2];paintProp(plant,x+Math.sign(x)*.19,y+.01,z+.36,.46+r.s*.48,0);}
    }
-   view.dataset.environment='muse-r12-relief-compare';view.dataset.propShadow='alpha-draped-candidate';
+   view.dataset.environment='muse-r13-module-comparison';view.dataset.propShadow='alpha-draped-candidate';
 
  }
  function shadowProxy(o){if(!o.isMesh)return;const m=o.material.clone();m.colorWrite=false;m.depthWrite=false;o.material=m;o.receiveShadow=false;o.castShadow=false;}
@@ -234,7 +226,7 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);const a
 window.addEventListener('resize',resize);resize();
 let player=new T.Vector3(-8,0,1.5),yaw=0,walk=0,atk=0,dest=null;
 function walkHeight(x,z){if(Math.abs(x)<=3.87&&Math.abs(z-1.5)<1.25)return bridgeY;return ground(x,z);}
-function pass(x,z){if(Math.abs(x)>26||Math.abs(z)>26)return false;if(bankDistance(x,z)<riverHalf(z)+.24&&Math.abs(z-1.5)>=1.25)return false;if(wallBlocked(x,z))return false;if(Math.abs(x-12)<1.83&&Math.abs(z+8)<1.57)return false;return !treeTrunks.some(t=>Math.hypot(x-t.x,z-t.z)<t.r+.25);}
+function pass(x,z){if(Math.abs(x)>26||Math.abs(z)>26)return false;if(bankDistance(x,z)<riverHalf(z)+.24&&Math.abs(z-1.5)>=1.25)return false;if(wallBlocked(x,z))return false;if(rockFootprints.some(r=>Math.abs(x-r.x)<r.w/2+.25&&Math.abs(z-r.z)<r.d/2+.25))return false;if(Math.abs(x-12)<1.83&&Math.abs(z+8)<1.57)return false;return !treeTrunks.some(t=>Math.hypot(x-t.x,z-t.z)<t.r+.25);}
 function updateCam(){const aim=player.clone().add(new T.Vector3(0,.78,0));cam.position.copy(aim).addScaledVector(viewOffset,dist);cam.lookAt(aim);cam.updateMatrixWorld();}
 const frameCounts={Idle:4,Walk:8,Attack:6,Dodge:4,Hit:3,Death:5};
 function bake(dir,motion,t){const steps=frameCounts[motion],frame=Math.min(steps-1,Math.floor(t*steps));const key=[dir,motion,frame].join(':');if(spriteCache.has(key))return spriteCache.get(key);baked.root.rotation.y=dir*Math.PI/4;
@@ -245,8 +237,8 @@ const right=new T.Vector3(),forward=new T.Vector3();const keys=new Set();const p
 function setPlace(k){let [x,z]=places[k];player.set(x,walkHeight(x,z),z);dest=null;updateCam();}
 document.querySelectorAll('[data-place]').forEach(b=>b.onclick=()=>setPlace(b.dataset.place));
 function setProjection(p){projection=p;cam=p==='ortho'?ortho:persp;for(let id of ['ortho','persp'])document.querySelector('#'+id).setAttribute('aria-pressed',id===p);updateCam();}
-function setMode(m){mode=m;for(let id of ['model','sprite','painted'])document.querySelector('#'+id).setAttribute('aria-pressed',id===m);character.root.visible=m==='model';sprite.visible=m==='sprite';if(paintedCourier)paintedCourier.sprite.visible=m==='painted';document.querySelector('#painted-note').hidden=m!=='painted';for(const id of ['weapon-probe','coat-probe'])document.querySelector('#'+id).disabled=m==='painted';view.dataset.characterMode=m;}
-document.querySelector('#ortho').onclick=()=>setProjection('ortho');document.querySelector('#persp').onclick=()=>setProjection('persp');document.querySelector('#model').onclick=()=>setMode('model');document.querySelector('#sprite').onclick=()=>setMode('sprite');paintedButton.onclick=()=>setMode('painted');
+function setMode(m){mode=m;for(let id of ['model','sprite','painted','painted-new'])document.querySelector('#'+id).setAttribute('aria-pressed',id===m);character.root.visible=m==='model';sprite.visible=m==='sprite';if(paintedCourier)paintedCourier.sprite.visible=m==='painted';if(newCourier)newCourier.sprite.visible=m==='painted-new';document.querySelector('#new-note').hidden=m!=='painted-new';document.querySelector('#painted-note').hidden=m!=='painted';for(const id of ['weapon-probe','coat-probe'])document.querySelector('#'+id).disabled=m==='painted'||m==='painted-new';view.dataset.characterMode=m;}
+document.querySelector('#ortho').onclick=()=>setProjection('ortho');document.querySelector('#persp').onclick=()=>setProjection('persp');document.querySelector('#model').onclick=()=>setMode('model');document.querySelector('#sprite').onclick=()=>setMode('sprite');paintedButton.onclick=()=>setMode('painted');newButton.onclick=()=>setMode('painted-new');
 function togglePause(p=!paused){paused=p;keys.clear();dest=null;document.querySelector('#pause').textContent=paused?'再開':'一時停止';status.textContent=paused?'一時停止中':'';}
 document.querySelector('#pause').onclick=()=>togglePause();
 window.addEventListener('keydown',e=>{if(['Space','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat)togglePause();if(e.code==='Space'&&!paused&&!e.repeat)atk=.001;keys.add(e.code);});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>togglePause(true));document.addEventListener('visibilitychange',()=>{if(document.hidden)togglePause(true);});
@@ -270,6 +262,7 @@ if(character.setPose)character.setPose(motion,motionT);else pose(character,walk,
 shadow.position.set(player.x,player.y+.012,player.z);updateCam();
 if(mode==='sprite'){let d=((Math.round(yaw/(Math.PI/4))%8)+8)%8;const tex=bake(d,motion,motionT);if(sprite.material.map!==tex){sprite.material.map=tex;sprite.material.needsUpdate=true;}sprite.position.copy(player).add(new T.Vector3(0,.95,0));}
 if(mode==='painted'&&paintedCourier){const p=paintedCourier.update(player,yaw,azimuth,motion,motionT);view.dataset.paintedDirection=p.dir;view.dataset.paintedFrame=p.name;view.dataset.paintedUnsupported=String(p.unsupported);}
+if(mode==='painted-new'&&newCourier){const p=newCourier.update(player,yaw,azimuth,motion,motionT);view.dataset.newDirection=p.dir;view.dataset.newUnsupported=String(p.unsupported);}
 for(const tree of treeTrunks){const dx=tree.x-player.x,dz=tree.z-player.z;const depth=dx* Math.sin(azimuth)+dz*Math.cos(azimuth),side=dx*Math.cos(azimuth)-dz*Math.sin(azimuth);const fade=depth>0.15&&depth<tree.s*3.2&&Math.abs(side)<tree.s*1.2;const trunkFade=depth>0.05&&depth<tree.s*3.2&&Math.abs(side)<tree.s*.60;
 const opacity=fade?.23:1;tree.g.visible=!(software&&fade);
 if(tree.painted){const o=fade?.16:1;if(tree.fade!==o){tree.fade=o;tree.painted.material.opacity=o;tree.painted.material.alphaTest=fade?.025:.12;tree.painted.material.transparent=fade;tree.painted.material.depthWrite=!fade;tree.painted.material.needsUpdate=true;if(tree.secondary){const m=tree.secondary.material;m.opacity=o;m.alphaTest=fade?.025:.12;m.transparent=fade;m.depthWrite=!fade;m.needsUpdate=true;}}
@@ -278,7 +271,7 @@ if(tree.trunkMat&&tree.trunkFade!==trunkFade){tree.trunkFade=trunkFade;tree.trun
 if(tree.fade!==opacity){tree.fade=opacity;(tree.foliage||tree.g).traverse(o=>{if(o.isMesh){o.material.opacity=opacity;o.material.alphaTest=fade?.045:.27;o.material.transparent=fade;o.material.depthWrite=!fade;o.material.needsUpdate=true;}});}}
 view.dataset.trunkFade=String(treeTrunks.filter(t=>t.trunkFade===true).length);
 renderer.render(scene,cam);
-if(Math.floor(now/350)!==Math.floor((now-raw)/350)){let sorted=frames.slice().sort((a,b)=>a-b);const med=sorted[Math.floor(sorted.length*.5)]||0,p95=sorted[Math.floor(sorted.length*.95)]||0;stats.textContent=`${med?Math.round(1000/med):0} fps · p95 ${p95.toFixed(1)} ms\n位置 ${player.x.toFixed(1)}, ${player.z.toFixed(1)} · 高さ ${player.y.toFixed(2)}m\n${projection==='ortho'?'平行':'透視'} / ${mode==='model'?'3D':mode==='sprite'?'骨格2D':'手描き2D'}${pad?' · PAD':''}`;}
+if(Math.floor(now/350)!==Math.floor((now-raw)/350)){let sorted=frames.slice().sort((a,b)=>a-b);const med=sorted[Math.floor(sorted.length*.5)]||0,p95=sorted[Math.floor(sorted.length*.95)]||0;stats.textContent=`${med?Math.round(1000/med):0} fps · p95 ${p95.toFixed(1)} ms\n位置 ${player.x.toFixed(1)}, ${player.z.toFixed(1)} · 高さ ${player.y.toFixed(2)}m\n${projection==='ortho'?'平行':'透視'} / ${mode==='model'?'3D':mode==='sprite'?'骨格2D':mode==='painted-new'?'新人物2D':'手描き2D'}${pad?' · PAD':''}`;}
 }
 if(!software)document.querySelector('#backend').textContent='WebGL 2';
 // Read-only geometry checks: future enemies and ground-level projectiles share this boundary.
