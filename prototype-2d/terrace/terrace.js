@@ -170,19 +170,18 @@
     // Framing watercolor trees (outside core road & combat lanes)
     { type: "tree", img: "treeBroad", x: 240, y: 1360, h: 376, anchorY: 0.96, collide: { rx: 30, ry: 15 }, sway: 0.9, fade: true, elev: 0 },
     { type: "tree", img: "treeTall", x: 560, y: 1230, h: 392, anchorY: 0.96, collide: { rx: 28, ry: 15 }, sway: 1.0, fade: true, elev: 0 },
-    { type: "tree", img: "treeTall", x: 492, y: 1672, h: 356, anchorY: 0.96, collide: { rx: 28, ry: 14 }, sway: 0.95, fade: true, elev: 0, flipX: true },
+    { type: "tree", img: "treeTall", x: 152, y: 1548, h: 356, anchorY: 0.96, collide: { rx: 28, ry: 14 }, sway: 0.95, fade: true, elev: 0, flipX: true },
     { type: "tree", img: "treeWind", x: 752, y: 1126, h: 348, anchorY: 0.96, collide: { rx: 26, ry: 14 }, sway: 1.3, fade: true, elev: 0, flipX: true },
     { type: "tree", img: "treeWind", x: 924, y: 632, h: 372, anchorY: 0.96, collide: { rx: 28, ry: 14 }, sway: 1.5, fade: true, elev: 96 },
     { type: "tree", img: "treeTall", x: 1606, y: 640, h: 416, anchorY: 0.96, collide: { rx: 30, ry: 15 }, sway: 1.05, fade: true, elev: 96, flipX: true },
     { type: "tree", img: "treeBroad", x: 1546, y: 1260, h: 366, anchorY: 0.96, collide: { rx: 30, ry: 15 }, sway: 0.85, fade: true, elev: 0 },
     { type: "tree", img: "treeTall", x: 970, y: 1854, h: 376, anchorY: 0.96, collide: { rx: 28, ry: 14 }, sway: 1.0, fade: true, elev: -72 },
     { type: "tree", img: "treeBroad", x: 1710, y: 1620, h: 364, anchorY: 0.96, collide: { rx: 30, ry: 15 }, sway: 0.9, fade: true, elev: -72 },
-    { type: "tree", img: "treeWind", x: 1790, y: 1898, h: 346, anchorY: 0.96, collide: { rx: 28, ry: 14 }, sway: 1.2, fade: true, elev: -72, flipX: true },
+    { type: "tree", img: "treeWind", x: 1852, y: 1742, h: 346, anchorY: 0.96, collide: { rx: 28, ry: 14 }, sway: 1.2, fade: true, elev: -72, flipX: true },
 
     // Decorative flat stones, pebbles, flora & waterside reeds (non-blocking)
     { type: "flatStones", img: "flatStones", x: 1126, y: 1574, h: 58, anchorY: 0.86 },
     { type: "flatStones", img: "flatStones", x: 1262, y: 1638, h: 58, anchorY: 0.86 },
-    { type: "flatStones", img: "flatStones", x: 1094, y: 1054, h: 56, anchorY: 0.86 },
     { type: "boulder", img: "boulders", x: 820, y: 1092, h: 86, anchorY: 0.90 },
     { type: "bush", img: "bush", x: 1696, y: 1096, h: 84, anchorY: 0.92, sway: 0.9 },
     { type: "boulder", img: "boulders", x: 948, y: 1528, h: 80, anchorY: 0.90 },
@@ -516,7 +515,7 @@
       makeEnemy("moss_slime", 1272, 876, "N1", 96, "n1_2"),
       makeEnemy("dew_wisp",   1384, 718, "N1", 96, "n1_3"),
       // S1 (-72 U): 3 moss_slime + 1 dew_wisp along waterside clearing
-      makeEnemy("moss_slime", 1356, 1756, "S1", -72, "s1_0"),
+      makeEnemy("moss_slime", 1356, 1778, "S1", -72, "s1_0"),
       makeEnemy("moss_slime", 1482, 1772, "S1", -72, "s1_1"),
       makeEnemy("moss_slime", 1410, 1848, "S1", -72, "s1_2"),
       makeEnemy("dew_wisp",   1548, 1802, "S1", -72, "s1_3"),
@@ -924,14 +923,14 @@
     const goboShadows = [
       [295, 1395, 155, 62, 0.45, 0.26, 12],
       [610, 1268, 175, 68, 0.46, 0.25, 12],
-      [540, 1696, 150, 58, 0.44, 0.24, 12],
+      [205, 1574, 150, 58, 0.44, 0.24, 12],
       [795, 1152, 145, 56, 0.46, 0.24, 11],
       [978, 668, 168, 66, 0.45, 0.26, 12],
       [1656, 682, 176, 68, 0.46, 0.26, 13],
       [1598, 1296, 155, 62, 0.45, 0.26, 12],
       [1022, 1888, 168, 64, 0.46, 0.25, 12],
       [1756, 1658, 172, 66, 0.44, 0.26, 12],
-      [1832, 1924, 142, 56, 0.46, 0.24, 11],
+      [1895, 1768, 142, 56, 0.46, 0.24, 11],
       [1438, 1372, 126, 52, 0.47, 0.27, 11], // collection_tower angled cast shadow
       [312, 1718, 146, 58, 0.44, 0.27, 13],  // hut angled cast shadow
     ];
@@ -1041,32 +1040,47 @@
     g.restore();
     g.drawImage(waterPaint, 0, 0);
 
-    // Subtle pale foam lines along brook banks and south creek bend
+    // Short, staggered, broken organic shimmer dashes along brook and south creek
     g.save();
-    g.strokeStyle = "rgba(232, 248, 252, 0.32)";
-    g.lineWidth = 1.6;
     g.lineCap = "round";
-    for (const side of [-1, 1]) {
+    for (let y = 1205; y <= 1670; y += 18 + Math.floor(rnd() * 14)) {
+      if (y > WEST_BRIDGE.yTop - 8 && y < WEST_BRIDGE.yBottom + 8) continue;
+      const lane = (rnd() - 0.5) * 2 * (westBrookHalfW(y) - 7);
+      const len = 10 + rnd() * 16;
+      const x0 = westBrookCenterX(y) + lane;
+      const x1 = westBrookCenterX(y + len) + lane + (rnd() - 0.5) * 3.5;
+      g.strokeStyle = `rgba(234, 250, 254, ${(0.28 + rnd() * 0.14).toFixed(2)})`;
+      g.lineWidth = 1.1 + rnd() * 0.7;
       g.beginPath();
-      for (let y = 1205; y <= 1675; y += 16) {
-        const fx = westBrookCenterX(y) + side * (westBrookHalfW(y) - 5);
-        if (y === 1205) g.moveTo(fx, y); else g.lineTo(fx, y);
-      }
+      g.moveTo(x0, y);
+      g.quadraticCurveTo((x0 + x1) * 0.5 + (rnd() - 0.5) * 4, y + len * 0.5, x1, y + len);
       g.stroke();
     }
-    for (const offset of [-18, 18]) {
+    for (let y = 1618; y <= 1872; y += 20 + Math.floor(rnd() * 16)) {
+      if (y > SOUTH_FORD.yMin - 6 && y < SOUTH_FORD.yMax + 6) continue;
+      const lane = (rnd() - 0.5) * 32;
+      const len = 11 + rnd() * 16;
+      const x0 = southStreamCenterX(y) + lane;
+      const x1 = southStreamCenterX(y + len) + lane + (rnd() - 0.5) * 4;
+      g.strokeStyle = `rgba(234, 250, 254, ${(0.28 + rnd() * 0.14).toFixed(2)})`;
+      g.lineWidth = 1.1 + rnd() * 0.7;
       g.beginPath();
-      strokeSmoothPath(g, [
-        [1196 + offset * 0.85, 1620],
-        [1202 + offset * 0.85, 1685],
-        [1196 + offset * 0.85, 1795],
-        [1204 + offset * 0.75, 1878],
-        [1234 + offset * 0.55, 1928 - offset * 0.4],
-        [1306, 1948 - offset * 0.75],
-        [1430, 1950 - offset * 0.75],
-        [1635, 1946 - offset * 0.75],
-        [1795, 1950 - offset * 0.75],
-      ]);
+      g.moveTo(x0, y);
+      g.quadraticCurveTo((x0 + x1) * 0.5 + (rnd() - 0.5) * 4, y + len * 0.5, x1, y + len);
+      g.stroke();
+    }
+    for (let x = 1236; x <= 1796; x += 24 + Math.floor(rnd() * 18)) {
+      const curveLift = x < 1265 ? smoothstep(1265, 1185, x) * 22 : 0;
+      const bankCenter = 1950 + Math.sin((x - 1300) * 0.008) * 10 - curveLift;
+      const lane = (rnd() - 0.5) * 30;
+      const len = 12 + rnd() * 18;
+      const y0 = bankCenter + lane;
+      const y1 = bankCenter + lane + (rnd() - 0.5) * 4;
+      g.strokeStyle = `rgba(234, 250, 254, ${(0.28 + rnd() * 0.14).toFixed(2)})`;
+      g.lineWidth = 1.1 + rnd() * 0.7;
+      g.beginPath();
+      g.moveTo(x, y0);
+      g.quadraticCurveTo(x + len * 0.5, (y0 + y1) * 0.5 + (rnd() - 0.5) * 3.5, x + len, y1);
       g.stroke();
     }
     g.restore();
