@@ -111,7 +111,7 @@
       hp: 128, maxHp: 128, mp: 60, maxMp: 60,
       baseAtk: 21, baseDef: 7, gold: 50,
       dodgeTimer: 0, dodgeCd: 0, dodgeDx: 1, dodgeDy: 0,
-      invuln: 0, hurtFlash: 0, attackAnim: 0, attackAngle: 0,
+      invuln: 0, hurtFlash: 0, downTimer: 0, attackAnim: 0, attackAngle: 0,
       cds: [0, 0, 0, 0],
       dest: null,
       copper: 0, herbs: 0, jelly: 0,
@@ -121,7 +121,7 @@
     companion: {
       name: "ミエル", title: "ミエル・風の運び手", lv: 1,
       x: 626, y: 618, dir: "se", joined: false,
-      attackCd: 0, healCd: 0, bob: 0,
+      attackCd: 0, healCd: 0, manualHealCd: 0, bob: 0,
     },
     enemies: [],
     drops: [],
@@ -356,10 +356,10 @@
       name: isWisp ? "露ボタル" : "苔スライム",
       lv: isWisp ? 2 : 1,
       x, y, homeX: x, homeY: y,
-      hp: isWisp ? 76 : 62,
-      maxHp: isWisp ? 76 : 62,
-      atk: isWisp ? 11 : 8,
-      xp: isWisp ? 36 : 26,
+      hp: isWisp ? 92 : 74,
+      maxHp: isWisp ? 92 : 74,
+      atk: isWisp ? 17 : 13,
+      xp: isWisp ? 26 : 18,
       gold: isWisp ? 16 : 10,
       radius: isWisp ? 20 : 22,
       hitFlash: 0, knockX: 0, knockY: 0,
@@ -673,7 +673,7 @@
 
   function useSkill(slot, wx, wy) {
     const p = state.player;
-    if (p.cds[slot] > 0) return;
+    if (p.downTimer > 0 || p.cds[slot] > 0) return;
     if (slot === 0) {
       p.cds[0] = 0.34;
       const ang = getAimAngle(wx, wy);
@@ -731,7 +731,7 @@
 
   function triggerDodge() {
     const p = state.player;
-    if (p.dodgeCd > 0) return;
+    if (p.downTimer > 0 || p.dodgeCd > 0) return;
     p.dodgeCd = 1.05; p.dodgeTimer = 0.2; p.invuln = 0.28;
     const dx = (touchMove.active ? touchMove.dx : 0) || (Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft")));
     const dy = (touchMove.active ? touchMove.dy : 0) || (Number(keys.has("KeyS") || keys.has("ArrowDown")) - Number(keys.has("KeyW") || keys.has("ArrowUp")));
@@ -811,7 +811,7 @@
   function gainXp(n) {
     const p = state.player; p.xp += n;
     while (p.xp >= p.nextXp) {
-      p.xp -= p.nextXp; p.lv++; p.nextXp = Math.round(p.nextXp * 1.38);
+      p.xp -= p.nextXp; p.lv++; p.nextXp = Math.round(p.nextXp * 1.60);
       p.maxHp += 22; p.hp = p.maxHp; p.maxMp += 10; p.mp = p.maxMp;
       p.baseAtk += 4; p.baseDef += 2;
       window.AUDIO.play("levelup");
@@ -828,11 +828,13 @@
   }
 
   function triggerInteract() {
+    if (state.player.downTimer > 0) return;
     const inter = state.nearestInteract;
     if (!inter) return;
     if (inter.type === "npc") {
-      if (!state.companion.joined) {
-        state.companion.joined = true;
+      const c = state.companion;
+      if (!c.joined) {
+        c.joined = true;
         window.AUDIO.play("heal");
         addLog("ミエル：一緒に風見の水路を見回りに行きましょう！回復は任せてください。", "npc");
         toast("🤝 ミエルがパーティに加わった！");
@@ -841,11 +843,24 @@
           const obj = q.objectives.find(o => o.key === "pt"); obj.cur = 1;
           if (q.objectives.every(o => o.cur >= o.req)) completeQuest(q);
         }
-      } else {
+      } else if (c.manualHealCd > 0) {
         window.AUDIO.play("ui");
-        addLog("ミエル：風車の羽根が気持ちよく回ってますね。橋の向こうも気を付けて！", "npc");
-        toast("ミエル：回復しておきますね！");
-        state.player.hp = Math.min(state.player.maxHp, state.player.hp + 40);
+        const rem = Math.ceil(c.manualHealCd);
+        addLog(`ミエル：まだ風の魔力を休ませています（あと ${rem} 秒）。`, "npc");
+        toast(`ミエル：回復まであと ${rem} 秒`);
+      } else if (state.player.hp > state.player.maxHp * 0.60) {
+        window.AUDIO.play("ui");
+        addLog("ミエル：まだ元気そうですよ！ HP 60%以下になったら声をかけてください。", "npc");
+        toast("HP 60%以下でミエルに回復してもらえます");
+      } else {
+        c.manualHealCd = 30;
+        const heal = 40;
+        state.player.hp = Math.min(state.player.maxHp, state.player.hp + heal);
+        window.AUDIO.play("heal");
+        spawnRipple(state.player.x, state.player.y - 6, "#86d47a", 54);
+        addFloat(state.player.x, state.player.y - 60, `+${heal}`, "#4a9c46", 14);
+        addLog("ミエル：風車の羽根が気持ちよく回ってますね。少し癒やしておきます！", "npc");
+        toast("ミエル：回復しておきました！（CD 30秒）");
       }
       saveGame(false);
       syncHud();
@@ -952,52 +967,74 @@
     state.shake = Math.max(0, state.shake - dt * 22);
 
     const p = state.player;
-    p.mp = Math.min(p.maxMp, p.mp + dt * 3.8);
+    const c = state.companion;
+    c.manualHealCd = Math.max(0, c.manualHealCd - dt);
     p.invuln = Math.max(0, p.invuln - dt);
     p.hurtFlash = Math.max(0, p.hurtFlash - dt);
     p.dodgeCd = Math.max(0, p.dodgeCd - dt);
     p.attackAnim = Math.max(0, p.attackAnim - dt);
     for (let i = 0; i < 4; i++) p.cds[i] = Math.max(0, p.cds[i] - dt);
 
-    // Unified movement input (Keyboard + Gamepad + Touch + Click-to-move)
-    let mx = (Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft")));
-    let my = (Number(keys.has("KeyS") || keys.has("ArrowDown")) - Number(keys.has("KeyW") || keys.has("ArrowUp")));
-    if (padInput && (padInput.lx || padInput.ly)) { mx = padInput.lx; my = padInput.ly; }
-    if (touchMove.active && (Math.abs(touchMove.dx) > 0.1 || Math.abs(touchMove.dy) > 0.1)) {
-      mx = touchMove.dx; my = touchMove.dy;
-    }
-
-    if (p.dodgeTimer > 0) {
-      p.dodgeTimer -= dt;
-      const nx = p.x + p.dodgeDx * 440 * dt, ny = p.y + p.dodgeDy * 440 * dt;
-      if (!isBlocked(nx, p.y)) p.x = nx;
-      if (!isBlocked(p.x, ny)) p.y = ny;
-      p.moving = true;
-    } else if (mx || my) {
-      const l = Math.min(1, Math.hypot(mx, my));
-      const n = Math.hypot(mx, my) || 1;
-      const spd = 215 * l;
-      const nx = p.x + (mx / n) * spd * dt, ny = p.y + (my / n) * spd * dt;
-      if (!isBlocked(nx, p.y)) p.x = nx;
-      if (!isBlocked(p.x, ny)) p.y = ny;
-      updateFacingFromVec(mx, my);
-      p.moving = true; p.walkTime += dt * 7.5;
-    } else if (p.dest) {
-      const dx = p.dest.x - p.x, dy = p.dest.y - p.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist < 10) { p.dest = null; p.moving = false; }
-      else {
-        const ux = dx / dist, uy = dy / dist;
-        const nx = p.x + ux * 205 * dt, ny = p.y + uy * 205 * dt;
-        const bx = isBlocked(nx, p.y), by = isBlocked(p.x, ny);
-        if (!bx) p.x = nx;
-        if (!by) p.y = ny;
-        if (bx && by) p.dest = null;
-        updateFacingFromVec(ux, uy);
-        p.moving = true; p.walkTime += dt * 7.2;
+    if (p.downTimer > 0) {
+      p.downTimer -= dt;
+      p.moving = false;
+      p.dest = null;
+      if (p.downTimer <= 0) {
+        p.downTimer = 0;
+        p.x = 696; p.y = 668;
+        p.dir = "e"; p.facing = "se";
+        const lostGold = Math.floor(p.gold * 0.1);
+        p.gold = Math.max(0, p.gold - lostGold);
+        p.hp = p.maxHp; p.mp = p.maxMp;
+        p.invuln = 1.5;
+        spawnRipple(p.x, p.y - 6, "#f7df8a", 64);
+        addLog(lostGold > 0 ? `橋の西詰へ復帰しました（所持金 -${lostGold} G）。` : "橋の西詰へ復帰しました。", "quest");
+        toast(lostGold > 0 ? `🏕 橋の西詰へ復帰（-${lostGold} G）` : "🏕 橋の西詰へ復帰");
+        saveGame(false);
       }
     } else {
-      p.moving = false;
+      p.mp = Math.min(p.maxMp, p.mp + dt * 3.8);
+
+      // Unified movement input (Keyboard + Gamepad + Touch + Click-to-move)
+      let mx = (Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft")));
+      let my = (Number(keys.has("KeyS") || keys.has("ArrowDown")) - Number(keys.has("KeyW") || keys.has("ArrowUp")));
+      if (padInput && (padInput.lx || padInput.ly)) { mx = padInput.lx; my = padInput.ly; }
+      if (touchMove.active && (Math.abs(touchMove.dx) > 0.1 || Math.abs(touchMove.dy) > 0.1)) {
+        mx = touchMove.dx; my = touchMove.dy;
+      }
+
+      if (p.dodgeTimer > 0) {
+        p.dodgeTimer -= dt;
+        const nx = p.x + p.dodgeDx * 440 * dt, ny = p.y + p.dodgeDy * 440 * dt;
+        if (!isBlocked(nx, p.y)) p.x = nx;
+        if (!isBlocked(p.x, ny)) p.y = ny;
+        p.moving = true;
+      } else if (mx || my) {
+        const l = Math.min(1, Math.hypot(mx, my));
+        const n = Math.hypot(mx, my) || 1;
+        const spd = 215 * l;
+        const nx = p.x + (mx / n) * spd * dt, ny = p.y + (my / n) * spd * dt;
+        if (!isBlocked(nx, p.y)) p.x = nx;
+        if (!isBlocked(p.x, ny)) p.y = ny;
+        updateFacingFromVec(mx, my);
+        p.moving = true; p.walkTime += dt * 7.5;
+      } else if (p.dest) {
+        const dx = p.dest.x - p.x, dy = p.dest.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 10) { p.dest = null; p.moving = false; }
+        else {
+          const ux = dx / dist, uy = dy / dist;
+          const nx = p.x + ux * 205 * dt, ny = p.y + uy * 205 * dt;
+          const bx = isBlocked(nx, p.y), by = isBlocked(p.x, ny);
+          if (!bx) p.x = nx;
+          if (!by) p.y = ny;
+          if (bx && by) p.dest = null;
+          updateFacingFromVec(ux, uy);
+          p.moving = true; p.walkTime += dt * 7.2;
+        }
+      } else {
+        p.moving = false;
+      }
     }
 
     // Camera contract (Astra §2: NO +80 right offset! Center on foot - 24U, max lag 24U)
@@ -1010,11 +1047,11 @@
 
     for (let i = state.drops.length - 1; i >= 0; i--) {
       const d = state.drops[i]; d.bob += dt * 3;
-      if (Math.hypot(d.x - p.x, d.y - p.y) < 38) pickupDrop(d);
+      if (p.downTimer <= 0 && Math.hypot(d.x - p.x, d.y - p.y) < 38) pickupDrop(d);
     }
 
     // Companion AI
-    const c = state.companion; c.bob += dt * 2.4;
+    c.bob += dt * 2.4;
     if (c.joined) {
       const dx = p.x - 62 - c.x, dy = p.y + 8 - c.y, d = Math.hypot(dx, dy);
       if (d > 26) {
@@ -1025,8 +1062,8 @@
         c.dir = dx >= 0 ? (dy > 16 ? "se" : "ne") : (dy > 16 ? "sw" : "nw");
       }
       c.attackCd -= dt; c.healCd -= dt;
-      if (c.healCd <= 0 && p.hp < p.maxHp * 0.65) {
-        c.healCd = 9;
+      if (c.healCd <= 0 && p.downTimer <= 0 && p.hp <= p.maxHp * 0.50) {
+        c.healCd = 18;
         const h = Math.round(p.maxHp * 0.22);
         p.hp = Math.min(p.maxHp, p.hp + h);
         addFloat(p.x, p.y - 60, `+${h}`, "#4a9c46", 13);
@@ -1038,7 +1075,7 @@
         if (near) {
           c.attackCd = 2.1;
           const a = Math.atan2(near.y - c.y, near.x - c.x);
-          state.projectiles.push({ x: c.x, y: c.y - 26, vx: Math.cos(a) * 340, vy: Math.sin(a) * 340, dmg: 12, life: 0.9, fromPlayer: true, color: "#9ee295" });
+          state.projectiles.push({ x: c.x, y: c.y - 26, vx: Math.cos(a) * 340, vy: Math.sin(a) * 340, dmg: 7, life: 0.9, fromPlayer: true, color: "#9ee295" });
         }
       }
     }
@@ -1059,20 +1096,30 @@
       const d = Math.hypot(p.x - e.x, p.y - e.y);
       if (e.telegraph > 0) {
         e.telegraph -= dt;
-        if (e.telegraph <= 0 && d <= 66 && p.invuln <= 0) {
-          const dmg = Math.max(2, e.atk - Math.round(getDef() * 0.4));
-          p.hp = Math.max(1, p.hp - dmg);
-          p.invuln = 0.5; p.hurtFlash = 0.2;
+        if (e.telegraph <= 0 && d <= 66 && p.invuln <= 0 && p.downTimer <= 0) {
+          const dmg = Math.max(2, e.atk - Math.round(getDef() * 0.3));
+          p.hp = Math.max(0, p.hp - dmg);
+          p.hurtFlash = 0.2;
           window.AUDIO.play("hurt");
           addFloat(p.x, p.y - 62, `-${dmg}`, "#b83b2a", 15);
+          if (p.hp <= 0) {
+            p.downTimer = 1.2;
+            p.dest = null;
+            p.dodgeTimer = 0;
+            p.invuln = 1.5;
+            addLog("力尽きてしまった… 橋の西詰へ戻ります。", "quest");
+            toast("💫 力尽きた… 橋の西詰へ戻ります");
+          } else {
+            p.invuln = 0.5;
+          }
         }
-      } else if (d < 290 && d > 40) {
+      } else if (p.downTimer <= 0 && d < 290 && d > 40) {
         const spd = e.type === "dew_wisp" ? 56 : 64;
         const nx = e.x + ((p.x - e.x) / d) * spd * dt;
         const ny = e.y + ((p.y - e.y) / d) * spd * dt;
         if (!isBlocked(nx, e.y, 14)) e.x = nx;
         if (!isBlocked(e.x, ny, 14)) e.y = ny;
-      } else if (d <= 48 && e.attackCd <= 0) {
+      } else if (p.downTimer <= 0 && d <= 48 && e.attackCd <= 0) {
         e.attackCd = 1.65;
         e.telegraph = 0.36; // Clear visual wind-up ring before damage lands!
       }
@@ -1117,8 +1164,13 @@
     }
 
     let best = null, bestD = 88;
-    if (Math.hypot(c.x - p.x, c.y - p.y) < bestD) {
-      best = { type: "npc", label: c.joined ? `[F] ${c.name}に回復してもらう` : `[F] ${c.name}をPTに誘う`, ref: c };
+    if (p.downTimer <= 0 && Math.hypot(c.x - p.x, c.y - p.y) < bestD) {
+      const npcLabel = !c.joined
+        ? `[F] ${c.name}をPTに誘う`
+        : c.manualHealCd > 0
+          ? `[F] ${c.name}と話す（癒やし ${Math.ceil(c.manualHealCd)}s）`
+          : `[F] ${c.name}に回復してもらう`;
+      best = { type: "npc", label: npcLabel, ref: c };
       bestD = Math.hypot(c.x - p.x, c.y - p.y);
     }
     for (const n of state.gatherNodes) {
@@ -1334,6 +1386,12 @@
     ctx.fillStyle = "rgba(48, 44, 66, 0.30)";
     ctx.beginPath(); ctx.ellipse(p.x + 2, p.y - 1, 20, 7, 0, 0, Math.PI * 2); ctx.fill();
     ctx.translate(p.x, p.y - breathe);
+    if (p.downTimer > 0) {
+      ctx.globalAlpha = 0.55;
+      ctx.rotate(0.32);
+    } else if (p.invuln > 0 && Math.floor(state.combatClock * 14) % 2 === 0) {
+      ctx.globalAlpha = 0.65;
+    }
     if (flip) ctx.scale(-1, 1);
     if (p.attackAnim > 0) ctx.rotate(p.attackAnim * 0.45);
     if (p.hurtFlash > 0) ctx.filter = "brightness(1.5)";
