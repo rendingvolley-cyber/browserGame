@@ -2523,6 +2523,21 @@
         if (!isBlocked(p.x, ny)) p.y = ny;
         updateFacingFromVec(mx, my);
         p.moving = true; p.walkTime += dt * 7.5;
+        // Footstep watercolor dust puff on each heel contact
+        const stepIdx = Math.floor(p.walkTime * 1.15);
+        if (stepIdx !== (p.lastStepIdx || 0)) {
+          p.lastStepIdx = stepIdx;
+          const bOff = p.dir === "w" ? 6 : -6;
+          for (let i = 0; i < 2; i++) {
+            state.particles.push({
+              x: p.x + bOff + (Math.random() - 0.5) * 6,
+              y: p.y - 2 + (Math.random() - 0.5) * 3,
+              vx: -(mx / n) * 22 + (Math.random() - 0.5) * 18,
+              vy: -14 - Math.random() * 14,
+              life: 0.34, maxLife: 0.34, color: "#efe1c2", r: 3.2 + Math.random() * 2.2,
+            });
+          }
+        }
       } else if (p.dest) {
         const dx = p.dest.x - p.x, dy = p.dest.y - p.y;
         const dist = Math.hypot(dx, dy);
@@ -2536,6 +2551,19 @@
           if (bx && by) p.dest = null;
           updateFacingFromVec(ux, uy);
           p.moving = true; p.walkTime += dt * 7.2;
+          const stepIdx = Math.floor(p.walkTime * 1.15);
+          if (stepIdx !== (p.lastStepIdx || 0)) {
+            p.lastStepIdx = stepIdx;
+            for (let i = 0; i < 2; i++) {
+              state.particles.push({
+                x: p.x + (Math.random() - 0.5) * 8,
+                y: p.y - 2 + (Math.random() - 0.5) * 3,
+                vx: -ux * 22 + (Math.random() - 0.5) * 16,
+                vy: -14 - Math.random() * 12,
+                life: 0.32, maxLife: 0.32, color: "#efe1c2", r: 3.0 + Math.random() * 2.0,
+              });
+            }
+          }
         }
       } else {
         p.moving = false;
@@ -3276,12 +3304,12 @@
       doll = assets[heroDef.slashKey];
       isActionPose = true;
     } else if (p.moving && heroDef.walkKeys) {
-      const availWalks = heroDef.walkKeys.map(k => assets[k]).filter(Boolean);
-      if (availWalks.length >= 2) {
-        doll = availWalks[Math.floor(p.walkTime * 1.15) % availWalks.length];
-      } else if (availWalks.length === 1) {
-        doll = Math.sin(p.walkTime * Math.PI) >= 0 ? availWalks[0] : (assets[heroDef.assetKey] || availWalks[0]);
-      }
+      // Alternate idle (passing, feet together) <-> walk (wide stride) for a real step silhouette!
+      // (walk & walk2 PNGs currently share nearly the same forward leg, so cycling them skates.)
+      const strideWave = Math.sin(p.walkTime * 1.15 * Math.PI);
+      const primaryWalk = assets[heroDef.walkKeys[0]];
+      const idleImg = assets[heroDef.assetKey];
+      doll = (strideWave >= 0 && primaryWalk) ? primaryWalk : (idleImg || primaryWalk);
     }
     if (!doll) doll = assets[heroDef.assetKey] || assets.playerNbA || assets.playerNbB || assets.playerDoll;
     // Golden aura ring when Just-Dodge Counter is primed!
@@ -3296,17 +3324,22 @@
       ctx.restore();
     }
     ctx.save();
-    drawGroundContactShadow(p.x, p.y - 1, 18, 6.2, 0.24, 0.44);
+    const stridePhase = p.moving ? (p.walkTime * 1.15 * Math.PI) : 0;
+    const isPassingHigh = p.moving ? (Math.sin(stridePhase) < 0) : false;
+    const walkBob = p.moving ? (isPassingHigh ? Math.abs(Math.sin(stridePhase)) * 5.0 : Math.abs(Math.sin(stridePhase)) * 2.2) : 0;
+    const shScale = p.moving ? (1 - walkBob * 0.035) : 1;
+    drawGroundContactShadow(p.x, p.y - 1, 18 * shScale, 6.2 * shScale, 0.24, 0.44);
 
     if (doll) {
       const h = (doll === assets.playerDoll) ? 82 : heroDef.h;
       const scale = h / doll.height, dw = doll.width * scale;
       const flip = p.dir === "e" || (p.dir !== "w" && p.facing.includes("e"));
       const breathPhase = state.combatClock * 2.4;
-      const hasRealWalk = Boolean(heroDef.walkKeys && heroDef.walkKeys.some(k => assets[k]));
-      const bob = p.moving ? Math.abs(Math.sin(p.walkTime * Math.PI)) * (hasRealWalk ? 2.4 : 3.0) : Math.sin(breathPhase) * 0.9;
-      const tilt = p.moving ? Math.sin(p.walkTime * Math.PI) * (hasRealWalk ? 0.025 : 0.055) : 0;
-      const sy = p.moving ? 1 + Math.cos(p.walkTime * Math.PI * 2) * (hasRealWalk ? 0.015 : 0.025) : 1 + Math.sin(breathPhase) * 0.014;
+      const bob = p.moving ? walkBob : Math.sin(breathPhase) * 0.9;
+      // Forward lean + gentle step rock (remember unflipped source faces LEFT, so -lean tilts into direction!)
+      const lean = p.moving ? -0.055 : 0;
+      const tilt = p.moving ? (lean + Math.sin(stridePhase) * 0.048) : 0;
+      const sy = p.moving ? (1 + (isPassingHigh ? 0.025 : -0.032) * Math.abs(Math.sin(stridePhase))) : (1 + Math.sin(breathPhase) * 0.014);
       const sx = 1 / Math.sqrt(sy);
 
       ctx.save();
@@ -3372,20 +3405,29 @@
   function drawCourier() {
     const cr = state.courier;
     if (!cr || !isInView(cr.x, cr.y, 90)) return;
-    const stride = cr.moving ? Math.sin(cr.walkTime) : 0;
+    const phase = cr.moving ? (cr.walkTime * Math.PI * 0.65) : 0;
+    const stride = cr.moving ? Math.sin(phase) : 0;
+    // Alternate idle (passing, feet together) <-> walk (wide stride) for real walking weight
     const img = cr.moving
-      ? (Math.sin(cr.walkTime) >= 0 ? (assets.courierWalk || assets.courierIdle) : (assets.courierWalk2 || assets.courierIdle))
+      ? (stride >= 0 ? (assets.courierWalk || assets.courierIdle) : assets.courierIdle)
       : assets.courierIdle;
     if (!img) return;
     const h = 92;
     const dw = img.width * (h / img.height);
-    const bob = cr.moving ? Math.abs(stride) * 2.8 : Math.sin(state.combatClock * 2.4) * 1.1;
+    const isPassing = cr.moving && stride < 0;
+    const bob = cr.moving ? Math.abs(stride) * (isPassing ? 4.4 : 2.0) : Math.sin(state.combatClock * 2.4) * 1.1;
+    const shScale = cr.moving ? (1 - bob * 0.032) : 1;
+    const tilt = cr.moving ? (-0.042 + stride * 0.04) : 0;
+    const sy = cr.moving ? (1 + (isPassing ? 0.022 : -0.026) * Math.abs(stride)) : 1;
+    const sx = 1 / Math.sqrt(sy);
     // Source courier faces left; flip horizontally when walking right!
     const flip = cr.dir > 0;
     ctx.save();
-    drawGroundContactShadow(cr.x, cr.y + 1, 16, 5.4, 0.24, 0.44);
+    drawGroundContactShadow(cr.x, cr.y + 1, 16 * shScale, 5.4 * shScale, 0.24, 0.44);
     ctx.translate(cr.x, cr.y - bob);
     if (flip) ctx.scale(-1, 1);
+    ctx.rotate(tilt);
+    ctx.scale(sx, sy);
     ctx.drawImage(img, -dw * 0.5, -h * 0.9688, dw, h);
     ctx.restore();
     if (Math.hypot(cr.x - state.player.x, cr.y - state.player.y) < 230) {
