@@ -255,10 +255,66 @@
     const absMoved = Math.abs(moved);
     hero.moving = absMoved > 0.05;
 
-    // Feet update: STRICTLY locked to world coordinates during stance!
-    // Trigger step ONLY when body actually drifts past the planted foot (zero wall-push stepping!)
+    // Feet update: STRICTLY locked to world coordinates during walk stance!
+    // During skills (charge/thrust/spin), drive authentic planted/pivoting athletic footwork!
     const f0 = hero.feet[0], f1 = hero.feet[1];
-    if (hero.activeSwing === -1) {
+    if (hero.charging) {
+      // Wide low fencing brace: back foot digs behind, front foot plants forward!
+      const w = Math.min(1, hero.chargeT / 0.85);
+      const backTarget = hero.x - hero.facing * (8 + w * 12);
+      const frontTarget = hero.x + hero.facing * (8 + w * 6);
+      f0.wx += (backTarget - f0.wx) * Math.min(1, dt * 14);
+      f1.wx += (frontTarget - f1.wx) * Math.min(1, dt * 14);
+      f0.wy = f1.wy = GROUND_Y;
+      f0.plantedX = f0.wx; f1.plantedX = f1.wx;
+      f0.swing = f1.swing = false;
+      hero.activeSwing = -1;
+    } else if (hero.slashActive && hero.actionKind === "thrust") {
+      // Explosive lunge footwork: front boot slams far ahead, back leg extends straight pushing off!
+      const ch = hero.releaseCharge || 0;
+      const windDur = ch > 0.2 ? 0.05 : 0.11;
+      const strikeEnd = windDur + 0.13 + ch * 0.05;
+      if (hero.slashT < strikeEnd) {
+        const backT = hero.x - hero.facing * (18 + ch * 8);
+        const frontT = hero.x + hero.facing * (18 + ch * 10);
+        f0.wx += (backT - f0.wx) * Math.min(1, dt * 22);
+        f1.wx += (frontT - f1.wx) * Math.min(1, dt * 22);
+        f0.wy = f1.wy = GROUND_Y;
+      } else {
+        const backT = hero.x - hero.facing * 8;
+        const frontT = hero.x + hero.facing * 8;
+        f0.wx += (backT - f0.wx) * Math.min(1, dt * 12);
+        f1.wx += (frontT - f1.wx) * Math.min(1, dt * 12);
+        f0.wy = f1.wy = GROUND_Y;
+      }
+      f0.plantedX = f0.wx; f1.plantedX = f1.wx;
+      f0.swing = f1.swing = false;
+      hero.activeSwing = -1;
+    } else if (hero.slashActive && hero.actionKind === "spin") {
+      // Full-body 360° pivot footwork: feet orbit in 3D ellipse around vertical axis!
+      if (hero.slashT < 0.14) {
+        const bT = hero.x - hero.facing * 13, fT = hero.x + hero.facing * 13;
+        f0.wx += (bT - f0.wx) * Math.min(1, dt * 16);
+        f1.wx += (fT - f1.wx) * Math.min(1, dt * 16);
+        f0.wy = f1.wy = GROUND_Y;
+      } else if (hero.slashT < 0.40) {
+        const p = (hero.slashT - 0.14) / 0.26;
+        const th = p * Math.PI * 2;
+        const rad = 14;
+        f0.wx = hero.x - Math.cos(th) * rad * hero.facing;
+        f1.wx = hero.x + Math.cos(th) * rad * hero.facing;
+        f0.wy = GROUND_Y - Math.max(0, -Math.sin(th)) * 5;
+        f1.wy = GROUND_Y - Math.max(0, Math.sin(th)) * 5;
+      } else {
+        const bT = hero.x - hero.facing * 8, fT = hero.x + hero.facing * 8;
+        f0.wx += (bT - f0.wx) * Math.min(1, dt * 14);
+        f1.wx += (fT - f1.wx) * Math.min(1, dt * 14);
+        f0.wy = f1.wy = GROUND_Y;
+      }
+      f0.plantedX = f0.wx; f1.plantedX = f1.wx;
+      f0.swing = f1.swing = false;
+      hero.activeSwing = -1;
+    } else if (hero.activeSwing === -1) {
       const f = hero.feet[hero.nextSwing];
       const other = hero.feet[1 - hero.nextSwing];
       const drift = Math.abs(f.wx - (hero.x + (hero.nextSwing === 0 ? -4 : 4)));
@@ -285,8 +341,10 @@
         void oTarget;
       }
     }
+    const inAction = hero.charging || (hero.slashActive && (hero.actionKind === "thrust" || hero.actionKind === "spin"));
     for (let i = 0; i < 2; i++) {
       const f = hero.feet[i];
+      if (inAction) continue;
       if (f.swing) {
         f.t += dt / (hero.moving ? 0.16 : 0.13);
         const u = Math.min(1, f.t);
