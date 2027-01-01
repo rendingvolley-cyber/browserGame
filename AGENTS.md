@@ -1,8 +1,6 @@
-# MOSSVALE 開発ルール（統合設計 v1.0）
+# MOSSVALE 開発ルール v2.0
 
-最新の正本は [docs/v1/PRODUCT_VISION.md](docs/v1/PRODUCT_VISION.md) とそこからリンクする6文書です。旧docs直下とplay/ は比較用の旧版として保持。旧Phase番号と統合Phase番号は異なります。
-
-- 統合Phase 0Aから開始し、[工程](docs/v1/DEVELOPMENT_ROADMAP.md) と [品質ゲート](docs/v1/QUALITY_GATE.md) を参照。旧コンセプト画像 docs/art/field-target.png は配色候補のみ、画面品質の承認基準にしない。
+- 現行は feat/prototype-pixel-craft の prototype-pixel/。正本は [全体設計](docs/v1/GAME_BLUEPRINT.md) と [今回の実装範囲](docs/v1/CHAPTER_01.md)。今回の制作量は後者を上限に [工程](docs/v1/DEVELOPMENT_ROADMAP.md) と [品質ゲート](docs/v1/QUALITY_GATE.md) に従う。保存の互換性、既存素材のクレジットを維持。旧配達編・旧美術工程の指示は参照用。
 - 原作の固有素材・名称・UI・地形は複製しない。参考画面の観察と独自の制作素材を区別。
 - 実装前に改善仮説と成功条件を固定。実ブラウザ証跡・入力・ログ・前後比較を取得。独立レビューと人の試遊が未実施なら未検証と記録。自動テストだけで面白さや美術の合格を宣言しない。
 - 原則3回、最大5回の改善。重大不具合の際は既知の安定版を保持して切り分け、テストを削除して合格を演出しない。
@@ -27,6 +25,5 @@
 - 細かな素材ごとのユーザー確認は要求しない。正式ゲートに必要な人の試遊などAI単独で判定できない事項をまとめて提示する。
 
 ## 導入済みエージェントスキル（2027-01-01）
-- 現行作業ブランチ `feat/prototype-2d-watercolor` は **Canvas 2D ハイブリッド水彩版**（`prototype-2d/`・`terrace/`）であり、旧 `main` の Three.js 0.180 ではない。Three.js 専用スキルは未導入。
 - `.agents/skills/`（`skills-lock.json` 管理・Antigravity / Codex 共通）に `awesome-gamedev-agent-skills` からエンジン非依存の13スキルを導入済み: `audio-design`, `camera-systems`, `dialogue-systems`, `game-ai`, `game-feel`, `game-ui-ux`, `game-visuals`, `input-systems`, `level-design`, `performance-optimization`, `rpg`, `save-systems`, `web-game-playtest`。
 - すべてのスキルは本 `AGENTS.md` の品質ゲート・素材制作ルール・追加課金なし方針に従属する。Muse 納品は **Google Drive 非共有フォルダ `MOSSVALE`**（`1KWkQ3RnTMZhiMJoBpHlwKrU_Zn-FNCc1`）へ ZIP で受け渡し、`gdrive` CLI で直接取得する（GitHub push 承認カードは発生させない）。
