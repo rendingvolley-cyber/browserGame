@@ -1,6 +1,6 @@
 {
   "cell": 192,
-  "cols": 16,
+  "cols": 25,
   "rows": 8,
   "dirs": [
     "S",
@@ -13,27 +13,27 @@
     "SW"
   ],
   "anchorX": 0.5,
-  "anchorY": 0.849,
+  "anchorY": 0.7812,
   "clips": {
     "idle": {
       "startCol": 0,
-      "count": 2
+      "count": 3
     },
     "walk": {
-      "startCol": 2,
-      "count": 4
+      "startCol": 3,
+      "count": 6
     },
     "slash": {
-      "startCol": 6,
-      "count": 3
+      "startCol": 9,
+      "count": 5
     },
     "thrust": {
-      "startCol": 9,
-      "count": 3
+      "startCol": 14,
+      "count": 5
     },
     "spin": {
-      "startCol": 12,
-      "count": 4
+      "startCol": 19,
+      "count": 6
     }
   }
 }
