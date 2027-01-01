@@ -146,7 +146,7 @@
         { key: "herb", label: "川辺の露草を採取", cur: 0, req: 2 },
       ], done: false, rewardGold: 90, rewardXp: 45 },
       { id: "windmill", title: "風車の異変", objectives: [
-        { key: "boss", label: "大苔スライムを浄化", cur: 0, req: 1 },
+        { key: "boss", label: "大苔スライムを倒す", cur: 0, req: 1 },
       ], done: false, rewardGold: 160, rewardXp: 70, rewardCopper: 3 },
       { id: "chest", title: "風車小屋の忘れ物", objectives: [
         { key: "chest", label: "古い宝箱を見つける", cur: 0, req: 1 },
@@ -1557,7 +1557,7 @@
     const p = state.player;
     ui.modalTitle.textContent = "持ち物・精霊カード";
     const cardsHtml = p.cardsOwned.length === 0
-      ? `<p style="color:#847262;">まだカードを持っていません。橋の東のスライムや露ボタルを浄化するとドロップすることがあります。</p>`
+      ? `<p style="color:#847262;">まだカードを持っていません。橋の東のスライムや露ボタルを倒すとドロップすることがあります。</p>`
       : `<div class="bag-grid">${p.cardsOwned.map(cid => {
           const d = CARD_DEFS[cid];
           const eq = p.equippedCards.includes(cid);
@@ -1903,7 +1903,7 @@
     const isBoss = e.type === "giant_slime";
     e.dead = true; e.respawn = isBoss ? 45 : 12; e.telegraph = 0;
     window.AUDIO.play("purify");
-    addFloat(e.x, enemyHitCenterY(e) - (isBoss ? 98 : 38), "浄化!", "#4d8a3c", isBoss ? 18 : 15);
+    addFloat(e.x, enemyHitCenterY(e) - (isBoss ? 98 : 38), "撃破!", "#4d8a3c", isBoss ? 18 : 15);
     for (let i = 0; i < (isBoss ? 28 : 18); i++) {
       const a = Math.random() * Math.PI * 2;
       state.particles.push({
@@ -1945,7 +1945,7 @@
             });
           }
           addLog("古石門の霧が晴れ、癒やしの泉が蘇りました！近づくと HP・MP が回復します。", "quest");
-          toast("✨ 古石門が浄化され、癒やしの泉が蘇りました！", "rare");
+          toast("✨ 古石門が解放され、癒やしの泉が使えるようになりました！", "rare");
         }
       }
     } else {
@@ -2086,7 +2086,7 @@
         state.enemies.find(e => e.type === "giant_slime")?.dead
       );
       if (!bossDefeated) {
-        const msg = "大苔スライムを浄化すると道が開きそうです";
+        const msg = "大苔スライムを倒すと道が開きそうです";
         addLog(`東の立て札：${msg}`, "quest");
         toast(`🚧 ${msg}`);
       } else {
@@ -2098,7 +2098,7 @@
           window.AUDIO.play("heal");
           spawnRipple(1960, 1316, "#86f2e2", 120);
           addFloat(state.player.x, state.player.y - 54, "全回復!", "#2f9f92", 15);
-          addLog("浄化された古石門の泉で HP・MP が全回復しました。", "quest");
+          addLog("古石門の癒やしの泉で HP・MP が全回復しました。", "quest");
           toast("✨ 癒やしの泉で全回復！");
         } else {
           const msg = "陽だまりの草原（標準狩場）は準備中。泉はいつでも全回復できます。";
