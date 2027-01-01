@@ -4269,6 +4269,10 @@
       for (const r of state.raindrops) { ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - r.len * 0.22, r.y + r.len); }
       ctx.stroke(); ctx.restore();
     }
+    if (USE_TERRACE) {
+      drawExitSignifiers();
+      drawMinimap();
+    }
     if (paperPattern) {
       ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.globalAlpha = 0.22;
       ctx.fillStyle = paperPattern; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore();
@@ -4276,6 +4280,129 @@
     const vig = ctx.createRadialGradient(HALF_W, VIEW_H * 0.48, VIEW_H * 0.36, HALF_W, HALF_H, VIEW_W * 0.68);
     vig.addColorStop(0, "rgba(0,0,0,0)"); vig.addColorStop(1, "rgba(52, 42, 32, 0.20)");
     ctx.fillStyle = vig; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.restore();
+  }
+
+  function drawExitSignifiers() {
+    const exits = [
+      { x: 1098, y: 1126, text: "↑ 北尾根" },
+      { x: 1064, y: 1528, text: "↓ 南の狩場" },
+      { x: 405,  y: 1472, text: "← 西の庭" },
+      { x: 1546, y: 1352, text: "→ 東の古石門" },
+      // Return signifiers inside outer wings so players always know the way back!
+      { x: 1098, y: 980,  text: "↓ 中央広場" },
+      { x: 1064, y: 1690, text: "↑ 中央広場" },
+      { x: 240,  y: 1468, text: "→ 中央広場" },
+      { x: 1640, y: 1352, text: "← 中央広場" },
+    ];
+    ctx.save();
+    ctx.font = "bold 11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const pulse = 0.72 + Math.sin(state.combatClock * 2.6) * 0.16;
+    for (const ex of exits) {
+      if (!isInView(ex.x, ex.y, -24)) continue;
+      // Only show exit pill when player is somewhat near it OR on current screen, fading gently when standing on top
+      const d = Math.hypot(ex.x - state.player.x, ex.y - state.player.y);
+      const sx = ex.x - state.cam.x + HALF_W;
+      const sy = ex.y - state.cam.y + HALF_H;
+      const a = Math.min(0.86, Math.max(0.28, (d - 42) / 110)) * pulse;
+      if (a <= 0.05) continue;
+      const tw = ctx.measureText(ex.text).width + 14;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = "rgba(251, 246, 234, 0.80)";
+      ctx.strokeStyle = "rgba(82, 60, 38, 0.62)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(sx - tw * 0.5, sy - 11, tw, 22, 11);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#3b2c1e";
+      ctx.fillText(ex.text, sx, sy + 0.5);
+    }
+    ctx.restore();
+  }
+
+  function drawMinimap() {
+    if (display.compact) return;
+    const mw = 138, mh = 104;
+    const mx = VIEW_W - mw - 12;
+    const my = VIEW_H - mh - 46; // Sits neatly above bottom-right ATK/DEF pill
+    ctx.save();
+    ctx.fillStyle = "rgba(251, 246, 234, 0.64)";
+    ctx.strokeStyle = "rgba(52, 41, 33, 0.48)";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.roundRect(mx, my, mw, mh, 7); ctx.fill(); ctx.stroke();
+
+    // Map entire 5-plate cross bounds cleanly into minimap interior
+    const padX = 10, padY = 14;
+    const minWX = -757, maxWX = 2400, minWY = 520, maxWY = 2217;
+    const sc = Math.min((mw - padX * 2) / (maxWX - minWX), (mh - padY * 2) / (maxWY - minWY));
+    const ox = mx + (mw - (maxWX - minWX) * sc) * 0.5;
+    const oy = my + (mh - (maxWY - minWY) * sc) * 0.5 + 3;
+    const toMX = (wx) => ox + (wx - minWX) * sc;
+    const toMY = (wy) => oy + (wy - minWY) * sc;
+
+    // Tiny header
+    ctx.font = "bold 9px sans-serif";
+    ctx.fillStyle = "rgba(52, 41, 33, 0.78)";
+    ctx.textAlign = "left";
+    ctx.fillText("MAP", mx + 7, my + 10);
+
+    // Draw 5 connected cross plates as soft watercolor zones
+    const rooms = [
+      { label: "北", x: 310,  y: 520,  w: 1280, h: 720, fill: "rgba(136, 168, 112, 0.55)" },
+      { label: "南", x: 310,  y: 1497, w: 1280, h: 720, fill: "rgba(122, 166, 146, 0.55)" },
+      { label: "西", x: -757, y: 990,  w: 1280, h: 720, fill: "rgba(182, 162, 112, 0.55)" },
+      { label: "東", x: 1120, y: 990,  w: 1280, h: 720, fill: "rgba(128, 178, 168, 0.55)" },
+      { label: "F",  x: 310,  y: 990,  w: 1280, h: 720, fill: "rgba(218, 192, 128, 0.72)" },
+    ];
+    for (const r of rooms) {
+      const rx = toMX(r.x), ry = toMY(r.y), rw = r.w * sc, rh = r.h * sc;
+      ctx.fillStyle = r.fill;
+      ctx.strokeStyle = "rgba(68, 52, 36, 0.42)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(rx, ry, rw, rh, 2.5); ctx.fill(); ctx.stroke();
+    }
+    // Zone letters
+    ctx.font = "bold 8.5px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(52, 41, 33, 0.72)";
+    ctx.fillText("N", toMX(950), toMY(750));
+    ctx.fillText("S", toMX(950), toMY(1950));
+    ctx.fillText("A", toMX(-220), toMY(1350));
+    ctx.fillText("F", toMX(950), toMY(1350));
+
+    // East shrine / Boss marker
+    const boss = state.enemies.find(e => e.type === "giant_slime");
+    const shrineDone = Boolean(state.quests.find(q => q.id === "windmill")?.done);
+    if (boss && !boss.dead) {
+      ctx.fillStyle = "#d44b2c";
+      ctx.beginPath(); ctx.arc(toMX(boss.x), toMY(boss.y), 3.4, 0, Math.PI * 2); ctx.fill();
+    } else if (shrineDone) {
+      ctx.fillStyle = "#2bb8a8";
+      ctx.beginPath(); ctx.arc(toMX(1960), toMY(1316), 3.4, 0, Math.PI * 2); ctx.fill();
+    }
+    // Delivery quest '!' dot on courier
+    const dq = state.quests.find(q => q.id === "delivery");
+    const pObj = dq?.objectives?.find(o => o.key === "pickup");
+    if (state.courier && dq && !dq.done && pObj && pObj.cur < 1) {
+      ctx.fillStyle = "#f0bc2e";
+      ctx.strokeStyle = "#4d2f0e";
+      ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.arc(toMX(state.courier.x), toMY(state.courier.y), 2.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    // Current camera frame rectangle
+    ctx.strokeStyle = "rgba(255, 250, 232, 0.78)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(toMX(state.cam.x - HALF_W), toMY(state.cam.y - HALF_H), VIEW_W * sc, VIEW_H * sc);
+    // Live player dot (pulsing crimson-gold)
+    const pr = 3.2 + Math.sin(state.combatClock * 5) * 0.6;
+    ctx.fillStyle = "#c83c2a";
+    ctx.strokeStyle = "#fff8e8";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(toMX(state.player.x), toMY(state.player.y), pr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
 
