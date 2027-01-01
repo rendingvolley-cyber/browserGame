@@ -2834,13 +2834,8 @@
         bestD = dc;
       }
     }
-    if (p.downTimer <= 0 && Math.hypot(c.x - p.x, c.y - p.y) < bestD) {
-      const npcLabel = !c.joined
-        ? `[F] ${c.name}をPTに誘う`
-        : c.manualHealCd > 0
-          ? `[F] ${c.name}と話す（癒やし ${Math.ceil(c.manualHealCd)}s）`
-          : `[F] ${c.name}に回復してもらう`;
-      best = { type: "npc", label: npcLabel, ref: c };
+    if (p.downTimer <= 0 && !c.joined && Math.hypot(c.x - p.x, c.y - p.y) < bestD) {
+      best = { type: "npc", label: `[F] ${c.name}をPTに誘う`, ref: c };
       bestD = Math.hypot(c.x - p.x, c.y - p.y);
     }
     for (const n of state.gatherNodes) {
@@ -2921,7 +2916,7 @@
       ui.targetName.textContent = tEnemy.name; ui.targetLv.textContent = `Lv.${tEnemy.lv}`;
       ui.targetHpWrap.classList.remove("hidden");
       ui.targetHpFill.style.width = `${Math.max(0, (tEnemy.hp / tEnemy.maxHp) * 100)}%`;
-    } else if (Math.hypot(state.companion.x - p.x, state.companion.y - p.y) < 280) {
+    } else if (!state.companion.joined && Math.hypot(state.companion.x - p.x, state.companion.y - p.y) < 280) {
       ui.target.classList.remove("hidden");
       ui.targetName.textContent = state.companion.title; ui.targetLv.textContent = `Lv.${state.companion.lv}`;
       ui.targetHpWrap.classList.add("hidden");
