@@ -257,6 +257,11 @@
   }
 
   function toast(text, kind = "") {
+    if (!ui.toasts) return;
+    // Deduplicate identical active toasts so rapid [F] presses never stack duplicates
+    const existing = Array.from(ui.toasts.children).find(n => n.textContent === text);
+    if (existing) existing.remove();
+    while (ui.toasts.children.length >= 3) ui.toasts.firstChild.remove();
     const el = document.createElement("div");
     el.className = "toast " + kind;
     el.textContent = text;
@@ -2859,7 +2864,11 @@
       }
       const dGate = Math.hypot(GATE_PREVIEW.x - p.x, GATE_PREVIEW.y - p.y);
       if (dGate <= GATE_PREVIEW.radius && dGate < bestD) {
-        best = { type: "gate", label: "[F] 道の先を見る" };
+        const dq = state.quests.find(q => q.id === "delivery");
+        const pObj = dq?.objectives?.find(o => o.key === "pickup");
+        const dObj = dq?.objectives?.find(o => o.key === "deliver");
+        const carryingParcel = dq && !dq.done && pObj && pObj.cur >= 1 && dObj && dObj.cur < 1;
+        best = { type: "gate", label: carryingParcel ? "[F] 荷物を届ける" : "[F] 道の先を見る" };
         bestD = dGate;
       }
     }
@@ -3468,11 +3477,11 @@
     }
     ctx.fillStyle = fillGrad;
     ctx.beginPath(); ctx.arc(tc.x, tc.y, r, 0, Math.PI * 2); ctx.fill();
-    // Subtle dark crimson-amber ground rim for strong figure-ground contrast on ochre dirt
+    // Deep crimson-sepia outer ink rim so hitbox perimeter pops cleanly even on bright ochre dirt
     ctx.strokeStyle = isHeavy
-      ? `rgba(170, 32, 18, ${(0.56 + urgent * 0.28).toFixed(3)})`
-      : `rgba(178, 44, 24, ${(0.44 + urgent * 0.24).toFixed(3)})`;
-    ctx.lineWidth = isHeavy ? 2.4 : 1.8;
+      ? `rgba(116, 18, 12, ${(0.76 + urgent * 0.22).toFixed(3)})`
+      : `rgba(132, 26, 16, ${(0.68 + urgent * 0.24).toFixed(3)})`;
+    ctx.lineWidth = isHeavy ? 3.2 : 2.5;
     ctx.beginPath(); ctx.arc(tc.x, tc.y, r, 0, Math.PI * 2); ctx.stroke();
 
     // Soft additive luminous charge expanding toward exact hitbox edge r

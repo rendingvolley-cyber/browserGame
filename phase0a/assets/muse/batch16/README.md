@@ -6,7 +6,7 @@
 
 | ファイル名 | 寸法 | 形式 | bytes | SHA-256 | 備考 |
 |---|---|---|---|---|---|
-| `terrace05_bg_south.webp` | 1920×1080 | RGB 不透明 WebP | 959,818 | `2001b8165adcaa5f687b138e92a46a8d198c8079a77bad3cc764147eea70cd11` | 案B採用。上端320px = `terrace04a_bg_a.webp` 下端320px（`mean_diff=1.96`, `max=18`） |
+| `terrace05_bg_south.webp` | 1920×1080 | RGB 不透明 WebP | — | `b0c4aa2c3b2cbf6c378f945e94dacf28f52b27a4da822e9a4813799f1f5afc86` | 案B採用後、LunaMax R3 指摘の `y=320px` 水平水景段差をガウス色整合ブレンドで緩和（`jump 23.67 → 11.73`） |
 | `courier_npc_idle.webp` | 512×512 | RGBA 透過 WebP | 35,896 | `e72e36c2425fca373ea77737e1dacb2eff94218c95802aa5ec85939bfa829152` | 配達人立ち姿、`anchorY=0.9688` |
 | `courier_npc_walk.webp` | 512×512 | RGBA 透過 WebP | 38,150 | `de3de3cb1e96bf4e75b4c0c6dd1433aa896c239b21c467986cee4de0bb9e78b0` | 配達人歩行、`anchorY=0.9688` |
 | `courier_npc_walk2.webp` | 512×512 | RGBA 透過 WebP | 37,946 | `b3d4327cfa99284c6859beeae9f0cdc90aea9ba11aca7ee15d5cfb186e988869` | `courier_npc_walk2_fix.zip` 採用（腕振り・ブーツ返り・鞄押さえ修正済、`anchorY=0.9688`） |
