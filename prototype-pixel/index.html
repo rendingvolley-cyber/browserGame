@@ -3,16 +3,15 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>MOSSVALE — Pixel RPG Prototype (Heron Mill)</title>
+<title>MOSSVALE — 水門に風が戻るまで (Pixel RPG)</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='6' width='20' height='20' fill='%235a9a62'/%3E%3C/svg%3E" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; background: #1a1520; overflow: hidden; font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif; color: #f6eedc; }
   canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
-  /* Ultra-compact <= 5% HUD (Astra M1 spec) */
   .hud-tl {
     position: fixed; top: 8px; left: 8px;
-    background: rgba(28, 20, 32, 0.72); border: 1px solid rgba(255, 226, 170, 0.36);
+    background: rgba(24, 16, 28, 0.78); border: 1px solid rgba(255, 226, 170, 0.36);
     border-radius: 6px; padding: 4px 8px; display: flex; align-items: center; gap: 7px;
     font-size: 11px; backdrop-filter: blur(3px);
   }
@@ -26,26 +25,42 @@
   .pip.dg { background: #f8f0dc; }
   .menu-btn {
     position: fixed; top: 8px; right: 8px;
-    background: rgba(28, 20, 32, 0.72); border: 1px solid rgba(255, 226, 170, 0.36);
+    background: rgba(24, 16, 28, 0.78); border: 1px solid rgba(255, 226, 170, 0.36);
     color: #f6eedc; border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
     backdrop-filter: blur(3px);
   }
   .menu-panel {
     position: fixed; top: 38px; right: 8px; display: none; flex-direction: column; gap: 6px;
-    background: rgba(26, 18, 30, 0.90); border: 1px solid rgba(255, 226, 170, 0.42);
-    border-radius: 8px; padding: 9px 11px; font-size: 11.5px; min-width: 196px; backdrop-filter: blur(6px);
+    background: rgba(24, 16, 28, 0.94); border: 1px solid rgba(255, 226, 170, 0.42);
+    border-radius: 8px; padding: 9px 11px; font-size: 11px; min-width: 222px; backdrop-filter: blur(6px);
   }
   .menu-panel.open { display: flex; }
   .menu-row { display: flex; gap: 4px; align-items: center; justify-content: space-between; }
   .menu-row button {
-    border: 1px solid rgba(255,226,170,0.28); background: rgba(255,255,255,0.06); color: #f6eedc;
-    border-radius: 4px; padding: 2px 7px; font: inherit; font-size: 11px; cursor: pointer; font-weight: 700;
+    border: 1px solid rgba(255,226,170,0.28); background: rgba(255,255,255,0.08); color: #f6eedc;
+    border-radius: 4px; padding: 2px 7px; font: inherit; font-size: 10.5px; cursor: pointer; font-weight: 700;
   }
   .menu-row button[aria-pressed=true] { background: #f4cc72; color: #2a1d26; }
+  .menu-row button:disabled { opacity: 0.45; cursor: default; }
+  .pause-overlay {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(14, 10, 18, 0.56); backdrop-filter: blur(3px); z-index: 20;
+  }
+  .pause-overlay.open { display: flex; }
+  .pause-card {
+    background: rgba(26, 18, 30, 0.96); border: 1.5px solid rgba(255, 226, 170, 0.50);
+    border-radius: 10px; padding: 16px 22px; min-width: 260px; text-align: center; line-height: 1.65;
+  }
+  .pause-card h2 { font-size: 15px; color: #ffe278; margin-bottom: 4px; }
+  .pause-card p { font-size: 11.5px; color: #e8dec8; margin-bottom: 10px; }
+  .pause-card button {
+    background: #f4cc72; color: #2a1d26; border: 0; border-radius: 6px; padding: 5px 14px;
+    font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; margin: 0 4px;
+  }
   .toast {
-    position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
-    background: rgba(26, 18, 30, 0.80); border: 1px solid rgba(255, 226, 170, 0.38);
-    border-radius: 999px; padding: 2px 10px; font-size: 11px; color: #ffe89a; display: none;
+    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+    background: rgba(24, 16, 28, 0.88); border: 1px solid rgba(255, 226, 170, 0.42);
+    border-radius: 999px; padding: 3px 12px; font-size: 11px; color: #ffe89a; display: none; white-space: nowrap;
   }
   .keys {
     position: fixed; bottom: 7px; left: 50%; transform: translateX(-50%);
@@ -69,8 +84,22 @@
 </div>
 <button class="menu-btn" id="btn-menu" aria-expanded="false">メニュー</button>
 <div class="menu-panel" id="menu-panel">
+  <div class="menu-row"><span>場所</span><strong id="area-txt">水車村</strong></div>
   <div class="menu-row"><span>所持 / 討伐</span><strong id="stats">0G / 0体</strong></div>
   <div class="menu-row"><span>XP / ATK</span><strong id="stats2">0/80 · 24</strong></div>
+  <div class="menu-row"><span>装具</span><strong id="relic-txt">なし</strong></div>
+  <div class="menu-row"><span>ルート</span>
+    <div>
+      <button id="btn-route-canal" aria-pressed="true">水路(鈴)</button>
+      <button id="btn-route-ridge" aria-pressed="false">尾根(留)</button>
+    </div>
+  </div>
+  <div class="menu-row"><span>工房強化(30G)</span>
+    <div>
+      <button id="btn-up-reach">間合い</button>
+      <button id="btn-up-hp">HP+10</button>
+    </div>
+  </div>
   <div class="menu-row"><span>時間</span>
     <div>
       <button data-mood="morning" aria-pressed="true">朝</button>
@@ -88,15 +117,30 @@
       <button id="btn-zoom">拡大</button>
     </div>
   </div>
-  <div class="menu-row"><span>進行</span><button id="btn-reset">最初から</button></div>
+  <div class="menu-row"><span>保存</span>
+    <div>
+      <button id="btn-export">JSON</button>
+      <button id="btn-pause">停止</button>
+      <button id="btn-reset">初期化</button>
+    </div>
+  </div>
+</div>
+<div class="pause-overlay" id="pause-overlay">
+  <div class="pause-card">
+    <h2>一時停止</h2>
+    <p id="pause-reason">ポーズ中</p>
+    <p id="pause-summary" style="font-size:10.5px;color:#ffe29a"></p>
+    <button id="btn-resume">再開</button>
+    <button id="btn-pause-export" style="background:#463850;color:#f6eedc">JSON保存</button>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
-<div class="keys" id="keys">[WASD/矢印] 移動　[1] 斬　[2] 回転　[3長押し] 突　[Space] 回避　[Q/C] 装備</div>
+<div class="keys" id="keys">[WASD/矢印] 移動　[1] 斬　[2] 回転　[3長押し] 突　[Space] 回避　[E] 会話/移動　[P] 停止</div>
 
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js';
-import { PixelCombat } from './combat.js';
+import { PixelCombat, AREAS, RELICS } from './combat.js';
 import { CharacterRoster } from './character-composer.js';
 
 const view = document.getElementById('view');
@@ -104,20 +148,24 @@ const out = view.getContext('2d');
 const Q = new URLSearchParams(location.search);
 
 const S = { mood: Q.get('mood') ?? 'morning', from: null, since: 0, zoom: +(Q.get('zoom') ?? 0), x: 0, y: 0, T: 0 };
-const FADE = 2.4;
+const FADE = 1.6;
 const keys = new Set();
 let scene = null, walker = null, combat = null, roster = null, canvas = null, g = null, second = null, last = 0;
 let padPrev = { slash: false, spin: false, thrust: false, dodge: false };
+let activePadIdx = null;
 const frameTimes = [];
 
 function setMoodBtns() {
   document.querySelectorAll('[data-mood]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mood === S.mood));
 }
-async function light(m) {
-  if (!scene || m === S.mood || S.from) return;
+async function light(m, instant = false) {
+  if (!scene || !scene.meta.moods.includes(m)) return;
   await scene.light(m);
+  if (instant) { S.mood = m; S.from = null; setMoodBtns(); return; }
+  if (m === S.mood || S.from) return;
   S.from = S.mood; S.mood = m; S.since = S.T; setMoodBtns();
 }
+
 let jobIdx = 0;
 const JOBS = [
   { id: 'courier', name: '配達人', walk: './chars/courier_walk.png', sit: './chars/courier_sit.png' },
@@ -130,6 +178,7 @@ async function setJob(idx) {
   if (!jobCache.has(jb.id)) {
     const loadImg = async (u) => createImageBitmap(await (await fetch(u)).blob());
     const [w, s] = await Promise.all([loadImg(jb.walk), loadImg(jb.sit)]);
+    w.__isKnight = jb.id === 'knight';
     jobCache.set(jb.id, { w, s });
   }
   const { w, s } = jobCache.get(jb.id);
@@ -139,41 +188,81 @@ async function setJob(idx) {
 }
 function syncMenuLabels() {
   if (!combat) return;
+  document.getElementById('area-txt').textContent = combat.area.name;
+  document.getElementById('relic-txt').textContent = combat.activeRelic ? RELICS[combat.activeRelic].name : 'なし';
+  document.getElementById('btn-route-canal').setAttribute('aria-pressed', combat.route === 'canal');
+  document.getElementById('btn-route-ridge').setAttribute('aria-pressed', combat.route === 'ridge');
+  document.getElementById('btn-up-reach').disabled = combat.upgrades.reach;
+  document.getElementById('btn-up-hp').disabled = combat.upgrades.hp;
   document.getElementById('btn-job').textContent = JOBS[jobIdx].name;
   document.getElementById('btn-weapon').textContent = combat.weapon.name;
   document.getElementById('btn-cape').textContent = combat.cape.name;
 }
+function syncPauseUI() {
+  const open = Boolean(combat?.paused);
+  document.getElementById('pause-overlay').classList.toggle('open', open);
+  if (open) {
+    document.getElementById('pause-reason').textContent = combat.pauseReason || 'ポーズ中';
+    document.getElementById('pause-summary').textContent = `前回: ${combat.lastSummary}`;
+  }
+}
+function triggerPause(flag, reason = 'ポーズ中') {
+  if (!combat) return;
+  combat.setPaused(flag, reason);
+  if (flag) { keys.clear(); combat.saveNow(); }
+  syncPauseUI();
+}
+function downloadJson() {
+  if (!combat) return;
+  const blob = new Blob([combat.exportJson()], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'mossvale_save_v2.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function tryInteract() {
+  if (!combat || combat.paused) return;
+  if (combat.areaId === 'heron_mill' && roster) {
+    const npc = roster.nearNpc(walker.p, 2.0);
+    if (npc) { combat.interactNpc(npc); syncMenuLabels(); return; }
+  }
+  const pe = combat.area.portalEast, pw = combat.area.portalWest;
+  if (pe && Math.hypot(walker.p[0] - pe[0], walker.p[1] - pe[1]) < 1.35) {
+    if (combat.areaId === 'heron_mill') combat.enterArea('canal_ridge', 'west');
+    else if (combat.areaId === 'canal_ridge') combat.enterArea('sluice_gate', 'west');
+    syncMenuLabels(); return;
+  }
+  if (pw && Math.hypot(walker.p[0] - pw[0], walker.p[1] - pw[1]) < 1.35) {
+    if (combat.areaId === 'canal_ridge') combat.enterArea('heron_mill', 'east');
+    else if (combat.areaId === 'sluice_gate') combat.enterArea(combat.questStage === 'boss_down' ? 'heron_mill' : 'canal_ridge', 'east');
+    syncMenuLabels();
+  }
+}
 
 const menuBtn = document.getElementById('btn-menu');
 const menuPanel = document.getElementById('menu-panel');
-menuBtn.onclick = () => {
-  const open = menuPanel.classList.toggle('open');
-  menuBtn.setAttribute('aria-expanded', open);
-};
+menuBtn.onclick = () => { const open = menuPanel.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', open); };
 document.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => light(b.dataset.mood));
+document.getElementById('btn-route-canal').onclick = () => { if (!combat) return; combat.route = 'canal'; syncMenuLabels(); combat.notify('水路ルート（報酬: 渡り鈴）'); combat.saveNow(); };
+document.getElementById('btn-route-ridge').onclick = () => { if (!combat) return; combat.route = 'ridge'; syncMenuLabels(); combat.notify('尾根ルート（報酬: 留め金）'); combat.saveNow(); };
+document.getElementById('btn-up-reach').onclick = () => { if (!combat) return; combat.buyUpgrade('reach'); syncMenuLabels(); };
+document.getElementById('btn-up-hp').onclick = () => { if (!combat) return; combat.buyUpgrade('hp'); syncMenuLabels(); };
 document.getElementById('btn-job').onclick = () => { if (combat) setJob(jobIdx + 1); };
 document.getElementById('btn-weapon').onclick = () => { if (!combat) return; combat.setWeapon(combat.weaponIdx + 1); syncMenuLabels(); };
 document.getElementById('btn-cape').onclick = () => { if (!combat) return; combat.setCape(combat.capeIdx + 1); syncMenuLabels(); };
 document.getElementById('btn-pop').onclick = (e) => {
-  if (!combat) return;
-  combat.showPopups = !combat.showPopups;
-  e.target.textContent = combat.showPopups ? '数値ON' : '数値OFF';
-  e.target.setAttribute('aria-pressed', combat.showPopups);
+  if (!combat) return; combat.showPopups = !combat.showPopups;
+  e.target.textContent = combat.showPopups ? '数値ON' : '数値OFF'; e.target.setAttribute('aria-pressed', combat.showPopups);
 };
-document.getElementById('btn-mute').onclick = (e) => {
-  if (!combat) return;
-  combat.sfx.muted = !combat.sfx.muted;
-  e.target.textContent = combat.sfx.muted ? '音OFF' : '音ON';
-};
+document.getElementById('btn-mute').onclick = (e) => { if (!combat) return; combat.sfx.muted = !combat.sfx.muted; e.target.textContent = combat.sfx.muted ? '音OFF' : '音ON'; };
 document.getElementById('btn-zoom').onclick = () => {
   const fit = Math.min(view.width / scene.w, view.height / scene.h);
   S.zoom = !S.zoom ? Math.min(4, Math.ceil(fit) + (Math.ceil(fit) <= fit + 0.1 ? 1 : 0)) : (S.zoom >= 4 ? 0 : S.zoom + 1);
 };
-document.getElementById('btn-reset').onclick = () => {
-  if (!combat) return;
-  combat.clearSave();
-  syncMenuLabels();
-};
+document.getElementById('btn-export').onclick = downloadJson;
+document.getElementById('btn-pause').onclick = () => triggerPause(true, '手動一時停止');
+document.getElementById('btn-resume').onclick = () => triggerPause(false);
+document.getElementById('btn-pause-export').onclick = downloadJson;
+document.getElementById('btn-reset').onclick = () => { if (!combat) return; combat.clearSave(); syncMenuLabels(); };
 
 async function boot() {
   scene = await Scene.load('./live/heron_mill/');
@@ -182,7 +271,7 @@ async function boot() {
   canvas = new OffscreenCanvas(scene.w, scene.h); g = canvas.getContext('2d');
   second = new OffscreenCanvas(scene.w, scene.h).getContext('2d');
   walker = await Walker.load('./live/heron_mill/walk/', { walk: './hero_walk.png', sit: './hero_sit.png' });
-  combat = new PixelCombat(walker);
+  combat = new PixelCombat(walker, (mood, instant) => light(mood, instant));
   await combat.loadSprites();
   roster = await CharacterRoster.load(walker, './characters.json');
   [S.x, S.y] = walker.px(walker.p);
@@ -191,30 +280,34 @@ async function boot() {
   window.__PIXEL_RPG__ = {
     getState: () => {
       const s = [...frameTimes].sort((a, b) => a - b);
-      const p50 = s.length ? s[Math.floor(s.length * 0.5)] : 0;
-      const p95 = s.length ? s[Math.floor(s.length * 0.95)] : 0;
       return {
-        mood: S.mood, p: [...walker.p], heroPx: walker.px(walker.p), dir: walker.dir,
+        mood: S.mood, areaId: combat.areaId, questStage: combat.questStage, route: combat.route,
+        relic: combat.activeRelic, upgrades: { ...combat.upgrades }, paused: combat.paused,
+        p: [...walker.p], heroPx: walker.px(walker.p), dir: walker.dir,
         hp: combat.hp, maxHp: combat.maxHp, lv: combat.lv, atk: combat.atk, gold: combat.gold, kills: combat.kills,
         weapon: combat.weapon.id, cape: combat.cape.id, levelUpFx: combat.levelUpFx,
         cooldowns: { ...combat.cooldowns },
-        frameMs: { p50: Number(p50.toFixed(2)), p95: Number(p95.toFixed(2)) },
+        frameMs: { p50: Number((s[Math.floor(s.length * 0.5)] || 0).toFixed(2)), p95: Number((s[Math.floor(s.length * 0.95)] || 0).toFixed(2)) },
         enemiesAlive: combat.enemies.filter(e => !e.dead).length,
         npcs: roster ? roster.npcs.map(n => ({ id: n.id, name: n.name, px: walker.px(n.p) })) : [],
         enemies: combat.enemies.map(e => ({ id: e.id, kind: e.kind, boss: e.boss, hp: e.hp, dead: e.dead, p: [e.x, e.y, e.z], px: walker.px([e.x, e.y, e.z]) })),
         action: combat.action?.kind || (combat.charging ? 'charge' : 'idle'),
       };
     },
-    light,
-    grantXp: (n) => combat.grantXp(n),
+    light, grantXp: (n) => combat.grantXp(n),
     setWeapon: (i) => { combat.setWeapon(i); syncMenuLabels(); },
     setCape: (i) => { combat.setCape(i); syncMenuLabels(); },
     setJob: (i) => setJob(i),
+    interactNpcId: (id) => { const n = roster?.npcs.find(x => x.id === id); if (n) { combat.interactNpc(n); syncMenuLabels(); } },
+    enterArea: (id, fromDir = 'west') => { combat.enterArea(id, fromDir); syncMenuLabels(); },
+    buyUpgrade: (k) => { const ok = combat.buyUpgrade(k); syncMenuLabels(); return ok; },
+    pause: (flag, reason) => triggerPause(flag, reason),
+    exportJson: () => combat.exportJson(),
+    importJson: (raw) => { const ok = combat.importJson(raw); syncMenuLabels(); return ok; },
     resetExpedition: () => { combat.clearSave(true); syncMenuLabels(); },
     getHudAreaPct: () => {
       const rects = ['hud-tl', 'btn-menu', 'keys'].map(id => document.getElementById(id).getBoundingClientRect());
-      const area = rects.reduce((s, r) => s + r.width * r.height, 0);
-      return Number(((area / (innerWidth * innerHeight)) * 100).toFixed(2));
+      return Number(((rects.reduce((s, r) => s + r.width * r.height, 0) / (innerWidth * innerHeight)) * 100).toFixed(2));
     },
   };
 }
@@ -223,10 +316,10 @@ function zoom() {
   if (S.zoom) return S.zoom;
   return Math.max(1, Math.min(4, Math.min(view.width / scene.w, view.height / scene.h)));
 }
-
 function pollPad() {
   const gp = Array.from(navigator.getGamepads?.() || []).find(Boolean);
   if (!gp) return [0, 0];
+  activePadIdx = gp.index;
   let lx = Math.abs(gp.axes[0] || 0) > 0.2 ? gp.axes[0] : 0;
   let ly = Math.abs(gp.axes[1] || 0) > 0.2 ? -gp.axes[1] : 0;
   if (gp.buttons[14]?.pressed) lx = -1; if (gp.buttons[15]?.pressed) lx = 1;
@@ -241,7 +334,6 @@ function pollPad() {
   if (dg && !padPrev.dodge) combat.queueAction('dodge'); padPrev.dodge = dg;
   return [lx, ly];
 }
-
 function updateHud() {
   document.getElementById('lv').textContent = `Lv.${combat.lv}`;
   document.getElementById('hp-txt').textContent = `${combat.hp}`;
@@ -253,13 +345,13 @@ function updateHud() {
   document.getElementById('stats2').textContent = `${combat.xp}/${combat.nextXp} · ${combat.atk}`;
   const toastEl = document.getElementById('toast');
   if (combat.toast) { toastEl.style.display = 'block'; toastEl.textContent = combat.toast.text; }
-  else { toastEl.style.display = 'none'; }
+  else toastEl.style.display = 'none';
 }
-
 function paint() {
   const u = S.from ? Math.min(1, (S.T - S.since) / FADE) : 1;
   const lamps = (LAMPS[S.from ?? S.mood] ?? 0) * (1 - u) + (LAMPS[S.mood] ?? 0) * u;
-  const mix = (m) => [...combat.betweenEntries(m), ...(roster ? roster.betweenEntries(m) : [])];
+  const showNpcs = combat.areaId === 'heron_mill' && roster;
+  const mix = (m) => [...combat.betweenEntries(m), ...(showNpcs ? roster.betweenEntries(m) : [])];
   scene.draw(g, S.T, S.from ?? S.mood, { lamps, between: mix(S.from ?? S.mood) });
   if (S.from) {
     scene.draw(second, S.T, S.mood, { lamps, between: mix(S.mood) });
@@ -268,52 +360,52 @@ function paint() {
   }
   combat.paintFx(g);
 }
-
 function put() {
   const z = zoom(), w = view.width / z, h = view.height / z;
   const fit = (c, n, s) => (n >= s ? (s - n) / 2 : Math.min(s - n, Math.max(0, c - n / 2)));
-  const sx = combat.shake > 0.1 ? (Math.random() - 0.5) * combat.shake : 0;
-  const sy = combat.shake > 0.1 ? (Math.random() - 0.5) * combat.shake : 0;
+  const sx = (!combat.paused && combat.shake > 0.1) ? (Math.random() - 0.5) * combat.shake : 0;
+  const sy = (!combat.paused && combat.shake > 0.1) ? (Math.random() - 0.5) * combat.shake : 0;
   const x = Math.round(fit(S.x, w, scene.w) + sx), y = Math.round(fit(S.y, h, scene.h) + sy);
   out.imageSmoothingEnabled = false; out.fillStyle = '#1a1520'; out.fillRect(0, 0, view.width, view.height);
   out.drawImage(canvas, -x * z, -y * z, scene.w * z, scene.h * z);
   view.at = (u, v) => [u * view.width / view.clientWidth / z + x, v * view.height / view.clientHeight / z + y];
 }
-
-// Smooth uncapped rAF loop (Astra M1/M2: removed 30Hz cap + records rolling frameMs)
 function tick(now) {
-  const rawDt = now - last;
-  last = now;
-  if (rawDt > 0 && rawDt < 200) {
-    frameTimes.push(rawDt);
-    if (frameTimes.length > 90) frameTimes.shift();
-  }
+  const rawDt = now - last; last = now;
+  if (rawDt > 0 && rawDt < 200) { frameTimes.push(rawDt); if (frameTimes.length > 90) frameTimes.shift(); }
   const dt = Math.min(0.05, rawDt / 1000);
   if (scene && combat && dt > 0) {
-    S.T += dt;
-    const [px, py] = pollPad();
-    const kx = px || ((keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0));
-    const ky = py || ((keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0));
-    combat.step(dt, [kx, ky]);
-    if (roster) roster.step(dt);
-    const [u, v] = walker.px(walker.p);
-    S.x += (u - S.x) * (1 - Math.pow(0.001, dt));
-    S.y += (v - 18 - S.y) * (1 - Math.pow(0.001, dt));
-    updateHud();
-    paint(); put();
+    if (!combat.paused) {
+      S.T += dt;
+      const [px, py] = pollPad();
+      const kx = px || ((keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0));
+      const ky = py || ((keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0));
+      combat.step(dt, [kx, ky]);
+      if (roster && combat.areaId === 'heron_mill') roster.step(dt);
+      const [u, v] = walker.px(walker.p);
+      S.x += (u - S.x) * (1 - Math.pow(0.001, dt));
+      S.y += (v - 18 - S.y) * (1 - Math.pow(0.001, dt));
+    }
+    updateHud(); paint(); put();
   }
   requestAnimationFrame(tick);
 }
 
 const size = () => { const d = window.devicePixelRatio || 1; view.width = Math.round(innerWidth * d); view.height = Math.round(innerHeight * d); };
 addEventListener('resize', size); size();
+let isUnloading = false;
+addEventListener('beforeunload', () => { isUnloading = true; });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !isUnloading && combat && !combat.paused) triggerPause(true, 'タブ非表示のため自動停止');
+});
+addEventListener('gamepaddisconnected', (e) => { if (combat && (activePadIdx === null || e.gamepad.index === activePadIdx)) triggerPause(true, 'コントローラーが切断されました'); });
 view.addEventListener('wheel', (e) => { e.preventDefault(); S.zoom = Math.min(6, Math.max(1, zoom() - Math.sign(e.deltaY))); }, { passive: false });
 view.addEventListener('pointerdown', (e) => {
-  if (!walker || !combat) return;
+  if (!walker || !combat || combat.paused) return;
   const p = view.at(e.clientX, e.clientY);
-  if (roster) {
+  if (combat.areaId === 'heron_mill' && roster) {
     const npc = roster.npcs.find(n => { const [nu, nv] = walker.px(n.p); return Math.hypot(nu - p[0], nv - 16 - p[1]) < 16; });
-    if (npc) { combat.notify(`${npc.name}「${npc.line}」`, 3.0); return; }
+    if (npc) { combat.interactNpc(npc); syncMenuLabels(); return; }
   }
   const foe = combat.enemyAt(...p);
   if (foe) { combat.queueAction('slash', walker.px([foe.x, foe.y, foe.z])); return; }
@@ -322,13 +414,15 @@ view.addEventListener('pointerdown', (e) => {
   else combat.queueAction('slash', p);
 });
 addEventListener('keydown', (e) => {
-  keys.add(e.code);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
-  if (!combat) return;
+  if (e.code === 'KeyP' || e.code === 'Escape') { triggerPause(!combat?.paused, '手動一時停止'); return; }
+  if (!combat || combat.paused) return;
+  keys.add(e.code);
   if (e.code === 'Digit1') combat.queueAction('slash');
   if (e.code === 'Digit2') combat.queueAction('spin');
   if (e.code === 'Digit3' && !e.repeat) combat.beginCharge();
   if (e.code === 'Space') combat.queueAction('dodge');
+  if (e.code === 'KeyE') tryInteract();
   if (e.code === 'KeyJ') setJob(jobIdx + 1);
   if (e.code === 'KeyQ') { combat.setWeapon(combat.weaponIdx + 1); syncMenuLabels(); }
   if (e.code === 'KeyC') { combat.setCape(combat.capeIdx + 1); syncMenuLabels(); }
@@ -336,7 +430,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => {
   keys.delete(e.code);
-  if (e.code === 'Digit3' && combat) combat.releaseCharge();
+  if (e.code === 'Digit3' && combat && !combat.paused) combat.releaseCharge();
 });
 
 await boot();
