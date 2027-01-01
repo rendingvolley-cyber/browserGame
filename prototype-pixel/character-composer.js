@@ -119,8 +119,16 @@ export class CharacterRoster {
         }
         this.sg.putImageData(im, 0, 0);
         g.drawImage(this.sc, X, Y);
-        // Subtle tiny speech dot when player stands near an NPC (zero intrusive UI!)
-        if (Math.hypot(this.w.p[0] - n.p[0], this.w.p[1] - n.p[1]) < 1.9) {
+        // Dedicated quest marker on Miel ('!' intro / '★' return), else tiny speech bubble ONLY on nearest NPC!
+        const qStage = window.__PIXEL_RPG_QUEST__;
+        if (n.id === "miel" && (qStage === "intro" || qStage === "boss_down")) {
+          const by = Math.round(v) - 48 + Math.round(Math.sin(this.t * 4) * 1.5);
+          g.fillStyle = "#221814"; g.fillRect(Math.round(u) - 5, by - 9, 10, 12);
+          g.fillStyle = qStage === "boss_down" ? "#8bf8cc" : "#ffe25a";
+          g.fillRect(Math.round(u) - 4, by - 8, 8, 10);
+          g.fillStyle = "#221814"; g.font = "bold 9px monospace"; g.textAlign = "center";
+          g.fillText(qStage === "boss_down" ? "★" : "!", Math.round(u), by);
+        } else if (this.nearNpc(this.w.p, 1.8) === n) {
           const by = Math.round(v) - 48 + breathe;
           g.fillStyle = "#221814"; g.fillRect(Math.round(u) - 5, by - 4, 10, 7);
           g.fillStyle = "#fff8dc"; g.fillRect(Math.round(u) - 4, by - 3, 8, 5);

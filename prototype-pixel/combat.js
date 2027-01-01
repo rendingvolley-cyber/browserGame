@@ -162,7 +162,8 @@ export class PixelCombat {
     this.showPopups = false;
     this.showWalkGrid = false;
     this.walkGoal = null;
-    this.guideDots = null;
+    this.guidePath = [];
+    this.guideTimer = 0;
     this.sc = new OffscreenCanvas(64, 64);
     this.sg = this.sc.getContext("2d", { willReadFrequently: true });
     this.sprites = {};
@@ -740,6 +741,16 @@ export class PixelCombat {
       this.w.step(dt * 1.25, keys);
     }
     if (this.walkGoal && (!this.w.way.length || this.w.seat)) this.walkGoal = null;
+    // Update quest marker global & recompute real A* breadcrumb path periodically
+    window.__PIXEL_RPG_QUEST__ = this.questStage;
+    this.guideTimer -= dt;
+    if (this.areaId === "mossvale_valley" && this.guideTimer <= 0) {
+      this.guideTimer = 0.45;
+      const target = this.questStage === "intro" ? [-1.45, -7.25, 0.03]
+        : (this.questStage === "carry" ? [11.0, 11.4, 0.0]
+          : (this.questStage === "boss_down" ? [-1.45, -7.25, 0.03] : null));
+      this.guidePath = target ? (this.w.ground.path(this.w.p, target, 1.2) || []) : [];
+    }
 
     // Delayed echo bursts (Relic: 留め金)
     for (let i = this.echoes.length - 1; i >= 0; i--) {
@@ -1054,44 +1065,52 @@ export class PixelCombat {
         }
       }]);
     }
-    // Subtle translucent hero silhouette ghost drawn LAST whenever roof/trees hide the hero!
+    // Multi-point occlusion check (head, chest, hip) -> crisp animated translucent silhouette when behind roof/trees!
     if (this.w.p) {
       out.push([999, (g) => {
         const [u, v] = this.w.px(this.w.p);
         const ux = Math.round(u), vy = Math.round(v);
-        const dIdx = Math.max(0, Math.min(this.w.meta.width * this.w.meta.height - 1, (vy - 12) * this.w.meta.width + ux));
-        const dVal = this.w.depth[dIdx] || 0;
+        const W = this.w.meta.width, H = this.w.meta.height;
         const own = (this.w.p[0] - this.w.p[1]) * S38 + this.w.p[2] * 0.5;
-        const occluded = dVal && dVal / 100 - 64 > own + 0.35;
-        if (occluded) {
+        let occCount = 0;
+        for (const oy of [6, 16, 26]) {
+          const px = Math.max(0, Math.min(W - 1, ux)), py = Math.max(0, Math.min(H - 1, vy - oy));
+          const dVal = this.w.depth[py * W + px] || 0;
+          if (dVal && dVal / 100 - 64 > own + oy * 0.5 / (32 * S34) + 0.18) occCount++;
+        }
+        if (occCount >= 2) {
+          const stepFrame = this.w.gone ? Math.floor(this.w.gone / 0.285) % 8 : 2;
           g.save();
-          g.globalAlpha = 0.42;
-          g.drawImage(this.w.sheet, 2 * 64, this.w.dir * 64, 64, 64, ux - 32, vy - 58, 64, 64);
+          g.globalAlpha = 0.58;
+          g.fillStyle = "rgba(130, 240, 255, 0.45)";
+          g.fillRect(ux - 8, vy - 30, 16, 26);
+          g.drawImage(this.w.sheet, stepFrame * 64, this.w.dir * 64, 64, 64, ux - 32, vy - 58, 64, 64);
           g.restore();
         }
       }]);
     }
-    // Guide stepping dots showing the main road from Mill -> behind Mill -> Arched Bridge -> Sluice Gate Boss Arena!
-    if (this.areaId === "mossvale_valley") {
-      out.push([-995, (g) => {
-        if (!this.guideDots) {
-          const pts = [
-            [-0.8, -6.5, 0], [0.2, -5.6, 0], [-0.8, -4.4, 0], [-2.8, -4.4, 0],
-            [-3.8, -2.5, 0], [-3.8, 0.2, 0], [-2.6, 2.2, 0], [-0.8, 3.6, 0],
-            [0.8, 4.8, 0], [2.4, 5.2, 0.35], [4.2, 5.2, 0.42], [6.2, 5.2, 0.0],
-            [8.2, 5.4, 0], [10.2, 6.2, 0], [10.8, 8.2, 0], [11.0, 10.0, 0],
-          ];
-          this.guideDots = pts.map(p => {
-            const c = this.w.ground.cell(p, 1.2);
-            return c >= 0 ? this.w.ground.pos(c) : p;
-          });
+    // Dynamic A* breadcrumb diamonds pointing from player straight to current objective (Miel / Sluice Boss)!
+    if (this.areaId === "mossvale_valley" && this.guidePath && this.guidePath.length >= 2) {
+      out.push([990, (g) => {
+        const pts = [];
+        for (let i = 0; i < this.guidePath.length - 1; i++) {
+          const a = this.guidePath[i], b = this.guidePath[i + 1];
+          const segD = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const n = Math.max(1, Math.floor(segD / 1.15));
+          for (let k = 1; k <= n; k++) {
+            const t = k / n;
+            pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+          }
         }
-        for (let i = 0; i < this.guideDots.length; i++) {
-          const [du, dv] = this.w.px(this.guideDots[i]);
-          const pulse = 0.40 + 0.35 * Math.sin(this.t * 3.5 - i * 0.55);
-          g.globalAlpha = pulse;
-          g.fillStyle = "#2a1d14"; g.fillRect(Math.round(du) - 2, Math.round(dv) - 1, 5, 3);
-          g.fillStyle = i >= 11 ? "#ffd478" : "#c6fce8"; g.fillRect(Math.round(du) - 1, Math.round(dv), 3, 1);
+        const limit = Math.min(pts.length, 9);
+        const col = this.questStage === "carry" ? "#ffe078" : "#9ffce8";
+        for (let i = 0; i < limit; i++) {
+          const [du, dv] = this.w.px(pts[i]);
+          const rx = Math.round(du), ry = Math.round(dv - 2);
+          const pulse = 0.55 + 0.35 * Math.sin(this.t * 5 - i * 0.65);
+          g.globalAlpha = pulse * (1 - i / (limit + 2) * 0.35);
+          g.fillStyle = "#22161c"; g.fillRect(rx - 3, ry - 2, 7, 5);
+          g.fillStyle = col; g.fillRect(rx - 2, ry - 1, 5, 3);
         }
         g.globalAlpha = 1;
       }]);

@@ -41,6 +41,7 @@ export class Ground {
       rim = more;
     }
     this.links = new Map();
+    this.lastSlideSign = 1;
     for (const l of links) {
       const a = this.cell(l.a), b = this.cell(l.b);
       if (a >= 0 && b >= 0) { this.links.set(a, [...(this.links.get(a) ?? []), b]); this.links.set(b, [...(this.links.get(b) ?? []), a]); }
@@ -87,13 +88,14 @@ export class Ground {
     };
     const direct = tryMove(dx, dy);
     if (direct) return direct;
-    // Try world axes + symmetric angled tangential slides so isometric walls never snag the player
+    // Try symmetric angled slides starting with the last winning side to avoid corner jitter!
     const base = Math.atan2(dy, dx);
-    for (const deg of [22, -22, 42, -42, 62, -62, 78, -78]) {
+    const s = this.lastSlideSign || 1;
+    for (const deg of [22 * s, -22 * s, 42 * s, -42 * s, 62 * s, -62 * s, 78 * s, -78 * s]) {
       const rad = base + (deg * Math.PI) / 180;
       const scale = Math.max(0.45, Math.cos((Math.abs(deg) * Math.PI) / 180));
       const r = tryMove(Math.cos(rad) * len * scale, Math.sin(rad) * len * scale);
-      if (r) return r;
+      if (r) { this.lastSlideSign = deg >= 0 ? 1 : -1; return r; }
     }
     return tryMove(dx, 0) || tryMove(0, dy) || p;
   }
