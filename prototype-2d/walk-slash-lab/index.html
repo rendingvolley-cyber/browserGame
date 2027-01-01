@@ -42,7 +42,7 @@
 <canvas id="c" width="1920" height="1080"></canvas>
 <div class="hud">
   <h1>A少女 多関節2Dリグ試作（2-Bone IK）</h1>
-  <div>[A/D・スティック] 移動　[1/A/X] 斬撃　[2/LB/B] 回転斬り　[3/RB] 突き　[R/Y] リセット</div>
+  <div>[A/D・スティック] 移動　[1/A/X] 斬撃　[2/LB/B] 回転斬り　[3/RB 長押し→離す] チャージ突き　[R/Y] リセット</div>
   <div class="metrics" id="metrics">起動中…</div>
 </div>
 <div class="controls">
@@ -105,6 +105,7 @@
     idleSteppingCount: 0,
     // Action state: kind = "slash" | "spin" | "thrust"
     slashT: 0, slashActive: false, slashHitDone: false, actionKind: "slash", actionDur: 0.42,
+    charging: false, chargeT: 0, releaseCharge: 0, hitStop: 0,
     lastBlade: { hx: 0, hy: 0, tx: 0, ty: 0 },
     trail: [],
   };
@@ -138,7 +139,8 @@
     padPrevSpin = spinNow;
 
     const thrustNow = Boolean(gp.buttons[5]?.pressed);
-    if (thrustNow && !padPrevThrust) startAction("thrust");
+    if (thrustNow && !padPrevThrust) beginThrustCharge();
+    else if (!thrustNow && padPrevThrust) releaseThrustCharge();
     padPrevThrust = thrustNow;
 
     const resetNow = Boolean(gp.buttons[3]?.pressed || gp.buttons[9]?.pressed);
@@ -163,21 +165,41 @@
     keys.add(e.code);
     if (e.code === "Digit1" || e.code === "Space") { e.preventDefault(); startAction("slash"); }
     if (e.code === "Digit2") { e.preventDefault(); startAction("spin"); }
-    if (e.code === "Digit3") { e.preventDefault(); startAction("thrust"); }
+    if (e.code === "Digit3") { e.preventDefault(); if (!e.repeat) beginThrustCharge(); }
     if (e.code === "KeyR") resetEnemy();
   });
-  window.addEventListener("keyup", e => keys.delete(e.code));
+  window.addEventListener("keyup", e => {
+    keys.delete(e.code);
+    if (e.code === "Digit3") releaseThrustCharge();
+  });
   canvas.addEventListener("pointerdown", () => startAction("slash"));
 
+  function beginThrustCharge() {
+    if (hero.slashActive || hero.charging) return;
+    hero.charging = true;
+    hero.chargeT = 0;
+    log.push(`[t=${tick}] charge start`);
+  }
+  function releaseThrustCharge() {
+    if (!hero.charging) return;
+    const ch = Math.max(0, Math.min(1, hero.chargeT / 0.85));
+    hero.charging = false;
+    hero.chargeT = 0;
+    hero.releaseCharge = ch;
+    startAction("thrust");
+    log.push(`[t=${tick}] charge RELEASE ${(ch * 100).toFixed(0)}%`);
+  }
   function startSlash() { startAction("slash"); }
   function startAction(kind) {
     if (hero.slashActive) return;
+    hero.charging = false;
     hero.slashActive = true;
     hero.actionKind = kind;
-    hero.actionDur = kind === "spin" ? 0.56 : (kind === "thrust" ? 0.44 : 0.42);
+    hero.actionDur = kind === "spin" ? 0.56 : (kind === "thrust" ? (0.42 + hero.releaseCharge * 0.14) : 0.42);
     hero.slashT = 0;
     hero.slashHitDone = false;
     hero.trail = [];
+    if (kind !== "thrust") hero.releaseCharge = 0;
     log.push(`[t=${tick}] ${kind} start x=${hero.x.toFixed(1)} enemyX=${enemy.x.toFixed(1)}`);
   }
 
@@ -208,6 +230,15 @@
 
   function update(dt) {
     tick++;
+    if (hero.hitStop > 0) {
+      hero.hitStop -= dt;
+      return;
+    }
+    if (hero.charging) {
+      const prev = hero.chargeT;
+      hero.chargeT = Math.min(1.0, hero.chargeT + dt);
+      if (prev < 0.85 && hero.chargeT >= 0.85) playSfx("swing");
+    }
     // Movement driven strictly by keyboard or gamepad, clamped by visible stone walls
     const gpState = pollGamepad();
     const kbDir = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
@@ -215,7 +246,7 @@
     const prevX = hero.x;
     if (dir !== 0 && !hero.slashActive) {
       hero.facing = dir;
-      hero.vx = dir * 138;
+      hero.vx = dir * (hero.charging ? 52 : 138); // Slow deliberate creeping stride while charging!
       hero.x = Math.max(WALL_LEFT, Math.min(WALL_RIGHT, hero.x + hero.vx * dt));
     } else {
       hero.vx = 0;
@@ -289,14 +320,17 @@
         else if (hero.slashT < hero.actionDur) strike = 1 - (hero.slashT - 0.40) / 0.16;
         else { hero.slashActive = false; hero.slashT = 0; }
       } else if (kind === "thrust") {
-        // 0..0.12 coil back -> 0.12..0.24 explosive long-reach lunge thrust -> 0.24..0.44 recover
-        if (prevT < 0.12 && hero.slashT >= 0.12) playSfx("swing");
-        if (hero.slashT < 0.12) windup = hero.slashT / 0.12;
-        else if (hero.slashT < 0.24) {
-          strike = (hero.slashT - 0.12) / 0.12;
+        // Chargeable thrust: coil back -> explosive dash lunge scaled by releaseCharge (0..1)!
+        const ch = hero.releaseCharge || 0;
+        const windDur = ch > 0.2 ? 0.05 : 0.11; // Already coiled if charged!
+        const strikeEnd = windDur + 0.13 + ch * 0.05;
+        if (prevT < windDur && hero.slashT >= windDur) playSfx("swing");
+        if (hero.slashT < windDur) windup = Math.max(ch, hero.slashT / windDur);
+        else if (hero.slashT < strikeEnd) {
+          strike = (hero.slashT - windDur) / (strikeEnd - windDur);
           inHitWindow = true;
-          hero.x = Math.max(WALL_LEFT, Math.min(WALL_RIGHT, hero.x + hero.facing * 145 * dt));
-        } else if (hero.slashT < hero.actionDur) strike = 1 - (hero.slashT - 0.24) / 0.20;
+          hero.x = Math.max(WALL_LEFT, Math.min(WALL_RIGHT, hero.x + hero.facing * (145 + ch * 145) * dt));
+        } else if (hero.slashT < hero.actionDur) strike = 1 - (hero.slashT - strikeEnd) / Math.max(0.05, hero.actionDur - strikeEnd);
         else { hero.slashActive = false; hero.slashT = 0; }
       } else {
         if (prevT < 0.11 && hero.slashT >= 0.11) playSfx("swing");
@@ -329,14 +363,16 @@
       const hitBySpin = kind === "spin" && Math.hypot(enemy.x - hero.x, (enemy.y - 22) - pose.hipY) <= 68 + enemy.r;
       if (hitByBlade || hitBySpin) {
         hero.slashHitDone = true;
-        const dmg = kind === "spin" ? 38 : (kind === "thrust" ? 32 : 25);
+        const ch = kind === "thrust" ? (hero.releaseCharge || 0) : 0;
+        const dmg = kind === "spin" ? 38 : (kind === "thrust" ? Math.round(32 + ch * 40) : 25);
         enemy.hp = Math.max(0, enemy.hp - dmg);
-        enemy.hitFlash = chkPure.checked ? 0 : 0.14;
+        enemy.hitFlash = chkPure.checked ? 0 : (ch > 0.6 ? 0.22 : 0.14);
         const pushDir = (enemy.x >= hero.x ? 1 : -1);
-        enemy.recoil = pushDir * (kind === "spin" ? 26 : (kind === "thrust" ? 22 : 12));
+        enemy.recoil = pushDir * (kind === "spin" ? 26 : (kind === "thrust" ? (22 + ch * 22) : 12));
+        if (ch >= 0.7 && !chkPure.checked) hero.hitStop = 0.055;
         if (enemy.hp <= 0) enemy.dead = true;
         playSfx("hit");
-        log.push(`[t=${tick}] HIT (${kind}) -${dmg} hp=${enemy.hp}`);
+        log.push(`[t=${tick}] HIT (${kind}${ch > 0 ? " ch=" + Math.round(ch * 100) + "%" : ""}) -${dmg} hp=${enemy.hp}`);
       }
     }
 
@@ -346,11 +382,12 @@
     // Update live telemetry
     const f0Slip = f0.swing ? "swing" : `${(Math.abs(f0.wx - f0.plantedX) * SCALE).toFixed(1)}px`;
     const f1Slip = f1.swing ? "swing" : `${(Math.abs(f1.wx - f1.plantedX) * SCALE).toFixed(1)}px`;
+    const chPct = hero.charging ? Math.min(100, Math.round((hero.chargeT / 0.85) * 100)) : 0;
     metricsEl.innerHTML = [
       `実移動: ${absMoved.toFixed(2)} U/f | 停止時足踏み: <span class="${hero.idleSteppingCount === 0 ? "ok" : "warn"}">${hero.idleSteppingCount}</span>`,
       `最大支持足滑り: <span class="${hero.maxSlipPx <= 2 ? "ok" : "warn"}">${hero.maxSlipPx.toFixed(2)} px</span> (基準 ≤ 2.0px)`,
       `足状態: L=${f0Slip} / R=${f1Slip}`,
-      `敵HP: ${enemy.hp}/${enemy.maxHp} | 斬撃: ${hero.slashActive ? hero.slashT.toFixed(2) + "s" : "待機"}`,
+      `敵HP: ${enemy.hp}/${enemy.maxHp} | ${hero.charging ? `<span class="ok">チャージ: ${chPct}%${chPct >= 100 ? " MAX!" : ""}</span>` : `行動: ${hero.slashActive ? hero.actionKind + " " + hero.slashT.toFixed(2) + "s" : "待機"}`}`,
       `パッド: ${padConnectedName ? `<span class="ok">接続済 (${padConnectedName})</span>` : "未接続（どれかボタン押下）"}`,
     ].join("<br>");
   }
@@ -393,20 +430,28 @@
         elbowBend = dir * (-0.95 + r * 0.9);
         swordRel = dir * (-0.55 * (1 - r));
       }
+    } else if (hero.charging) {
+      // Holding [3] / RB: visibly coil deeper & pull sword back as charge builds 0..100%!
+      const w = Math.min(1, hero.chargeT / 0.85);
+      armAng = dir * (-0.35 - w * 0.95);
+      elbowBend = dir * (-0.95 + w * 2.25);
+      swordRel = dir * (-0.55 + w * 1.15);
+      L_SW = 34 + w * 12;
     } else if (hero.slashActive && hero.actionKind === "thrust") {
-      if (hero.slashT < 0.12) {
-        // Coil right arm tightly behind hip
+      const ch = hero.releaseCharge || 0;
+      const windDur = ch > 0.2 ? 0.05 : 0.11;
+      const strikeEnd = windDur + 0.13 + ch * 0.05;
+      if (hero.slashT < windDur) {
         const w = windup;
         armAng = dir * (-0.95 * w);
         elbowBend = dir * (1.35 * w - 0.95 * (1 - w));
         swordRel = dir * (0.55 * w - 0.55 * (1 - w));
-      } else if (hero.slashT < 0.24) {
-        // Snap horizontally straight forward with extended reach!
+      } else if (hero.slashT < strikeEnd) {
         const e = 1 - Math.pow(1 - strike, 2.5);
         armAng = dir * (1.57 * e);
         elbowBend = 0;
         swordRel = 0;
-        L_SW = 48;
+        L_SW = 48 + ch * 18;
       } else {
         const r = strike;
         armAng = dir * (0.38 + r * 1.19);
@@ -521,8 +566,9 @@
     ctx.fillStyle = "rgba(42, 34, 24, 0.28)";
     ctx.beginPath(); ctx.ellipse(hero.x, GROUND_Y + 1, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
 
-    // Solve real 2-Bone IK for both legs (thigh=19, shin=19, bend forward toward facing!)
-    const windup = hero.slashActive && hero.slashT < 0.11 ? hero.slashT / 0.11 : 0;
+    // Solve real 2-Bone IK for both legs (thigh=20, shin=20, bend forward toward facing!)
+    const chargeW = hero.charging ? Math.min(1, hero.chargeT / 0.85) : 0;
+    const windup = hero.charging ? chargeW : (hero.slashActive && hero.slashT < 0.11 ? hero.slashT / 0.11 : 0);
     const strike = hero.slashActive && hero.slashT >= 0.11 ? (hero.slashT < 0.22 ? (hero.slashT - 0.11) / 0.11 : 1 - (hero.slashT - 0.22) / 0.20) : 0;
     const pose = computePose(windup, strike);
     const dir = hero.facing;
@@ -587,6 +633,22 @@
     ctx.beginPath(); ctx.ellipse(dir < 0 ? 2 : -2, -57, 18, 8.5, dir * 0.14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore();
 
+    // Charge aura around hero feet & glowing sword tip (hidden in pure motion mode)
+    if (!chkPure.checked && hero.charging) {
+      const ch = Math.min(1, hero.chargeT / 0.85);
+      const isMax = ch >= 1;
+      const pulse = 0.75 + Math.sin(tick * 0.4) * 0.25;
+      ctx.save();
+      ctx.strokeStyle = isMax ? `rgba(255, 224, 80, ${0.95 * pulse})` : `rgba(255, 200, 100, ${0.45 + ch * 0.4})`;
+      ctx.lineWidth = isMax ? 3.5 : 2.2;
+      ctx.beginPath(); ctx.ellipse(hero.x, GROUND_Y + 1, 18 + ch * 18, 6 + ch * 6, 0, 0, Math.PI * 2); ctx.stroke();
+      const g = ctx.createRadialGradient(pose.tipX, pose.tipY, 2, pose.tipX, pose.tipY, 10 + ch * 18);
+      g.addColorStop(0, isMax ? "rgba(255, 255, 210, 0.95)" : "rgba(255, 232, 140, 0.75)");
+      g.addColorStop(1, "rgba(255, 190, 60, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(pose.tipX, pose.tipY, 10 + ch * 18, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
     // 5) Optional blade sweep ribbon (hidden in pure motion mode)
     if (!chkPure.checked && hero.trail.length >= 2) {
       ctx.save();
