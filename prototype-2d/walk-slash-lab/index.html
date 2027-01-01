@@ -42,7 +42,7 @@
 <canvas id="c" width="1920" height="1080"></canvas>
 <div class="hud">
   <h1>A少女 多関節2Dリグ試作（2-Bone IK）</h1>
-  <div>[A/D・左スティック/十字] 移動　[1/Space/Click/A・X] 斬撃　[R/Y] 敵リセット</div>
+  <div>[A/D・スティック] 移動　[1/A/X] 斬撃　[2/LB/B] 回転斬り　[3/RB] 突き　[R/Y] リセット</div>
   <div class="metrics" id="metrics">起動中…</div>
 </div>
 <div class="controls">
@@ -103,15 +103,16 @@
     nextSwing: 0,
     maxSlipPx: 0,
     idleSteppingCount: 0,
-    // Slash state: windup (0..0.11) -> strike (0.11..0.22) -> recover (0.22..0.42)
-    slashT: 0, slashActive: false, slashHitDone: false,
+    // Action state: kind = "slash" | "spin" | "thrust"
+    slashT: 0, slashActive: false, slashHitDone: false, actionKind: "slash", actionDur: 0.42,
     lastBlade: { hx: 0, hy: 0, tx: 0, ty: 0 },
+    trail: [],
   };
 
   const enemy = { x: 566, y: GROUND_Y, r: 26, hp: 100, maxHp: 100, hitFlash: 0, recoil: 0, dead: false };
   const log = [];
   let tick = 0;
-  let padPrevSlash = false, padPrevReset = false, padPrevBones = false;
+  let padPrevSlash = false, padPrevSpin = false, padPrevThrust = false, padPrevReset = false, padPrevBones = false;
   let padConnectedName = "";
 
   function pollGamepad() {
@@ -128,9 +129,17 @@
     if (gp.buttons[15]?.pressed) lx = 1;
     const dir = lx < -0.2 ? -1 : (lx > 0.2 ? 1 : 0);
 
-    const slashNow = Boolean(gp.buttons[0]?.pressed || gp.buttons[2]?.pressed || gp.buttons[5]?.pressed);
-    if (slashNow && !padPrevSlash) startSlash();
+    const slashNow = Boolean(gp.buttons[0]?.pressed || gp.buttons[2]?.pressed);
+    if (slashNow && !padPrevSlash) startAction("slash");
     padPrevSlash = slashNow;
+
+    const spinNow = Boolean(gp.buttons[4]?.pressed || gp.buttons[1]?.pressed);
+    if (spinNow && !padPrevSpin) startAction("spin");
+    padPrevSpin = spinNow;
+
+    const thrustNow = Boolean(gp.buttons[5]?.pressed);
+    if (thrustNow && !padPrevThrust) startAction("thrust");
+    padPrevThrust = thrustNow;
 
     const resetNow = Boolean(gp.buttons[3]?.pressed || gp.buttons[9]?.pressed);
     if (resetNow && !padPrevReset) resetEnemy();
@@ -152,18 +161,24 @@
   const keys = new Set();
   window.addEventListener("keydown", e => {
     keys.add(e.code);
-    if (e.code === "Digit1" || e.code === "Space") { e.preventDefault(); startSlash(); }
+    if (e.code === "Digit1" || e.code === "Space") { e.preventDefault(); startAction("slash"); }
+    if (e.code === "Digit2") { e.preventDefault(); startAction("spin"); }
+    if (e.code === "Digit3") { e.preventDefault(); startAction("thrust"); }
     if (e.code === "KeyR") resetEnemy();
   });
   window.addEventListener("keyup", e => keys.delete(e.code));
-  canvas.addEventListener("pointerdown", () => startSlash());
+  canvas.addEventListener("pointerdown", () => startAction("slash"));
 
-  function startSlash() {
+  function startSlash() { startAction("slash"); }
+  function startAction(kind) {
     if (hero.slashActive) return;
     hero.slashActive = true;
+    hero.actionKind = kind;
+    hero.actionDur = kind === "spin" ? 0.56 : (kind === "thrust" ? 0.44 : 0.42);
     hero.slashT = 0;
     hero.slashHitDone = false;
-    log.push(`[t=${tick}] slash start x=${hero.x.toFixed(1)} enemyX=${enemy.x.toFixed(1)}`);
+    hero.trail = [];
+    log.push(`[t=${tick}] ${kind} start x=${hero.x.toFixed(1)} enemyX=${enemy.x.toFixed(1)}`);
   }
 
   // Exact analytic 2-bone IK solver (hip -> knee -> ankle)
@@ -260,42 +275,68 @@
       }
     }
 
-    // Sword slash 3-phase kinematics (compute exact blade segment!)
-    let windup = 0, strike = 0;
+    // Multi-skill 3-phase kinematics (slash / spin / thrust) driven purely by the same bone rig!
+    let windup = 0, strike = 0, inHitWindow = false;
+    const kind = hero.actionKind;
     if (hero.slashActive) {
       const prevT = hero.slashT;
       hero.slashT += dt;
-      if (prevT < 0.11 && hero.slashT >= 0.11) playSfx("swing");
-      if (hero.slashT < 0.11) {
-        windup = hero.slashT / 0.11;
-      } else if (hero.slashT < 0.22) {
-        strike = (hero.slashT - 0.11) / 0.11;
-        // Subtle step-in only if facing enemy & not overlapping
-        if (!enemy.dead && Math.abs(enemy.x - hero.x) > enemy.r + 36) {
-          hero.x = Math.max(WALL_LEFT, Math.min(WALL_RIGHT, hero.x + hero.facing * 65 * dt));
-        }
-      } else if (hero.slashT < 0.42) {
-        strike = 1 - (hero.slashT - 0.22) / 0.20;
+      if (kind === "spin") {
+        // 0..0.14 crouch windup -> 0.14..0.40 360° spin sweep -> 0.40..0.56 recover
+        if (prevT < 0.14 && hero.slashT >= 0.14) playSfx("swing");
+        if (hero.slashT < 0.14) windup = hero.slashT / 0.14;
+        else if (hero.slashT < 0.40) { strike = (hero.slashT - 0.14) / 0.26; inHitWindow = true; }
+        else if (hero.slashT < hero.actionDur) strike = 1 - (hero.slashT - 0.40) / 0.16;
+        else { hero.slashActive = false; hero.slashT = 0; }
+      } else if (kind === "thrust") {
+        // 0..0.12 coil back -> 0.12..0.24 explosive long-reach lunge thrust -> 0.24..0.44 recover
+        if (prevT < 0.12 && hero.slashT >= 0.12) playSfx("swing");
+        if (hero.slashT < 0.12) windup = hero.slashT / 0.12;
+        else if (hero.slashT < 0.24) {
+          strike = (hero.slashT - 0.12) / 0.12;
+          inHitWindow = true;
+          hero.x = Math.max(WALL_LEFT, Math.min(WALL_RIGHT, hero.x + hero.facing * 145 * dt));
+        } else if (hero.slashT < hero.actionDur) strike = 1 - (hero.slashT - 0.24) / 0.20;
+        else { hero.slashActive = false; hero.slashT = 0; }
       } else {
-        hero.slashActive = false;
-        hero.slashT = 0;
+        if (prevT < 0.11 && hero.slashT >= 0.11) playSfx("swing");
+        if (hero.slashT < 0.11) windup = hero.slashT / 0.11;
+        else if (hero.slashT < 0.22) {
+          strike = (hero.slashT - 0.11) / 0.11;
+          inHitWindow = true;
+          if (!enemy.dead && Math.abs(enemy.x - hero.x) > enemy.r + 36) {
+            hero.x = Math.max(WALL_LEFT, Math.min(WALL_RIGHT, hero.x + hero.facing * 65 * dt));
+          }
+        } else if (hero.slashT < hero.actionDur) strike = 1 - (hero.slashT - 0.22) / 0.20;
+        else { hero.slashActive = false; hero.slashT = 0; }
       }
     }
 
     // Compute upper-body pose & exact blade segment for hit detection
     const pose = computePose(windup, strike);
     hero.lastBlade = { hx: pose.hiltX, hy: pose.hiltY, tx: pose.tipX, ty: pose.tipY };
+    if (hero.slashActive && inHitWindow && !chkPure.checked) {
+      hero.trail.push({ hx: pose.hiltX, hy: pose.hiltY, tx: pose.tipX, ty: pose.tipY, life: 0.16 });
+    }
+    for (let i = hero.trail.length - 1; i >= 0; i--) {
+      hero.trail[i].life -= dt;
+      if (hero.trail[i].life <= 0) hero.trail.splice(i, 1);
+    }
 
-    // Hit check STRICTLY during Strike sweep when real sword blade touches enemy body!
-    if (hero.slashActive && hero.slashT >= 0.11 && hero.slashT <= 0.22 && !hero.slashHitDone && !enemy.dead) {
-      if (segCircleHit(pose.hiltX, pose.hiltY, pose.tipX, pose.tipY, enemy.x + enemy.recoil, enemy.y - 22, enemy.r)) {
+    // Hit check STRICTLY during Strike sweep when real sword blade touches enemy body (or full 360° spin radius!)
+    if (hero.slashActive && inHitWindow && !hero.slashHitDone && !enemy.dead) {
+      const hitByBlade = segCircleHit(pose.hiltX, pose.hiltY, pose.tipX, pose.tipY, enemy.x + enemy.recoil, enemy.y - 22, enemy.r);
+      const hitBySpin = kind === "spin" && Math.hypot(enemy.x - hero.x, (enemy.y - 22) - pose.hipY) <= 68 + enemy.r;
+      if (hitByBlade || hitBySpin) {
         hero.slashHitDone = true;
-        enemy.hp = Math.max(0, enemy.hp - 25);
+        const dmg = kind === "spin" ? 38 : (kind === "thrust" ? 32 : 25);
+        enemy.hp = Math.max(0, enemy.hp - dmg);
         enemy.hitFlash = chkPure.checked ? 0 : 0.14;
-        enemy.recoil = hero.facing * 12;
+        const pushDir = (enemy.x >= hero.x ? 1 : -1);
+        enemy.recoil = pushDir * (kind === "spin" ? 26 : (kind === "thrust" ? 22 : 12));
         if (enemy.hp <= 0) enemy.dead = true;
         playSfx("hit");
-        log.push(`[t=${tick}] HIT blade->enemy hp=${enemy.hp}`);
+        log.push(`[t=${tick}] HIT (${kind}) -${dmg} hp=${enemy.hp}`);
       }
     }
 
@@ -330,7 +371,49 @@
 
     // Front sword arm angles (FK: shoulder -> elbow -> wrist -> sword hilt -> tip)
     let armAng, elbowBend, swordRel;
-    if (hero.slashActive && hero.slashT < 0.11) {
+    let L_SW = 34;
+    let visualSpin = 1;
+    if (hero.slashActive && hero.actionKind === "spin") {
+      if (hero.slashT < 0.14) {
+        const w = windup;
+        armAng = dir * (-0.8 * w + 0.35 * (1 - w));
+        elbowBend = dir * (-0.9 * w - 0.5 * (1 - w));
+        swordRel = dir * (-0.6 * w);
+      } else if (hero.slashT < 0.40) {
+        // Real full 360° body & blade spin!
+        const s = strike;
+        visualSpin = Math.cos(s * Math.PI * 2);
+        armAng = dir * (1.55); // horizontal full-extension cleave!
+        elbowBend = 0.05 * dir;
+        swordRel = 0;
+        L_SW = 42;
+      } else {
+        const r = strike;
+        armAng = dir * (0.38 + r * 1.15);
+        elbowBend = dir * (-0.95 + r * 0.9);
+        swordRel = dir * (-0.55 * (1 - r));
+      }
+    } else if (hero.slashActive && hero.actionKind === "thrust") {
+      if (hero.slashT < 0.12) {
+        // Coil right arm tightly behind hip
+        const w = windup;
+        armAng = dir * (-0.95 * w);
+        elbowBend = dir * (1.35 * w - 0.95 * (1 - w));
+        swordRel = dir * (0.55 * w - 0.55 * (1 - w));
+      } else if (hero.slashT < 0.24) {
+        // Snap horizontally straight forward with extended reach!
+        const e = 1 - Math.pow(1 - strike, 2.5);
+        armAng = dir * (1.57 * e);
+        elbowBend = 0;
+        swordRel = 0;
+        L_SW = 48;
+      } else {
+        const r = strike;
+        armAng = dir * (0.38 + r * 1.19);
+        elbowBend = dir * (-0.95 * (1 - r));
+        swordRel = dir * (-0.55 * (1 - r));
+      }
+    } else if (hero.slashActive && hero.slashT < 0.11) {
       // Wind-up: raise sword high behind shoulder
       const w = windup;
       armAng = dir * (-1.35 * w + 0.35 * (1 - w));
@@ -356,14 +439,14 @@
       swordRel = dir * -0.55;
     }
 
-    const L_UA = 14, L_FA = 13, L_SW = 34;
-    const ex = shX + Math.sin(armAng) * L_UA;
+    const L_UA = 14, L_FA = 13;
+    const ex = shX + Math.sin(armAng) * L_UA * (hero.actionKind === "spin" && hero.slashT >= 0.14 && hero.slashT < 0.40 ? Math.sign(visualSpin || 1) : 1);
     const ey = shY + Math.cos(armAng) * L_UA;
     const faAng = armAng + elbowBend;
-    const wx = ex + Math.sin(faAng) * L_FA;
+    const wx = ex + Math.sin(faAng) * L_FA * (hero.actionKind === "spin" && hero.slashT >= 0.14 && hero.slashT < 0.40 ? Math.sign(visualSpin || 1) : 1);
     const wy = ey + Math.cos(faAng) * L_FA;
     const swAng = faAng + swordRel;
-    const tipX = wx + Math.sin(swAng) * L_SW;
+    const tipX = wx + Math.sin(swAng) * L_SW * (hero.actionKind === "spin" && hero.slashT >= 0.14 && hero.slashT < 0.40 ? Math.sign(visualSpin || 1) : 1);
     const tipY = wy + Math.cos(swAng) * L_SW;
 
     // Back arm (counter-swing)
@@ -504,7 +587,28 @@
     ctx.beginPath(); ctx.ellipse(dir < 0 ? 2 : -2, -57, 18, 8.5, dir * 0.14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore();
 
-    // 5) Sword blade (real physical segment!) + Front arm
+    // 5) Optional blade sweep ribbon (hidden in pure motion mode)
+    if (!chkPure.checked && hero.trail.length >= 2) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = hero.actionKind === "spin" ? "rgba(130, 240, 224, 0.34)" : (hero.actionKind === "thrust" ? "rgba(255, 224, 128, 0.38)" : "rgba(255, 246, 206, 0.34)");
+      ctx.beginPath();
+      ctx.moveTo(hero.trail[0].hx, hero.trail[0].hy);
+      for (const tr of hero.trail) ctx.lineTo(tr.tx, tr.ty);
+      for (let i = hero.trail.length - 1; i >= 0; i--) ctx.lineTo(hero.trail[i].hx, hero.trail[i].hy);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    // 5b) Spin slash full-circle ring indicator (only during spin sweep, off in pure motion mode)
+    if (!chkPure.checked && hero.slashActive && hero.actionKind === "spin" && hero.slashT >= 0.14 && hero.slashT < 0.40) {
+      const p = (hero.slashT - 0.14) / 0.26;
+      ctx.save();
+      ctx.strokeStyle = `rgba(140, 248, 226, ${(0.85 * (1 - p * 0.6)).toFixed(2)})`;
+      ctx.lineWidth = 10 * (1 - p * 0.5);
+      ctx.beginPath(); ctx.ellipse(pose.hipX, pose.hipY + 8, 66, 24, 0, -Math.PI, -Math.PI + p * Math.PI * 2.2); ctx.stroke();
+      ctx.restore();
+    }
+    // Sword blade (real physical segment!) + Front arm
     ctx.save();
     ctx.lineCap = "round";
     ctx.strokeStyle = "#52463a"; ctx.lineWidth = 6.5;
