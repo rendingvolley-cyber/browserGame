@@ -4030,26 +4030,26 @@
     ctx.translate(ox, oy);
 
     if (USE_TERRACE) {
-      // L1: Integrated hand-painted watercolor plates (5-plate cross: Center F + East + West A + North N1 + South S1)
-      if (assets.bgMain) {
-        ctx.drawImage(assets.bgMain, TW.MAIN_PLATE.xMin, TW.MAIN_PLATE.yMin, TW.MAIN_PLATE.w, TW.MAIN_PLATE.h);
-      }
-      if (assets.bgEast && state.cam.x > TW.MAIN_PLATE.xMin + HALF_W - 2 && state.cam.y >= 1120 && state.cam.y <= 1580) {
-        const maskedEast = TW.buildMaskedEast(assets.bgEast);
-        if (maskedEast) ctx.drawImage(maskedEast, TW.EAST_PLATE.xMin, TW.EAST_PLATE.yMin, TW.EAST_PLATE.w, TW.EAST_PLATE.h);
-      }
-      if (assets.bgWest && state.cam.x - HALF_W < TW.WEST_PLATE.xMax && state.cam.y >= 1120 && state.cam.y <= 1580) {
-        const maskedWest = TW.buildMaskedWest(assets.bgWest);
-        if (maskedWest) ctx.drawImage(maskedWest, TW.WEST_PLATE.xMin, TW.WEST_PLATE.yMin, TW.WEST_PLATE.w, TW.WEST_PLATE.h);
-      }
-      if (assets.bgNorth && state.cam.y - HALF_H < TW.NORTH_PLATE.yMax) {
-        const maskedNorth = TW.buildMaskedNorth(assets.bgNorth);
-        if (maskedNorth) ctx.drawImage(maskedNorth, TW.NORTH_PLATE.xMin, TW.NORTH_PLATE.yMin, TW.NORTH_PLATE.w, TW.NORTH_PLATE.h);
-      }
-      if (assets.bgSouth && state.cam.y + HALF_H > TW.SOUTH_PLATE.yMin) {
-        const maskedSouth = TW.buildMaskedSouth(assets.bgSouth);
-        if (maskedSouth) ctx.drawImage(maskedSouth, TW.SOUTH_PLATE.xMin, TW.SOUTH_PLATE.yMin, TW.SOUTH_PLATE.w, TW.SOUTH_PLATE.h);
-      }
+      // L1: Full 9-plate continuous rectangle (3157x1697 U): 4 corners base -> 4 feathered wings -> center F
+      const vl = state.cam.x - HALF_W, vr = state.cam.x + HALF_W;
+      const vt = state.cam.y - HALF_H, vb = state.cam.y + HALF_H;
+      const drawIfVis = (img, rect) => {
+        if (!img) return;
+        if (rect.xMax < vl || rect.xMin > vr || rect.yMax < vt || rect.yMin > vb) return;
+        ctx.drawImage(img, rect.xMin, rect.yMin, rect.w, rect.h);
+      };
+      // Outer 4 corners fill the full rectangle underneath
+      drawIfVis(assets.bgCornerNW, TW.CORNER_NW);
+      drawIfVis(assets.bgCornerNE, TW.CORNER_NE);
+      drawIfVis(assets.bgCornerSW, TW.CORNER_SW);
+      drawIfVis(assets.bgCornerSE, TW.CORNER_SE);
+      // 4 feathered playable wings smoothly dissolve into the 4 corners & center
+      drawIfVis(TW.buildFeatheredPlate("north", assets.bgNorth, 130, 180, 0, 110), TW.NORTH_PLATE);
+      drawIfVis(TW.buildFeatheredPlate("south", assets.bgSouth, 130, 150, 110, 0), TW.SOUTH_PLATE);
+      drawIfVis(TW.buildFeatheredPlate("west", assets.bgWest, 0, 140, 110, 110), TW.WEST_PLATE);
+      drawIfVis(TW.buildFeatheredPlate("east", assets.bgEast, 140, 0, 110, 110), TW.EAST_PLATE);
+      // Crisp center plate F on top (with feathered outer corners so nothing ever cuts sharply!)
+      drawIfVis(TW.buildFeatheredPlate("main", assets.bgMain, 0, 0, 0, 0), TW.MAIN_PLATE);
       // L2b: Mossy waystone circle at East shrine clearing (transforms into radiant sanctuary once boss purified!)
       const shrinePurified = Boolean(state.quests.find(q => q.id === "windmill")?.done);
       const pulse = 0.6 + Math.sin(state.combatClock * (shrinePurified ? 2.8 : 2.2)) * 0.22;
@@ -4320,7 +4320,6 @@
       ctx.stroke(); ctx.restore();
     }
     if (USE_TERRACE) {
-      drawExitSignifiers();
       drawMinimap();
     }
     if (paperPattern) {
@@ -4399,30 +4398,38 @@
     ctx.textAlign = "left";
     ctx.fillText("MAP", mx + 7, my + 10);
 
-    // Draw 5 connected cross plates as soft watercolor zones
-    const rooms = [
-      { label: "北", x: 310,  y: 520,  w: 1280, h: 720, fill: "rgba(136, 168, 112, 0.55)" },
-      { label: "南", x: 310,  y: 1497, w: 1280, h: 720, fill: "rgba(122, 166, 146, 0.55)" },
-      { label: "西", x: -757, y: 990,  w: 1280, h: 720, fill: "rgba(182, 162, 112, 0.55)" },
-      { label: "東", x: 1120, y: 990,  w: 1280, h: 720, fill: "rgba(128, 178, 168, 0.55)" },
-      { label: "F",  x: 310,  y: 990,  w: 1280, h: 720, fill: "rgba(218, 192, 128, 0.72)" },
-    ];
-    for (const r of rooms) {
-      const rx = toMX(r.x), ry = toMY(r.y), rw = r.w * sc, rh = r.h * sc;
-      ctx.fillStyle = r.fill;
-      ctx.strokeStyle = "rgba(68, 52, 36, 0.42)";
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.roundRect(rx, ry, rw, rh, 2.5); ctx.fill(); ctx.stroke();
-    }
-    // Zone letters
-    ctx.font = "bold 8.5px sans-serif";
+    // Full 3157x1697 U continuous valley map rectangle!
+    const mapX = toMX(-757), mapY = toMY(520), mapW = (2400 - (-757)) * sc, mapH = (2217 - 520) * sc;
+    ctx.fillStyle = "rgba(154, 182, 134, 0.56)";
+    ctx.strokeStyle = "rgba(68, 52, 36, 0.48)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(mapX, mapY, mapW, mapH, 3); ctx.fill(); ctx.stroke();
+    // Subtle road cross paths drawn inside the single continuous valley
+    ctx.strokeStyle = "rgba(222, 194, 132, 0.85)";
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(toMX(-420), toMY(1390));
+    ctx.lineTo(toMX(950), toMY(1350));
+    ctx.lineTo(toMX(2120), toMY(1310));
+    ctx.moveTo(toMX(1090), toMY(740));
+    ctx.lineTo(toMX(1060), toMY(1980));
+    ctx.stroke();
+    // Small north-east ruin path accent
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(toMX(1360), toMY(740));
+    ctx.lineTo(toMX(2040), toMY(780));
+    ctx.stroke();
+    // Subtle tiny zone hints
+    ctx.font = "bold 8px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(52, 41, 33, 0.72)";
-    ctx.fillText("N", toMX(950), toMY(750));
-    ctx.fillText("S", toMX(950), toMY(1950));
-    ctx.fillText("A", toMX(-220), toMY(1350));
-    ctx.fillText("F", toMX(950), toMY(1350));
+    ctx.fillStyle = "rgba(52, 41, 33, 0.64)";
+    ctx.fillText("N1", toMX(1090), toMY(640));
+    ctx.fillText("S1", toMX(950), toMY(2040));
+    ctx.fillText("A", toMX(-400), toMY(1240));
+    ctx.fillText("F", toMX(950), toMY(1240));
 
     // East shrine / Boss marker
     const boss = state.enemies.find(e => e.type === "giant_slime");

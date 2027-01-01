@@ -7,12 +7,16 @@
   const ASSET_ROOT = "../phase0a/assets/muse/";
 
   const MANIFEST = {
-    // Integrated watercolor plates (5-plate cross: Center F + East Shrine + North N1 + South S1 + West A)
+    // Integrated watercolor plates (FULL 9-plate rectangle: 3157x1697 U, zero camera locks!)
     bgMain: ASSET_ROOT + "batch11/terrace04a_bg_a.webp",
     bgEast: ASSET_ROOT + "batch12/terrace04c_bg_east.webp",
     bgNorth: ASSET_ROOT + "batch14/terrace05_bg_north.webp",
     bgSouth: ASSET_ROOT + "batch16/terrace05_bg_south.webp",
     bgWest: ASSET_ROOT + "batch17/terrace05_bg_west.webp",
+    bgCornerNW: ASSET_ROOT + "batch19/terrace06_corner_nw.webp",
+    bgCornerNE: ASSET_ROOT + "batch19/terrace06_corner_ne.webp",
+    bgCornerSW: ASSET_ROOT + "batch19/terrace06_corner_sw.webp",
+    bgCornerSE: ASSET_ROOT + "batch19/terrace06_corner_se.webp",
     // Village courier NPC (Batch16)
     courierIdle: ASSET_ROOT + "batch16/courier_npc_idle.webp",
     courierWalk: ASSET_ROOT + "batch16/courier_npc_walk.webp",
@@ -62,8 +66,7 @@
     eastWaystoneShrine: ASSET_ROOT + "batch13_hero_nb/east_waystone_shrine.webp",
   };
 
-  // World coordinate contract: 5-plate cross centered on 04A (X:310..1590, Y:990..1710)
-  // West A (-757..523) + East Shrine (1120..2400) + North N1 (520..1240) + South S1 (1497..2217)
+  // World coordinate contract: FULL 9-plate continuous rectangle (3157x1697 U)
   const VIEW_BOUNDS = { xMin: -757, xMax: 2400, yMin: 520, yMax: 2217 };
   const WORLD_W = 2400;
   const WORLD_H = 2217;
@@ -72,6 +75,10 @@
   const WEST_PLATE = { xMin: -757, xMax: 523, yMin: 990, yMax: 1710, w: 1280, h: 720 };
   const NORTH_PLATE = { xMin: 310, xMax: 1590, yMin: 520, yMax: 1240, w: 1280, h: 720 };
   const SOUTH_PLATE = { xMin: 310, xMax: 1590, yMin: 1497, yMax: 2217, w: 1280, h: 720 };
+  const CORNER_NW = { xMin: -757, xMax: 523, yMin: 520, yMax: 1240, w: 1280, h: 720 };
+  const CORNER_NE = { xMin: 1120, xMax: 2400, yMin: 520, yMax: 1240, w: 1280, h: 720 };
+  const CORNER_SW = { xMin: -757, xMax: 523, yMin: 1497, yMax: 2217, w: 1280, h: 720 };
+  const CORNER_SE = { xMin: 1120, xMax: 2400, yMin: 1497, yMax: 2217, w: 1280, h: 720 };
   const SEAM_FEATHER = { xStart: 1480, xEnd: 1580 };
   const WEST_SEAM_FEATHER = { xStart: 350, xEnd: 480 };
   const NORTH_SEAM_FEATHER = { yStart: 1030, yEnd: 1120 };
@@ -144,8 +151,8 @@
     const nBase = northCliffBaseY(x);
     const nTop = northCliffTopY(x);
     const sTop = southWallTopY(x);
-    // North upper terrace N1 + north stone stair
-    if (x >= 840 && x <= 1590 && y >= 560 && y <= nBase) {
+    // North upper terrace N1 + NE mossy ruin trail + north stone stair
+    if (x >= 840 && x <= 2120 && y >= 560 && y <= nBase) {
       if (y <= nTop) return true;
       if (x >= NORTH_STAIR.xMin && x <= NORTH_STAIR.xMax) return true;
       return false;
@@ -344,26 +351,55 @@
     return c;
   }
 
+  const featheredCache = {};
+  function buildFeatheredPlate(cacheKey, img, fl, fr, ft, fb) {
+    if (!img) return null;
+    if (featheredCache[cacheKey]) return featheredCache[cacheKey];
+    const w = img.naturalWidth || img.width || 1920;
+    const h = img.naturalHeight || img.height || 1080;
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const g = c.getContext("2d");
+    g.drawImage(img, 0, 0, w, h);
+    g.globalCompositeOperation = "destination-in";
+    const applyGrad = (x0, y0, x1, y1, fPx) => {
+      if (fPx <= 0) return;
+      const grad = g.createLinearGradient(x0, y0, x1, y1);
+      grad.addColorStop(0, "rgba(255,255,255,0)");
+      for (const s of [0.2, 0.4, 0.5, 0.6, 0.8]) {
+        const a = s * s * (3 - 2 * s);
+        grad.addColorStop(s, `rgba(255,255,255,${a.toFixed(4)})`);
+      }
+      grad.addColorStop(1, "rgba(255,255,255,1)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, w, h);
+    };
+    if (fl > 0) applyGrad(0, 0, fl * (w / 1280), 0, fl);
+    if (fr > 0) applyGrad(w, 0, w - fr * (w / 1280), 0, fr);
+    if (ft > 0) applyGrad(0, 0, 0, ft * (h / 720), ft);
+    if (fb > 0) applyGrad(0, h, 0, h - fb * (h / 720), fb);
+    g.globalCompositeOperation = "source-over";
+    featheredCache[cacheKey] = c;
+    return c;
+  }
+
   function computeCam(px, py, halfW, halfH) {
-    // Strictly keep the 1280x720 viewport inside the 5-plate cross (ZERO NW/NE/SW/SE blank voids!)
-    const inWingVert = py < 1105 || py > 1600;
-    const spineX = MAIN_PLATE.xMin + halfW; // 950
-    const cx = inWingVert
-      ? spineX
-      : clamp(px, WEST_PLATE.xMin + halfW, EAST_PLATE.xMax - halfW);
-    const offSpineX = Math.abs(cx - spineX) > 1;
-    const midY = MAIN_PLATE.yMin + halfH; // 1350
-    const cy = offSpineX
-      ? midY
-      : clamp(py, NORTH_PLATE.yMin + halfH, SOUTH_PLATE.yMax - halfH);
-    return { x: cx, y: cy };
+    // TRUE free-scrolling 1-map rectangle (3157x1697 U): ZERO axis locks, full diagonal pan!
+    return {
+      x: clamp(px, VIEW_BOUNDS.xMin + halfW, VIEW_BOUNDS.xMax - halfW),
+      y: clamp(py, VIEW_BOUNDS.yMin + halfH, VIEW_BOUNDS.yMax - halfH),
+    };
   }
 
   global.TERRACE_WORLD = {
-    VIEW_BOUNDS, WORLD_W, WORLD_H, MAIN_PLATE, EAST_PLATE, WEST_PLATE, NORTH_PLATE, SOUTH_PLATE,
+    VIEW_BOUNDS, WORLD_W, WORLD_H,
+    MAIN_PLATE, EAST_PLATE, WEST_PLATE, NORTH_PLATE, SOUTH_PLATE,
+    CORNER_NW, CORNER_NE, CORNER_SW, CORNER_SE,
     WEST_BRIDGE, NORTH_STAIR, SOUTH_STAIR, PROPS, LANDMARKS,
     SPAWN, MIEL_HOME, WORKSHOP_POS, SIGNPOST, GATE_PREVIEW, CHESTS,
-    onBridge, isBlocked, isSafeZone, buildMaskedEast, buildMaskedWest, buildMaskedNorth, buildMaskedSouth, computeCam,
-    westBrookCenterX, loadAll,
+    onBridge, isBlocked, isSafeZone,
+    buildMaskedEast, buildMaskedWest, buildMaskedNorth, buildMaskedSouth, buildFeatheredPlate,
+    computeCam, westBrookCenterX, loadAll,
   };
 })(window);
