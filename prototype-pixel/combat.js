@@ -168,6 +168,9 @@ export class PixelCombat {
     this.sg = this.sc.getContext("2d", { willReadFrequently: true });
     this.sprites = {};
     this.actionSprites = {};
+    this.seqSprites = {};
+    this.afterimages = [];
+    this.slashCombo = 0; this.comboTimer = 0; this.victoryT = 0;
     this.paused = false; this.pauseReason = "";
     this.saveFailed = false;
     this.resetExpedition(true);
@@ -537,7 +540,9 @@ export class PixelCombat {
     if (aimScreen) this.facePoint(aimScreen[0], aimScreen[1]);
     else if (kind === "slash" || kind === "thrust") this.autoAim();
     const dur = kind === "spin" ? 0.46 : (kind === "thrust" ? 0.42 : (kind === "dodge" ? 0.24 : 0.30));
-    this.action = { kind, t: 0, dur, hit: new Set(), charge, dir: this.w.dir };
+    const comboIdx = kind === "slash" ? this.slashCombo : 0;
+    if (kind === "slash") { this.slashCombo = (this.slashCombo + 1) % 2; this.comboTimer = 1.1; }
+    this.action = { kind, t: 0, dur, hit: new Set(), charge, dir: this.w.dir, combo: comboIdx };
     if (kind === "dodge") {
       this.cooldowns.dodge = 0.65; this.invuln = Math.max(this.invuln, 0.22);
       this.sfx.play("dodge");
@@ -593,6 +598,7 @@ export class PixelCombat {
       if (!this.relics.includes(rid)) this.relics.push(rid);
       this.activeRelic = rid;
       this.questStage = "boss_down";
+      this.victoryT = 2.0;
       this.lastSummary = `大苔を退け、${RELICS[rid].name}を手に入れた`;
       this.notify(`大苔撃破！ +${goldGain}G / +${xpGain}XP ・ 装具「${RELICS[rid].name}」獲得！`, 3.4);
       this.sfx.play("quest");
@@ -666,6 +672,13 @@ export class PixelCombat {
     this.invuln = Math.max(0, this.invuln - dt);
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
     this.levelUpFx = Math.max(0, this.levelUpFx - dt);
+    this.victoryT = Math.max(0, this.victoryT - dt);
+    this.comboTimer = Math.max(0, this.comboTimer - dt);
+    if (this.comboTimer <= 0) this.slashCombo = 0;
+    for (let i = this.afterimages.length - 1; i >= 0; i--) {
+      this.afterimages[i].life -= dt;
+      if (this.afterimages[i].life <= 0) this.afterimages.splice(i, 1);
+    }
     this.globalTeleCd = Math.max(0, this.globalTeleCd - dt);
     this.cooldowns.spin = Math.max(0, this.cooldowns.spin - dt);
     this.cooldowns.thrust = Math.max(0, this.cooldowns.thrust - dt);
@@ -694,9 +707,21 @@ export class PixelCombat {
     const reachBonus = this.upgrades.reach ? 0.15 : 0;
     if (this.action) {
       const a = this.action; a.t += dt; const p = a.t / a.dur;
-      if (a.kind === "dodge") { const [dx, dy] = this.dirVec(a.dir); this.w.move(dx * 6.6 * dt, dy * 6.6 * dt); }
-      else if (a.kind === "thrust" && p >= 0.16 && p <= 0.68) { const [dx, dy] = this.dirVec(a.dir); this.w.move(dx * (4.0 + a.charge * 3.8) * dt, dy * (4.0 + a.charge * 3.8) * dt); }
-      else if (a.kind === "spin") { this.w.dir = (a.dir + Math.floor(p * 8)) % 8; }
+      if (a.kind === "dodge") {
+        const [dx, dy] = this.dirVec(a.dir);
+        this.w.move(dx * 6.8 * dt, dy * 6.8 * dt);
+        if (Math.random() < 0.55) {
+          const [hu, hv] = this.w.px(this.w.p);
+          this.afterimages.push({ u: hu, v: hv, dir: a.dir, life: 0.16, maxLife: 0.16, seq: "dodge", frame: Math.min(3, Math.floor(p * 4)) });
+        }
+      } else if (a.kind === "thrust" && p >= 0.16 && p <= 0.68) {
+        const [dx, dy] = this.dirVec(a.dir);
+        this.w.move(dx * (4.0 + a.charge * 3.8) * dt, dy * (4.0 + a.charge * 3.8) * dt);
+        if (Math.random() < 0.55) {
+          const [hu, hv] = this.w.px(this.w.p);
+          this.afterimages.push({ u: hu, v: hv, dir: a.dir, life: 0.15, maxLife: 0.15, seq: "thrust", frame: 4 + Math.min(3, Math.floor(p * 4)) });
+        }
+      } else if (a.kind === "spin") { this.w.dir = (a.dir + Math.floor(p * 8)) % 8; }
 
       const hitWin = a.kind === "slash" ? (a.t >= 0.10 && a.t <= 0.24)
         : (a.kind === "thrust" ? (a.t >= 0.12 && a.t <= 0.30) : (a.kind === "spin" && a.t >= 0.12 && a.t <= 0.38));
@@ -951,9 +976,55 @@ export class PixelCombat {
         }
       }
       if (this.hurtFlash > 0 && Math.floor(this.hurtFlash * 30) % 2 === 0) g.globalAlpha = 0.55;
-      // Use dedicated Muse Courier action pose if loaded & active!
-      const actSpr = this.action && this.action.kind !== "dodge" ? this.actionSprites[this.action.kind] : null;
-      const sitSpr = this.w.seat ? this.actionSprites.sit : null;
+      // Draw crisp cyan afterimage trails behind dash / thrust lunge!
+      for (const ai of this.afterimages) {
+        const bmp = this.seqSprites[ai.seq];
+        if (!bmp) continue;
+        const flip = (ai.dir >= 5 && ai.dir <= 7);
+        g.save();
+        g.globalAlpha = (ai.life / ai.maxLife) * 0.36;
+        if (flip) { g.translate(Math.round(ai.u), 0); g.scale(-1, 1); g.drawImage(bmp, ai.frame * 64, 0, 64, 64, -32, Math.round(ai.v) - 58, 64, 64); }
+        else g.drawImage(bmp, ai.frame * 64, 0, 64, 64, Math.round(ai.u) - 32, Math.round(ai.v) - 58, 64, 64);
+        g.restore();
+      }
+      // 48-frame multi-frame fox motion pack (slash 2-hit combo / 360° spin / charge+lunge thrust / living idle / dash / hurt / victory!)
+      const hasSeq = !this.baseWalkSheet.__isKnight && this.seqSprites.slash;
+      let seqBmp = null, seqCol = 0, seqFlip = (this.w.dir >= 5 && this.w.dir <= 7), drawnSeq = false;
+      if (hasSeq) {
+        if (this.action) {
+          const a = this.action, p = Math.min(0.999, a.t / a.dur);
+          if (a.kind === "slash") { seqBmp = this.seqSprites.slash; seqCol = (a.combo ? 4 : 0) + Math.floor(p * 4); }
+          else if (a.kind === "spin") { seqBmp = this.seqSprites.spin; seqCol = (a.dir + Math.floor(p * 8)) % 8; seqFlip = false; } // Full 360° body rotation!
+          else if (a.kind === "thrust") { seqBmp = this.seqSprites.thrust; seqCol = 4 + Math.floor(p * 4); }
+          else if (a.kind === "dodge") { seqBmp = this.seqSprites.dodge; seqCol = Math.floor(p * 4); }
+        } else if (this.charging) {
+          seqBmp = this.seqSprites.thrust;
+          seqCol = Math.min(3, Math.floor((this.chargeT / 0.65) * 4));
+        } else if (this.hurtFlash > 0 && this.seqSprites.hurt) {
+          seqBmp = this.seqSprites.hurt;
+          seqCol = this.hurtFlash > 0.11 ? 0 : 1;
+        } else if (this.victoryT > 0 && this.seqSprites.victory) {
+          seqBmp = this.seqSprites.victory;
+          seqCol = this.victoryT > 1.2 ? 0 : 1;
+        } else if (!this.w.seat && !this.w.gone && (this.w.dir === 0 || this.w.dir === 1 || this.w.dir === 7 || this.w.dir === 2 || this.w.dir === 6) && this.seqSprites.idle) {
+          const isFront = this.w.dir === 0;
+          seqBmp = this.seqSprites.idle;
+          seqCol = (isFront ? 0 : 4) + (Math.floor(this.t * 4.5) % 4);
+          seqFlip = (this.w.dir === 6 || this.w.dir === 7);
+        }
+      }
+      if (seqBmp) {
+        this.sg.clearRect(0, 0, 64, 64);
+        this.sg.save();
+        if (seqFlip) { this.sg.translate(64, 0); this.sg.scale(-1, 1); }
+        this.sg.drawImage(seqBmp, seqCol * 64, 0, 64, 64, 0, 0, 64, 64);
+        this.sg.restore();
+        this.blitClipped(g, Math.round(u) - 32, Math.round(v) - 58, this.w.p, 58, mood, 0.14, 64, false);
+        drawnSeq = true;
+      }
+      // Fallback for Courier / Knight jobs
+      const actSpr = !drawnSeq && this.action && this.action.kind !== "dodge" ? this.actionSprites[this.action.kind] : null;
+      const sitSpr = !drawnSeq && this.w.seat ? this.actionSprites.sit : null;
       if (actSpr && !this.baseWalkSheet.__isKnight) {
         const flip = (this.w.dir >= 5 && this.w.dir <= 7);
         this.sg.clearRect(0, 0, 64, 64);
@@ -970,7 +1041,7 @@ export class PixelCombat {
         this.sg.drawImage(sitSpr, 0, 0);
         this.sg.restore();
         this.blitClipped(g, Math.round(u) - 32, Math.round(v) - 45, this.w.p, 45, mood, 0.22, 64, false);
-      } else {
+      } else if (!drawnSeq) {
         this.w.paint(g, mood);
       }
       g.globalAlpha = 1;
@@ -982,32 +1053,68 @@ export class PixelCombat {
         const ox = Math.round(u), oy = Math.round(v - 13);
         const wr = Math.round((wp.reachM + (this.upgrades.reach ? 0.15 : 0)) * 20);
         if (a.kind === "slash" && a.t >= 0.08 && a.t <= 0.24) {
-          pixelArc(g, ox, oy, 26 + wr, 16 + Math.round(wr * 0.5), ang - 0.98 + p * 0.45, ang + 0.88, 5, "#2b1c14");
-          pixelArc(g, ox, oy, 26 + wr, 16 + Math.round(wr * 0.5), ang - 0.95 + p * 0.45, ang + 0.85, 3, wp.core);
-          pixelArc(g, ox, oy, 30 + wr, 18 + Math.round(wr * 0.5), ang - 0.78 + p * 0.45, ang + 0.78, 2, wp.edge);
+          if (drawnSeq) {
+            // Let the hand-painted combo smear in fox_slash_seq.png shine cleanly, adding only a faint icy tip sparkle.
+            const tipAng = a.combo ? (ang - 0.55 + p * 0.9) : (ang + 0.55 - p * 0.9);
+            const sx = Math.round(ox + Math.cos(tipAng) * (22 + wr * 0.6));
+            const sy = Math.round(oy + Math.sin(tipAng) * (13 + wr * 0.35));
+            g.globalAlpha = 0.72;
+            g.fillStyle = "#e8fdff";
+            g.fillRect(sx - 1, sy, 3, 1); g.fillRect(sx, sy - 1, 1, 3);
+            g.globalAlpha = 1;
+          } else {
+            pixelArc(g, ox, oy, 26 + wr, 16 + Math.round(wr * 0.5), ang - 0.98 + p * 0.45, ang + 0.88, 5, "#2b1c14");
+            pixelArc(g, ox, oy, 26 + wr, 16 + Math.round(wr * 0.5), ang - 0.95 + p * 0.45, ang + 0.85, 3, wp.core);
+            pixelArc(g, ox, oy, 30 + wr, 18 + Math.round(wr * 0.5), ang - 0.78 + p * 0.45, ang + 0.78, 2, wp.edge);
+          }
         } else if (a.kind === "thrust" && a.t >= 0.08 && a.t <= 0.30) {
           const stepX = Math.cos(ang), stepY = Math.sin(ang), nx = -stepY, ny = stepX;
           const tp = Math.min(1, (a.t - 0.08) / 0.16);
-          const reachPx = Math.round(14 + Math.min(14, wr) + tp * (10 + a.charge * 10));
-          for (let i = 6; i <= Math.min(18, reachPx); i++) {
-            const px = Math.round(ox + stepX * i), py = Math.round(oy + stepY * i);
-            g.fillStyle = "#2b1c14"; g.fillRect(px - 1, py - 1, 3, 3);
-            g.fillStyle = i > 14 ? "#fffef4" : wp.blade; g.fillRect(px, py, 2, 2);
+          if (drawnSeq) {
+            // Clean forward ice-lance shockwave ahead of the painted blade tip (never covering the face!)
+            const baseR = 20 + Math.round(Math.min(10, wr * 0.5));
+            const reachPx = Math.round(baseR + tp * (14 + a.charge * 12));
+            const tipX = ox + stepX * reachPx, tipY = oy + stepY * reachPx;
+            const spread = 5 + Math.round(a.charge * 4);
+            g.globalAlpha = 0.84;
+            drawLine(g, ox + stepX * baseR, oy + stepY * baseR, tipX, tipY, "#fffef8", 2);
+            drawLine(g, tipX + stepX * 3, tipY + stepY * 3, tipX - stepX * 11 + nx * spread, tipY - stepY * 11 + ny * spread, wp.core, 2);
+            drawLine(g, tipX + stepX * 3, tipY + stepY * 3, tipX - stepX * 11 - nx * spread, tipY - stepY * 11 - ny * spread, wp.core, 2);
+            drawLine(g, tipX + stepX * 2, tipY + stepY * 2, tipX - stepX * 8 + nx * (spread - 1), tipY - stepY * 8 + ny * (spread - 1), wp.edge, 1);
+            drawLine(g, tipX + stepX * 2, tipY + stepY * 2, tipX - stepX * 8 - nx * (spread - 1), tipY - stepY * 8 - ny * (spread - 1), wp.edge, 1);
+            g.fillStyle = "#fffef8"; g.fillRect(Math.round(tipX + stepX * 3) - 1, Math.round(tipY + stepY * 3) - 1, 3, 3);
+            g.globalAlpha = 1;
+          } else {
+            const reachPx = Math.round(14 + Math.min(14, wr) + tp * (10 + a.charge * 10));
+            for (let i = 6; i <= Math.min(18, reachPx); i++) {
+              const px = Math.round(ox + stepX * i), py = Math.round(oy + stepY * i);
+              g.fillStyle = "#2b1c14"; g.fillRect(px - 1, py - 1, 3, 3);
+              g.fillStyle = i > 14 ? "#fffef4" : wp.blade; g.fillRect(px, py, 2, 2);
+            }
+            const tipX = ox + stepX * reachPx, tipY = oy + stepY * reachPx;
+            const spread = 6 + Math.round(a.charge * 4);
+            drawLine(g, tipX + stepX * 4, tipY + stepY * 4, tipX - stepX * 12 + nx * spread, tipY - stepY * 12 + ny * spread, "#2b1c14", 2);
+            drawLine(g, tipX + stepX * 4, tipY + stepY * 4, tipX - stepX * 12 - nx * spread, tipY - stepY * 12 - ny * spread, "#2b1c14", 2);
+            drawLine(g, tipX + stepX * 3, tipY + stepY * 3, tipX - stepX * 10 + nx * (spread - 1), tipY - stepY * 10 + ny * (spread - 1), a.charge >= 0.65 ? wp.edge : wp.core, 2);
+            drawLine(g, tipX + stepX * 3, tipY + stepY * 3, tipX - stepX * 10 - nx * (spread - 1), tipY - stepY * 10 - ny * (spread - 1), a.charge >= 0.65 ? wp.edge : wp.core, 2);
+            drawLine(g, ox + stepX * 6 + nx * 4, oy + stepY * 6 + ny * 4, tipX - stepX * 4 + nx * 3, tipY - stepY * 4 + ny * 3, wp.edge, 1);
+            drawLine(g, ox + stepX * 6 - nx * 4, oy + stepY * 6 - ny * 4, tipX - stepX * 4 - nx * 3, tipY - stepY * 4 - ny * 3, wp.edge, 1);
+            g.fillStyle = "#fffef4"; g.fillRect(Math.round(tipX + stepX * 3) - 1, Math.round(tipY + stepY * 3) - 1, 3, 3);
           }
-          const tipX = ox + stepX * reachPx, tipY = oy + stepY * reachPx;
-          const spread = 6 + Math.round(a.charge * 4);
-          drawLine(g, tipX + stepX * 4, tipY + stepY * 4, tipX - stepX * 12 + nx * spread, tipY - stepY * 12 + ny * spread, "#2b1c14", 2);
-          drawLine(g, tipX + stepX * 4, tipY + stepY * 4, tipX - stepX * 12 - nx * spread, tipY - stepY * 12 - ny * spread, "#2b1c14", 2);
-          drawLine(g, tipX + stepX * 3, tipY + stepY * 3, tipX - stepX * 10 + nx * (spread - 1), tipY - stepY * 10 + ny * (spread - 1), a.charge >= 0.65 ? wp.edge : wp.core, 2);
-          drawLine(g, tipX + stepX * 3, tipY + stepY * 3, tipX - stepX * 10 - nx * (spread - 1), tipY - stepY * 10 - ny * (spread - 1), a.charge >= 0.65 ? wp.edge : wp.core, 2);
-          drawLine(g, ox + stepX * 6 + nx * 4, oy + stepY * 6 + ny * 4, tipX - stepX * 4 + nx * 3, tipY - stepY * 4 + ny * 3, wp.edge, 1);
-          drawLine(g, ox + stepX * 6 - nx * 4, oy + stepY * 6 - ny * 4, tipX - stepX * 4 - nx * 3, tipY - stepY * 4 - ny * 3, wp.edge, 1);
-          g.fillStyle = "#fffef4"; g.fillRect(Math.round(tipX + stepX * 3) - 1, Math.round(tipY + stepY * 3) - 1, 3, 3);
         } else if (a.kind === "spin") {
           const aStart = -Math.PI + p * Math.PI * 0.6, aEnd = -Math.PI + p * Math.PI * 2.35;
-          pixelArc(g, ox, oy + 4, 34 + wr, 15 + Math.round(wr * 0.4), aStart, aEnd, 6, "#24171c");
-          pixelArc(g, ox, oy + 4, 34 + wr, 15 + Math.round(wr * 0.4), aStart, aEnd, 3, wp.spin);
-          pixelArc(g, ox, oy + 6, 38 + wr, 17 + Math.round(wr * 0.4), aStart + 0.2, aEnd, 2, wp.edge);
+          if (drawnSeq) {
+            // Sleek luminous frost vortex ring matching the ice swordsman silhouette!
+            g.globalAlpha = 0.85;
+            pixelArc(g, ox, oy + 5, 33 + wr, 14 + Math.round(wr * 0.4), aStart, aEnd, 4, "#1e4b6e");
+            pixelArc(g, ox, oy + 5, 33 + wr, 14 + Math.round(wr * 0.4), aStart, aEnd, 2, wp.spin);
+            pixelArc(g, ox, oy + 6, 37 + wr, 16 + Math.round(wr * 0.4), aStart + 0.25, aEnd, 1, "#f0fdff");
+            g.globalAlpha = 1;
+          } else {
+            pixelArc(g, ox, oy + 4, 34 + wr, 15 + Math.round(wr * 0.4), aStart, aEnd, 6, "#24171c");
+            pixelArc(g, ox, oy + 4, 34 + wr, 15 + Math.round(wr * 0.4), aStart, aEnd, 3, wp.spin);
+            pixelArc(g, ox, oy + 6, 38 + wr, 17 + Math.round(wr * 0.4), aStart + 0.2, aEnd, 2, wp.edge);
+          }
         }
       }
     }]);

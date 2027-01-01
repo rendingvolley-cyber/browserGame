@@ -187,7 +187,7 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=fox1';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=foxseq3';
 import { CharacterRoster } from './character-composer.js?v=v3';
 
 const view = document.getElementById('view');
@@ -270,9 +270,18 @@ async function light(m, instant = false) {
 
 let jobIdx = 0;
 const JOBS = [
-  { id: 'fox', name: '白狐剣士', walk: './chars/fox_walk.png', sit: './chars/fox_sit.png', actions: { slash: './chars/fox_slash.png', spin: './chars/fox_spin.png', thrust: './chars/fox_thrust.png' } },
-  { id: 'courier', name: '配達人', walk: './chars/courier_walk.png', sit: './chars/courier_sit.png', actions: { slash: './chars/courier_slash.png', spin: './chars/courier_spin.png', thrust: './chars/courier_thrust.png' } },
-  { id: 'knight', name: '騎士', walk: './chars/knight_walk.png', sit: './chars/knight_sit.png', actions: null },
+  {
+    id: 'fox', name: '白狐剣士', walk: './chars/fox_walk.png', sit: './chars/fox_sit.png',
+    actions: { slash: './chars/fox_slash.png', spin: './chars/fox_spin.png', thrust: './chars/fox_thrust.png' },
+    seqs: {
+      slash: './chars/fox_slash_seq.png', spin: './chars/fox_spin_seq.png',
+      thrust: './chars/fox_thrust_seq.png', idle: './chars/fox_idle_seq.png',
+      dodge: './chars/fox_dodge_seq.png', hurt: './chars/fox_hurt_seq.png',
+      victory: './chars/fox_victory_seq.png',
+    },
+  },
+  { id: 'courier', name: '配達人', walk: './chars/courier_walk.png', sit: './chars/courier_sit.png', actions: { slash: './chars/courier_slash.png', spin: './chars/courier_spin.png', thrust: './chars/courier_thrust.png' }, seqs: null },
+  { id: 'knight', name: '騎士', walk: './chars/knight_walk.png', sit: './chars/knight_sit.png', actions: null, seqs: null },
 ];
 const jobCache = new Map();
 async function setJob(idx) {
@@ -286,11 +295,16 @@ async function setJob(idx) {
     if (jb.actions) {
       await Promise.all(Object.entries(jb.actions).map(async ([k, u]) => { actBmps[k] = await loadImg(u); }));
     }
-    jobCache.set(jb.id, { w, s, actBmps });
+    const seqBmps = {};
+    if (jb.seqs) {
+      await Promise.all(Object.entries(jb.seqs).map(async ([k, u]) => { seqBmps[k] = await loadImg(u); }));
+    }
+    jobCache.set(jb.id, { w, s, actBmps, seqBmps });
   }
-  const { w, s, actBmps } = jobCache.get(jb.id);
+  const { w, s, actBmps, seqBmps } = jobCache.get(jb.id);
   combat.swapBaseSheets(w, s);
   if (jb.actions) combat.actionSprites = { ...combat.actionSprites, ...actBmps };
+  combat.seqSprites = seqBmps || {};
   combat.notify(`姿: ${jb.name}`);
   syncMenuLabels();
 }
