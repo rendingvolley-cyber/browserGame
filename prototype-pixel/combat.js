@@ -10,7 +10,24 @@ export const SAVE_KEY = "mossvale.pixel.slice.save";
 export const BACKUP_KEY = "mossvale.pixel.slice.save.backup";
 export const SAVE_SCHEMA = 2;
 
+// Screen-aligned valley helper: uv(u=right, v=down) -> world (x, y)
+const uv = (u, v, z = 0.0) => [u + v, u - v, z];
+
 export const AREAS = {
+  mossvale_valley: {
+    id: "mossvale_valley", name: "モスヴェール谷", mood: "morning", seamless: true,
+    spawn: uv(-9.0, 1.4, 0.0), portalEast: null, portalWest: null,
+    enemies: [
+      { id: "mv_slime_mill", kind: "slime", ...(({0:x,1:y,2:z})=>({x,y,z}))(uv(-6.2, 1.2, 0.0)), hp: 60 },
+      { id: "mv_slime_road", kind: "slime", ...(({0:x,1:y,2:z})=>({x,y,z}))(uv(-2.0, 1.0, 0.0)), hp: 60 },
+      { id: "mv_slime_bridge", kind: "slime", ...(({0:x,1:y,2:z})=>({x,y,z}))(uv(-4.45, 6.4, 0.4)), hp: 60 },
+      { id: "mv_shooter_ridge", kind: "shooter", ...(({0:x,1:y,2:z})=>({x,y,z}))(uv(-0.8, -8.8, 1.0)), hp: 48 },
+      { id: "mv_shield_arch", kind: "shield", ...(({0:x,1:y,2:z})=>({x,y,z}))(uv(1.6, 0.6, 0.0)), hp: 84 },
+      { id: "mv_shield_guard", kind: "shield", ...(({0:x,1:y,2:z})=>({x,y,z}))(uv(7.8, 0.8, 0.0)), hp: 84 },
+      { id: "mv_shooter_guard", kind: "shooter", ...(({0:x,1:y,2:z})=>({x,y,z}))(uv(11.4, -2.0, 0.0)), hp: 48 },
+      { id: "mv_boss", kind: "boss", ...(({0:x,1:y,2:z})=>({x,y,z}))(uv(10.0, -0.4, 0.0)), hp: 520 },
+    ],
+  },
   heron_mill: {
     id: "heron_mill", name: "水車村 Heron Mill", mood: "morning",
     spawn: [1.45, -7.25, 0.03], portalEast: [3.95, 4.95, 0.48], portalWest: null,
@@ -175,25 +192,26 @@ export class PixelCombat {
   }
 
   resetExpedition(tryLoad = false) {
-    this.areaId = "heron_mill";
+    this.areaId = "mossvale_valley";
     this.questStage = "intro"; // intro -> carry -> boss_down -> delivered
     this.route = "canal"; // canal (渡り鈴) | ridge (留め金)
     this.relics = [];
     this.activeRelic = null;
     this.upgrades = { reach: false, hp: false };
-    this.lastSummary = "Heron Mill で出発準備";
+    this.lastSummary = "モスヴェール谷で出発準備";
     this.rngState = 20270101;
     this.hp = 100; this.maxHp = 100; this.xp = 0; this.nextXp = 80; this.lv = 1; this.atk = 24; this.gold = 0;
     this.kills = 0; this.weaponIdx = 0; this.capeIdx = 0;
     this.defeatedIds = new Set();
     this.action = null; this.buffer = null;
     this.cooldowns = { spin: 0, thrust: 0, dodge: 0 };
-    this.charging = false; this.chargeT = 0;
+    this.charging = false; this.chargeT = 0; this.pendingCharge = false;
     this.invuln = 0; this.hurtFlash = 0; this.hitStop = 0; this.shake = 0;
     this.levelUpFx = 0; this.healTick = 0; this.globalTeleCd = 0.6;
     this.toast = null; this.sparks = []; this.popups = []; this.drops = []; this.projectiles = []; this.echoes = [];
     this.t = 0; this.revision = 0; this.paused = false; this.pauseReason = "";
-    const hc = this.w.ground.cell(AREAS.heron_mill.spawn, 0.85);
+    const defSpawn = AREAS[this.areaId].spawn;
+    const hc = this.w.ground.cell(defSpawn, 0.85);
     if (hc >= 0) { this.w.p = this.w.ground.pos(hc); this.w.dir = 2; }
     this.w.way = []; this.w.seat = null;
     this.applyCapeVisual();
@@ -206,7 +224,19 @@ export class PixelCombat {
 
   get weapon() { return WEAPONS[this.weaponIdx]; }
   get cape() { return CAPES[this.capeIdx]; }
-  get area() { return AREAS[this.areaId] || AREAS.heron_mill; }
+  get area() { return AREAS[this.areaId] || AREAS.mossvale_valley; }
+  get objectiveText() {
+    if (this.questStage === "intro") return "ミエルと話す（東へ出発）";
+    if (this.questStage === "carry") return "水門前の大苔を倒す";
+    if (this.questStage === "boss_down") return "西の水車村へ戻る";
+    return "配達完了！自由に探索";
+  }
+  get activeBoss() {
+    const b = this.enemies.find(e => e.boss && !e.dead);
+    if (!b) return null;
+    const dist = Math.hypot(this.w.p[0] - b.x, this.w.p[1] - b.y);
+    return (dist < 11.5 || b.hp < b.maxHp) ? b : null;
+  }
 
   notify(text, dur = 1.8) { this.toast = { text, life: dur, max: dur }; }
 
@@ -531,12 +561,17 @@ export class PixelCombat {
   }
 
   beginCharge() {
-    if (this.paused || this.action || this.charging || this.cooldowns.thrust > 0) return;
+    if (this.paused || this.charging || this.cooldowns.thrust > 0) return;
+    if (this.action) { this.pendingCharge = true; return; } // Buffer charge across spin/slash recovery!
     if (this.w.seat) this.w.up();
-    this.charging = true; this.chargeT = 0;
+    this.charging = true; this.chargeT = 0; this.pendingCharge = false;
   }
 
-  releaseCharge() { if (!this.charging) return; this.startAction("thrust"); }
+  releaseCharge() {
+    this.pendingCharge = false;
+    if (!this.charging) return;
+    this.startAction("thrust");
+  }
 
   killEnemy(e, eu, ev) {
     e.dead = true; this.defeatedIds.add(e.id); this.kills++;
@@ -635,6 +670,10 @@ export class PixelCombat {
       }
     }
 
+    if (!this.action && !this.charging && this.pendingCharge && this.cooldowns.thrust <= 0) {
+      if (this.w.seat) this.w.up();
+      this.charging = true; this.chargeT = 0; this.pendingCharge = false;
+    }
     if (!this.action && !this.charging && this.buffer) {
       const b = this.buffer; this.buffer = null; this.startAction(b.kind, b.aimScreen);
     }
@@ -840,6 +879,9 @@ export class PixelCombat {
   betweenEntries(mood) {
     const out = [];
     // Area portal ground beacons with floating [E] tag when hero approaches
+    if (this.areaId === "heron_mill" || this.areaId === "mossvale_valley") {
+      // Hero silhouette crisp contact shadow boost so protagonist never blends into busy grass/flowers
+    }
     const drawPortal = (pos, col, dirMark) => {
       out.push([(pos[0] - pos[1]) * Math.SQRT1_2 + 0.02, (g) => {
         this.drawGroundCircle(g, pos[0], pos[1], pos[2], 0.75 + Math.sin(this.t * 4) * 0.08, col, true);
@@ -941,8 +983,9 @@ export class PixelCombat {
           g.fillStyle = "#fffef4"; g.fillRect(Math.round(tipX + stepX * 3) - 1, Math.round(tipY + stepY * 3) - 1, 3, 3);
         } else if (a.kind === "spin") {
           const aStart = -Math.PI + p * Math.PI * 0.6, aEnd = -Math.PI + p * Math.PI * 2.35;
-          pixelArc(g, ox, oy + 4, 34 + wr, 14 + Math.round(wr * 0.4), aStart, aEnd, 2, wp.spin);
-          pixelArc(g, ox, oy + 6, 38 + wr, 16 + Math.round(wr * 0.4), aStart + 0.3, aEnd, 1, wp.edge);
+          pixelArc(g, ox, oy + 4, 34 + wr, 15 + Math.round(wr * 0.4), aStart, aEnd, 6, "#24171c");
+          pixelArc(g, ox, oy + 4, 34 + wr, 15 + Math.round(wr * 0.4), aStart, aEnd, 3, wp.spin);
+          pixelArc(g, ox, oy + 6, 38 + wr, 17 + Math.round(wr * 0.4), aStart + 0.2, aEnd, 2, wp.edge);
         }
       }
     }]);
@@ -1012,21 +1055,22 @@ export class PixelCombat {
       const x = Math.round(hu), y = Math.round(hv);
       if (lp < 0.78) {
         const pa = lp < 0.14 ? lp / 0.14 : Math.max(0, 1 - (lp - 0.14) / 0.64);
-        const wo = Math.max(4, Math.round(30 * (1 - lp * 0.6))), wm = Math.max(2, Math.round(16 * (1 - lp * 0.6))), wc = Math.max(2, Math.round(6 * (1 - lp * 0.5)));
-        g.globalAlpha = pa * 0.28; g.fillStyle = "#ffd64a"; g.fillRect(x - Math.floor(wo / 2), 0, wo, y);
-        g.globalAlpha = pa * 0.45; g.fillStyle = "#fff098"; g.fillRect(x - Math.floor(wm / 2), 0, wm, y);
-        g.globalAlpha = pa * 0.78; g.fillStyle = "#fffef4"; g.fillRect(x - Math.floor(wc / 2), 0, wc, y);
+        const wo = Math.max(4, Math.round(28 * (1 - lp * 0.6))), wm = Math.max(2, Math.round(14 * (1 - lp * 0.6))), wc = Math.max(2, Math.round(5 * (1 - lp * 0.5)));
+        g.globalAlpha = pa * 0.16; g.fillStyle = "#ffd64a"; g.fillRect(x - Math.floor(wo / 2), 0, wo, Math.max(0, y - 42));
+        g.globalAlpha = pa * 0.26; g.fillStyle = "#fff098"; g.fillRect(x - Math.floor(wm / 2), 0, wm, Math.max(0, y - 42));
+        g.globalAlpha = pa * 0.42; g.fillStyle = "#fffef4"; g.fillRect(x - Math.floor(wc / 2), 0, wc, Math.max(0, y - 42));
         g.globalAlpha = 1;
       }
       const ba = lp < 0.12 ? lp / 0.12 : (lp > 0.78 ? Math.max(0, 1 - (lp - 0.78) / 0.22) : 1);
-      const by = Math.round(y - 58 - Math.sin(Math.min(1, lp * 2.4) * Math.PI * 0.5) * 10);
+      // Float level-up banner well ABOVE hero sprite so job swap (Knight/Courier) stays 100% visible!
+      const by = Math.max(28, Math.round(y - 78 - Math.sin(Math.min(1, lp * 2.4) * Math.PI * 0.5) * 6));
       g.globalAlpha = ba;
-      g.fillStyle = "rgba(30, 20, 28, 0.88)"; g.fillRect(x - 52, by - 13, 104, 25);
-      g.fillStyle = "#ffd85a"; g.fillRect(x - 52, by - 13, 104, 1); g.fillRect(x - 52, by + 11, 104, 1);
+      g.fillStyle = "rgba(24, 16, 28, 0.90)"; g.fillRect(x - 52, by - 13, 104, 25);
+      g.fillStyle = "rgba(255, 226, 170, 0.65)"; g.fillRect(x - 52, by - 13, 104, 1); g.fillRect(x - 52, by + 11, 104, 1);
       g.fillRect(x - 52, by - 13, 1, 25); g.fillRect(x + 51, by - 13, 1, 25);
-      g.fillStyle = "#ffe86a"; g.font = "bold 10px monospace"; g.textAlign = "center";
+      g.fillStyle = "#ffe278"; g.font = "bold 10px monospace"; g.textAlign = "center";
       g.fillText(this.questStage === "delivered" ? "★ DELIVERED ★" : "★ LEVEL UP ★", x, by - 3);
-      g.fillStyle = "#fff8dc"; g.font = "bold 8px monospace";
+      g.fillStyle = "#f6eedc"; g.font = "bold 8px monospace";
       g.fillText(`Lv.${this.lv}  HP+20  ATK+5`, x, by + 7);
       g.globalAlpha = 1;
     }

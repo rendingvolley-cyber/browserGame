@@ -18,11 +18,28 @@
   .lv { font-weight: 800; color: #ffe278; }
   .bar { width: 82px; height: 6px; background: rgba(16, 12, 18, 0.85); border: 1px solid rgba(255, 226, 170, 0.32); border-radius: 2px; overflow: hidden; }
   .bar > i { display: block; height: 100%; background: #6ad178; }
-  .pips { display: flex; gap: 3px; }
+  .pips { display: flex; gap: 4px; align-items: center; }
+  .pip-wrap { display: inline-flex; align-items: center; gap: 2px; font-size: 9px; color: #dcd2bc; }
   .pip { width: 7px; height: 7px; border-radius: 50%; background: #9efae6; border: 1px solid #1b1620; }
   .pip.cd { background: #3d3444; }
   .pip.th { background: #ffd25a; }
   .pip.dg { background: #f8f0dc; }
+  .obj-chip {
+    position: fixed; top: 38px; left: 8px;
+    background: rgba(24, 16, 28, 0.72); border: 1px solid rgba(255, 226, 170, 0.28);
+    border-radius: 6px; padding: 2px 8px; font-size: 10px; color: #ffe89a; backdrop-filter: blur(3px);
+  }
+  .boss-bar {
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+    display: none; flex-direction: column; align-items: center; gap: 2px;
+    background: rgba(24, 16, 28, 0.84); border: 1px solid rgba(255, 196, 110, 0.55);
+    border-radius: 6px; padding: 3px 12px 5px; min-width: 240px; backdrop-filter: blur(3px);
+  }
+  .boss-bar.show { display: flex; }
+  .boss-bar span { font-size: 10.5px; font-weight: 800; color: #ffd478; letter-spacing: 0.04em; }
+  .boss-bar .bar { width: 216px; height: 7px; }
+  .boss-bar .bar > i { background: linear-gradient(90deg, #e86b3a, #f5b942); }
+  .menu-sep { border-top: 1px solid rgba(255,226,170,0.18); margin: 2px 0; padding-top: 4px; font-size: 9.5px; color: #c8bea8; }
   .menu-btn {
     position: fixed; top: 8px; right: 8px;
     background: rgba(24, 16, 28, 0.78); border: 1px solid rgba(255, 226, 170, 0.36);
@@ -77,34 +94,29 @@
   <div class="bar"><i id="hp-fill" style="width:100%"></i></div>
   <span id="hp-txt" style="font-size:10px;min-width:22px;text-align:right">100</span>
   <div class="pips" title="回転 / 突き / 回避">
-    <i class="pip" id="pip-spin"></i>
-    <i class="pip th" id="pip-thrust"></i>
-    <i class="pip dg" id="pip-dodge"></i>
+    <span class="pip-wrap"><i class="pip" id="pip-spin"></i>回</span>
+    <span class="pip-wrap"><i class="pip th" id="pip-thrust"></i>突</span>
+    <span class="pip-wrap"><i class="pip dg" id="pip-dodge"></i>避</span>
   </div>
 </div>
+<div class="obj-chip" id="obj-chip">ミエルと話す（東へ出発）</div>
+<div class="boss-bar" id="boss-bar"><span id="boss-name">大苔スライム</span><div class="bar"><i id="boss-fill" style="width:100%"></i></div></div>
 <button class="menu-btn" id="btn-menu" aria-expanded="false">メニュー</button>
 <div class="menu-panel" id="menu-panel">
-  <div class="menu-row"><span>場所</span><strong id="area-txt">水車村</strong></div>
+  <div class="menu-row"><span>場所</span><strong id="area-txt">モスヴェール谷</strong></div>
   <div class="menu-row"><span>所持 / 討伐</span><strong id="stats">0G / 0体</strong></div>
   <div class="menu-row"><span>XP / ATK</span><strong id="stats2">0/80 · 24</strong></div>
   <div class="menu-row"><span>装具</span><strong id="relic-txt">なし</strong></div>
-  <div class="menu-row"><span>ルート</span>
+  <div class="menu-row"><span>報酬ルート</span>
     <div>
-      <button id="btn-route-canal" aria-pressed="true">水路(鈴)</button>
-      <button id="btn-route-ridge" aria-pressed="false">尾根(留)</button>
+      <button id="btn-route-canal" aria-pressed="true">渡り鈴</button>
+      <button id="btn-route-ridge" aria-pressed="false">留め金</button>
     </div>
   </div>
   <div class="menu-row"><span>工房強化(30G)</span>
     <div>
       <button id="btn-up-reach">間合い</button>
       <button id="btn-up-hp">HP+10</button>
-    </div>
-  </div>
-  <div class="menu-row"><span>時間</span>
-    <div>
-      <button data-mood="morning" aria-pressed="true">朝</button>
-      <button data-mood="sunset" aria-pressed="false">夕</button>
-      <button data-mood="night" aria-pressed="false">夜</button>
     </div>
   </div>
   <div class="menu-row"><span>姿 [J]</span><button id="btn-job">配達人</button></div>
@@ -117,7 +129,15 @@
       <button id="btn-zoom">拡大</button>
     </div>
   </div>
-  <div class="menu-row"><span>保存</span>
+  <div class="menu-sep">テスト・保存</div>
+  <div class="menu-row"><span>時間</span>
+    <div>
+      <button data-mood="morning" aria-pressed="true">朝</button>
+      <button data-mood="sunset" aria-pressed="false">夕</button>
+      <button data-mood="night" aria-pressed="false">夜</button>
+    </div>
+  </div>
+  <div class="menu-row"><span>データ</span>
     <div>
       <button id="btn-export">JSON</button>
       <button id="btn-pause">停止</button>
@@ -211,7 +231,7 @@ function peekSavedAreaId() {
       if (s && (s.schemaVersion === 1 || s.schemaVersion === 2) && AREAS[s.areaId]) return s.areaId;
     } catch {}
   }
-  return 'heron_mill';
+  return 'mossvale_valley';
 }
 async function light(m, instant = false) {
   if (!scene || !scene.meta.moods.includes(m)) return;
@@ -276,8 +296,8 @@ function downloadJson() {
 }
 function tryInteract() {
   if (!combat || combat.paused || switchingArea) return;
-  if (combat.areaId === 'heron_mill' && roster) {
-    const npc = roster.nearNpc(walker.p, 2.0);
+  if ((combat.areaId === 'heron_mill' || combat.areaId === 'mossvale_valley') && roster) {
+    const npc = roster.nearNpc(walker.p, 2.2);
     if (npc) { combat.interactNpc(npc); syncMenuLabels(); return; }
   }
   const pe = combat.area.portalEast, pw = combat.area.portalWest;
@@ -318,7 +338,7 @@ document.getElementById('btn-resume').onclick = () => triggerPause(false);
 document.getElementById('btn-pause-export').onclick = downloadJson;
 document.getElementById('btn-reset').onclick = async () => {
   if (!combat) return;
-  await switchArea('heron_mill', 'west', { keepState: true });
+  await switchArea('mossvale_valley', 'west', { keepState: true });
   combat.clearSave();
   [S.x, S.y] = walker.px(walker.p);
   syncMenuLabels();
@@ -382,20 +402,25 @@ async function boot() {
       return ok;
     },
     resetExpedition: async () => {
-      await switchArea('heron_mill', 'west', { keepState: true });
+      await switchArea('mossvale_valley', 'west', { keepState: true });
       combat.clearSave(true);
       [S.x, S.y] = walker.px(walker.p);
       syncMenuLabels();
     },
     getHudAreaPct: () => {
-      const rects = ['hud-tl', 'btn-menu', 'keys'].map(id => document.getElementById(id).getBoundingClientRect());
+      const rects = ['hud-tl', 'obj-chip', 'btn-menu', 'keys'].map(id => document.getElementById(id).getBoundingClientRect());
       return Number(((rects.reduce((s, r) => s + r.width * r.height, 0) / (innerWidth * innerHeight)) * 100).toFixed(2));
     },
+    getCameraPos: () => ({ x: Math.round(S.x), y: Math.round(S.y), zoom: Number(zoom().toFixed(2)), w: scene?.w, h: scene?.h }),
   };
 }
 
 function zoom() {
   if (S.zoom) return S.zoom;
+  // Seamless scrolling valley: frame a cozy ~640x360 JRPG window following the player across the 1440x810 world!
+  if (scene.w > 700) {
+    return Math.max(1, Math.min(4, Math.max(view.width / 640, view.height / 360)));
+  }
   return Math.max(1, Math.min(4, Math.min(view.width / scene.w, view.height / scene.h)));
 }
 function pollPad() {
@@ -423,33 +448,48 @@ function updateHud() {
   document.getElementById('pip-spin').classList.toggle('cd', combat.cooldowns.spin > 0);
   document.getElementById('pip-thrust').classList.toggle('cd', combat.cooldowns.thrust > 0);
   document.getElementById('pip-dodge').classList.toggle('cd', combat.cooldowns.dodge > 0);
+  document.getElementById('obj-chip').textContent = combat.objectiveText;
+  const boss = combat.activeBoss;
+  const bb = document.getElementById('boss-bar');
+  bb.classList.toggle('show', Boolean(boss));
+  if (boss) {
+    document.getElementById('boss-fill').style.width = `${Math.max(0, Math.round((boss.hp / boss.maxHp) * 100))}%`;
+    document.getElementById('boss-name').textContent = `大苔スライム  ${boss.hp} / ${boss.maxHp}`;
+  }
   document.getElementById('stats').textContent = `${combat.gold}G / ${combat.kills}体`;
   document.getElementById('stats2').textContent = `${combat.xp}/${combat.nextXp} · ${combat.atk}`;
   const toastEl = document.getElementById('toast');
   if (combat.toast) { toastEl.style.display = 'block'; toastEl.textContent = combat.toast.text; }
   else toastEl.style.display = 'none';
 }
+function getViewRect() {
+  const z = zoom(), w = view.width / z, h = view.height / z;
+  const fit = (c, n, s) => (n >= s ? (s - n) / 2 : Math.min(s - n, Math.max(0, c - n / 2)));
+  const x = Math.round(fit(S.x, w, scene.w)), y = Math.round(fit(S.y, h, scene.h));
+  return [x, y, Math.ceil(w), Math.ceil(h), z];
+}
 function paint() {
   const u = S.from ? Math.min(1, (S.T - S.since) / FADE) : 1;
   const lamps = (LAMPS[S.from ?? S.mood] ?? 0) * (1 - u) + (LAMPS[S.mood] ?? 0) * u;
-  const showNpcs = combat.areaId === 'heron_mill' && roster;
+  const showNpcs = (combat.areaId === 'heron_mill' || combat.areaId === 'mossvale_valley') && roster;
   const mix = (m) => [...combat.betweenEntries(m), ...(showNpcs ? roster.betweenEntries(m) : [])];
-  scene.draw(g, S.T, S.from ?? S.mood, { lamps, between: mix(S.from ?? S.mood) });
+  const [vx, vy, vw, vh] = getViewRect();
+  const cull = [Math.max(0, vx - 32), Math.max(0, vy - 32), Math.min(scene.w, vx + vw + 32), Math.min(scene.h, vy + vh + 32)];
+  scene.draw(g, S.T, S.from ?? S.mood, { lamps, view: cull, between: mix(S.from ?? S.mood) });
   if (S.from) {
-    scene.draw(second, S.T, S.mood, { lamps, between: mix(S.mood) });
+    scene.draw(second, S.T, S.mood, { lamps, view: cull, between: mix(S.mood) });
     g.globalAlpha = Math.round(u * 24) / 24; g.drawImage(second.canvas, 0, 0); g.globalAlpha = 1;
     if (u >= 1) S.from = null;
   }
   combat.paintFx(g);
 }
 function put() {
-  const z = zoom(), w = view.width / z, h = view.height / z;
-  const fit = (c, n, s) => (n >= s ? (s - n) / 2 : Math.min(s - n, Math.max(0, c - n / 2)));
+  const [bx, by, , , z] = getViewRect();
   const sx = (!combat.paused && combat.shake > 0.1) ? (Math.random() - 0.5) * combat.shake : 0;
   const sy = (!combat.paused && combat.shake > 0.1) ? (Math.random() - 0.5) * combat.shake : 0;
-  const x = Math.round(fit(S.x, w, scene.w) + sx), y = Math.round(fit(S.y, h, scene.h) + sy);
+  const x = Math.round(bx + sx), y = Math.round(by + sy);
   out.imageSmoothingEnabled = false; out.fillStyle = '#1a1520'; out.fillRect(0, 0, view.width, view.height);
-  out.drawImage(canvas, -x * z, -y * z, scene.w * z, scene.h * z);
+  out.drawImage(canvas, x, y, view.width / z, view.height / z, 0, 0, view.width, view.height);
   view.at = (u, v) => [u * view.width / view.clientWidth / z + x, v * view.height / view.clientHeight / z + y];
 }
 function tick(now) {
@@ -463,7 +503,7 @@ function tick(now) {
       const kx = px || ((keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0));
       const ky = py || ((keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0));
       combat.step(dt, [kx, ky]);
-      if (roster && combat.areaId === 'heron_mill') roster.step(dt);
+      if (roster && (combat.areaId === 'heron_mill' || combat.areaId === 'mossvale_valley')) roster.step(dt);
       const [u, v] = walker.px(walker.p);
       S.x += (u - S.x) * (1 - Math.pow(0.001, dt));
       S.y += (v - 18 - S.y) * (1 - Math.pow(0.001, dt));
@@ -485,7 +525,7 @@ view.addEventListener('wheel', (e) => { e.preventDefault(); S.zoom = Math.min(6,
 view.addEventListener('pointerdown', (e) => {
   if (!walker || !combat || combat.paused) return;
   const p = view.at(e.clientX, e.clientY);
-  if (combat.areaId === 'heron_mill' && roster) {
+  if ((combat.areaId === 'heron_mill' || combat.areaId === 'mossvale_valley') && roster) {
     const npc = roster.npcs.find(n => { const [nu, nv] = walker.px(n.p); return Math.hypot(nu - p[0], nv - 16 - p[1]) < 16; });
     if (npc) { combat.interactNpc(npc); syncMenuLabels(); return; }
   }

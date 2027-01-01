@@ -14,7 +14,7 @@
     "role": "named_npc",
     "poseSet": "studio64_idle",
     "sheet": "./chars/miel.png",
-    "spawn": [ -1.45, -7.25, 0.03 ],
+    "spawn": [ -10.2, -11.4, 0.0 ],
     "line": "水門へ手紙を届けてね。疲れたらベンチで休んでいって！"
   },
   {
@@ -23,7 +23,7 @@
     "role": "workshop_npc",
     "poseSet": "studio64_idle",
     "sheet": "./chars/mill_worker.png",
-    "spawn": [ -4.25, -6.95, 0.0 ],
+    "spawn": [ -13.0, -12.2, 0.0 ],
     "line": "水車の回り、今日も順調だ。"
   },
   {
@@ -32,7 +32,7 @@
     "role": "workshop_npc",
     "poseSet": "studio64_idle",
     "sheet": "./chars/parcel_clerk.png",
-    "spawn": [ -2.75, -6.55, 0.0 ],
-    "line": "右の木橋の先に大苔がいるよ。気をつけて！"
+    "spawn": [ -9.6, -13.2, 0.0 ],
+    "line": "このまま東へ進むと水路と尾根、その先に水門があるよ！"
   }
 ]

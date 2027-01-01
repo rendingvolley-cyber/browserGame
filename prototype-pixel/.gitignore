@@ -2,6 +2,7 @@
 heron_mill/work/
 canal_ridge/work/
 sluice_gate/work/
+mossvale_valley/work/
 **/__pycache__/
 *.pyc
 *.nbc
