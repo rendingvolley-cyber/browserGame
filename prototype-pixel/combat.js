@@ -306,6 +306,17 @@ export class PixelCombat {
 
   notify(text, dur = 1.4) { this.toast = { text, life: dur, max: dur }; }
 
+  swapBaseSheets(walkBmp, sitBmp) {
+    this.baseWalkSheet = walkBmp;
+    this.baseSitSheet = sitBmp;
+    this.walkMask = buildCapeMask(walkBmp);
+    this.sitMask = buildCapeMask(sitBmp);
+    this.capeCache = { walk: new Map([["crimson", walkBmp]]), sit: new Map([["crimson", sitBmp]]) };
+    this.applyCapeVisual();
+    const [hu, hv] = this.w.px(this.w.p);
+    this.spawnSparks(hu, hv - 16, 8, "#fff2b0");
+  }
+
   applyCapeVisual() {
     const cp = this.cape;
     if (!this.capeCache.walk.has(cp.id)) {

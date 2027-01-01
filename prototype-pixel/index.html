@@ -77,6 +77,7 @@
       <button data-mood="night" aria-pressed="false">夜</button>
     </div>
   </div>
+  <div class="menu-row"><span>姿 [J]</span><button id="btn-job">配達人</button></div>
   <div class="menu-row"><span>武器 [Q]</span><button id="btn-weapon">鉄剣</button></div>
   <div class="menu-row"><span>外套 [C]</span><button id="btn-cape">紅マント</button></div>
   <div class="menu-row"><span>表示</span>
@@ -116,8 +117,28 @@ async function light(m) {
   await scene.light(m);
   S.from = S.mood; S.mood = m; S.since = S.T; setMoodBtns();
 }
+let jobIdx = 0;
+const JOBS = [
+  { id: 'courier', name: '配達人', walk: './chars/courier_walk.png', sit: './chars/courier_sit.png' },
+  { id: 'knight', name: '騎士', walk: './chars/knight_walk.png', sit: './chars/knight_sit.png' },
+];
+const jobCache = new Map();
+async function setJob(idx) {
+  jobIdx = (idx + JOBS.length) % JOBS.length;
+  const jb = JOBS[jobIdx];
+  if (!jobCache.has(jb.id)) {
+    const loadImg = async (u) => createImageBitmap(await (await fetch(u)).blob());
+    const [w, s] = await Promise.all([loadImg(jb.walk), loadImg(jb.sit)]);
+    jobCache.set(jb.id, { w, s });
+  }
+  const { w, s } = jobCache.get(jb.id);
+  combat.swapBaseSheets(w, s);
+  combat.notify(`姿: ${jb.name}`);
+  syncMenuLabels();
+}
 function syncMenuLabels() {
   if (!combat) return;
+  document.getElementById('btn-job').textContent = JOBS[jobIdx].name;
   document.getElementById('btn-weapon').textContent = combat.weapon.name;
   document.getElementById('btn-cape').textContent = combat.cape.name;
 }
@@ -129,6 +150,7 @@ menuBtn.onclick = () => {
   menuBtn.setAttribute('aria-expanded', open);
 };
 document.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => light(b.dataset.mood));
+document.getElementById('btn-job').onclick = () => { if (combat) setJob(jobIdx + 1); };
 document.getElementById('btn-weapon').onclick = () => { if (!combat) return; combat.setWeapon(combat.weaponIdx + 1); syncMenuLabels(); };
 document.getElementById('btn-cape').onclick = () => { if (!combat) return; combat.setCape(combat.capeIdx + 1); syncMenuLabels(); };
 document.getElementById('btn-pop').onclick = (e) => {
@@ -185,6 +207,7 @@ async function boot() {
     grantXp: (n) => combat.grantXp(n),
     setWeapon: (i) => { combat.setWeapon(i); syncMenuLabels(); },
     setCape: (i) => { combat.setCape(i); syncMenuLabels(); },
+    setJob: (i) => setJob(i),
     resetExpedition: () => { combat.clearSave(); syncMenuLabels(); },
     getHudAreaPct: () => {
       const rects = ['hud-tl', 'btn-menu', 'keys'].map(id => document.getElementById(id).getBoundingClientRect());
@@ -304,6 +327,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Digit2') combat.queueAction('spin');
   if (e.code === 'Digit3' && !e.repeat) combat.beginCharge();
   if (e.code === 'Space') combat.queueAction('dodge');
+  if (e.code === 'KeyJ') setJob(jobIdx + 1);
   if (e.code === 'KeyQ') { combat.setWeapon(combat.weaponIdx + 1); syncMenuLabels(); }
   if (e.code === 'KeyC') { combat.setCape(combat.capeIdx + 1); syncMenuLabels(); }
   if (e.code === 'KeyM') { const ms = scene.meta.moods; light(ms[(ms.indexOf(S.mood) + 1) % ms.length]); }
