@@ -49,8 +49,56 @@ export class PixelAudio {
       o.type = "sine"; o.frequency.setValueAtTime(523, t); o.frequency.setValueAtTime(659, t + 0.08); o.frequency.setValueAtTime(784, t + 0.16);
       g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
       o.start(t); o.stop(t + 0.28);
+    } else if (kind === "levelup") {
+      // Classic bright 4-note JRPG fanfare chord!
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((hz, idx) => {
+        const osc = c.createOscillator(), gn = c.createGain();
+        osc.type = idx === 3 ? "square" : "triangle";
+        osc.frequency.setValueAtTime(hz, t + idx * 0.075);
+        gn.gain.setValueAtTime(0.0001, t + idx * 0.075);
+        gn.gain.linearRampToValueAtTime(idx === 3 ? 0.09 : 0.08, t + idx * 0.075 + 0.015);
+        gn.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (idx === 3 ? 0.55 : 0.22));
+        osc.connect(gn); gn.connect(c.destination);
+        osc.start(t + idx * 0.075); osc.stop(t + idx * 0.075 + (idx === 3 ? 0.58 : 0.24));
+      });
     }
   }
+}
+
+export const WEAPONS = [
+  { id: "iron", name: "鉄剣", atk: 0, reach: 0, core: "#fff8d6", edge: "#ffd25a", spin: "#9efae6", spark: "#ffe88a", blade: "#e8f2ff", bladeOut: "#4c5a6c" },
+  { id: "frost", name: "蒼氷剣", atk: 8, reach: 8, core: "#f0fcff", edge: "#58d4ff", spin: "#7ef0ff", spark: "#9cf2ff", blade: "#d6f6ff", bladeOut: "#2a5d7c" },
+  { id: "gold", name: "黄金大剣", atk: 16, reach: 14, core: "#fffef0", edge: "#ffaa2b", spin: "#ffe46a", spark: "#ffd64a", blade: "#fff0a8", bladeOut: "#7a4d12" },
+];
+
+export const CAPES = [
+  { id: "crimson", name: "紅マント", tint: null },
+  { id: "moss", name: "森マント", tint: [0.34, 1.05, 0.52] },
+  { id: "cobalt", name: "蒼マント", tint: [0.32, 0.68, 1.24] },
+];
+
+// Live pixel-exact palette ramp swap on the knight's crimson cape (leaves armor/hair/skin untouched!)
+function recolorCapeSheet(baseBitmap, tint) {
+  if (!tint) return baseBitmap;
+  const c = new OffscreenCanvas(baseBitmap.width, baseBitmap.height);
+  const g = c.getContext("2d");
+  g.drawImage(baseBitmap, 0, 0);
+  const im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+  const [tr, tg, tb] = tint;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 128) continue;
+    const r = d[i], gr = d[i + 1], b = d[i + 2];
+    // Target pure saturated crimson/maroon cape pixels strictly (never hair, skin, boots, or blue plate!)
+    if (r >= 96 && gr <= 86 && b <= 92 && r > gr * 2.05 && r > b * 1.85) {
+      const lum = r / 215;
+      d[i] = Math.min(255, Math.round(r * tr * (0.85 + 0.15 * lum)));
+      d[i + 1] = Math.min(255, Math.round(r * tg));
+      d[i + 2] = Math.min(255, Math.round(r * tb));
+    }
+  }
+  g.putImageData(im, 0, 0);
+  return c;
 }
 
 const S38 = Math.sqrt(3 / 8);
@@ -206,11 +254,16 @@ export class PixelCombat {
       walker.p = G.pos(hc);
       walker.dir = 2; // facing E toward jetty/bridge
     }
-    this.hp = 100; this.maxHp = 100; this.xp = 0; this.nextXp = 80; this.lv = 1; this.gold = 0;
+    this.hp = 100; this.maxHp = 100; this.xp = 0; this.nextXp = 80; this.lv = 1; this.atk = 24; this.gold = 0;
     this.kills = 0;
+    this.weaponIdx = 0; this.capeIdx = 0;
+    this.baseWalkSheet = walker.sheet;
+    this.baseSitSheet = walker.seats;
+    this.capeCache = { walk: new Map([["crimson", walker.sheet]]), sit: new Map([["crimson", walker.seats]]) };
     this.action = null;
     this.charging = false; this.chargeT = 0;
     this.invuln = 0; this.hurtFlash = 0; this.hitStop = 0; this.shake = 0;
+    this.levelUpFx = 0; // 0..2.2s epic light pillar & fanfare banner!
     this.healTick = 0;
     this.enemies = [];
     this.sparks = [];
@@ -221,6 +274,61 @@ export class PixelCombat {
     this.sc = new OffscreenCanvas(48, 48);
     this.sg = this.sc.getContext("2d", { willReadFrequently: true });
     this.respawnEnemies();
+  }
+
+  get weapon() { return WEAPONS[this.weaponIdx]; }
+  get cape() { return CAPES[this.capeIdx]; }
+
+  setWeapon(idx) {
+    this.weaponIdx = (idx + WEAPONS.length) % WEAPONS.length;
+    const [hu, hv] = this.w.px(this.w.p);
+    this.spawnSparks(hu, hv - 16, 6, this.weapon.edge);
+    this.popup(hu, hv - 36, this.weapon.name, this.weapon.core);
+  }
+
+  setCape(idx) {
+    this.capeIdx = (idx + CAPES.length) % CAPES.length;
+    const cp = this.cape;
+    if (!this.capeCache.walk.has(cp.id)) {
+      this.capeCache.walk.set(cp.id, recolorCapeSheet(this.baseWalkSheet, cp.tint));
+      this.capeCache.sit.set(cp.id, recolorCapeSheet(this.baseSitSheet, cp.tint));
+    }
+    this.w.sheet = this.capeCache.walk.get(cp.id);
+    this.w.seats = this.capeCache.sit.get(cp.id);
+    const [hu, hv] = this.w.px(this.w.p);
+    this.spawnSparks(hu, hv - 18, 6, cp.id === "moss" ? "#98f49a" : (cp.id === "cobalt" ? "#7cd0ff" : "#ff8878"));
+    this.popup(hu, hv - 36, cp.name, "#fff4d8");
+  }
+
+  triggerLevelUp() {
+    this.lv++;
+    this.nextXp = Math.round(this.nextXp * 1.4);
+    this.maxHp += 20; this.hp = this.maxHp;
+    this.atk += 5;
+    this.levelUpFx = 2.2;
+    this.hitStop = 0.055;
+    this.shake = 3.8;
+    this.sfx.play("levelup");
+    const [hu, hv] = this.w.px(this.w.p);
+    // Rising golden confetti & emerald sparkle fountain!
+    for (let i = 0; i < 30; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 22 + Math.random() * 64;
+      const colors = ["#fffbe0", "#ffe25a", "#ffb83c", "#98f8d0"];
+      this.sparks.push({
+        x: hu + (Math.random() - 0.5) * 14, y: hv - 6 - Math.random() * 20,
+        vx: Math.cos(a) * spd * 0.75, vy: -55 - Math.random() * 90,
+        life: 0.75 + Math.random() * 0.65, color: colors[i % colors.length],
+      });
+    }
+  }
+
+  grantXp(amount) {
+    this.xp += amount;
+    while (this.xp >= this.nextXp) {
+      this.xp -= this.nextXp;
+      this.triggerLevelUp();
+    }
   }
 
   // Place slimes intentionally at open, 100% visible, walkable Heron Mill landmarks!
@@ -350,6 +458,7 @@ export class PixelCombat {
     this.shake = Math.max(0, this.shake - dt * 18);
     this.invuln = Math.max(0, this.invuln - dt);
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
+    this.levelUpFx = Math.max(0, this.levelUpFx - dt);
     if (this.hitStop > 0) { this.hitStop -= dt; return; }
     if (this.charging) this.chargeT = Math.min(1.0, this.chargeT + dt);
 
@@ -389,19 +498,21 @@ export class PixelCombat {
           if (e.dead || a.hit.has(e.id)) continue;
           const [eu, ev] = this.w.px([e.x, e.y, e.z]);
           const dist = Math.hypot(eu - hu, (ev - hv) * 1.12);
-          const reach = (a.kind === "spin" ? 48 : (a.kind === "thrust" ? (44 + a.charge * 20) : 42)) + (e.boss ? 6 : 0);
+          const wp = this.weapon;
+          const reach = (a.kind === "spin" ? 48 : (a.kind === "thrust" ? (44 + a.charge * 20) : 42)) + wp.reach + (e.boss ? 6 : 0);
           const dot = (eu - hu) * sdx + (ev - hv) * sdy;
           if (dist <= reach && (a.kind === "spin" || dot >= -6)) {
             a.hit.add(e.id);
-            const dmg = a.kind === "spin" ? 34 : (a.kind === "thrust" ? Math.round(30 + a.charge * 38) : 24);
+            const base = this.atk + wp.atk;
+            const dmg = a.kind === "spin" ? Math.round(base * 1.42) : (a.kind === "thrust" ? Math.round(base * (1.25 + a.charge * 1.6)) : base);
             e.hp = Math.max(0, e.hp - dmg);
             e.flash = 0.16;
             e.rx = sdx * (a.kind === "thrust" ? 9 + a.charge * 6 : 6);
             e.ry = sdy * (a.kind === "thrust" ? 5 + a.charge * 4 : 3);
             this.shake = a.charge >= 0.65 ? 3.5 : (a.kind === "spin" ? 2.4 : 1.4);
             if (a.charge >= 0.65) this.hitStop = 0.048;
-            this.spawnSparks(eu, ev - 7, a.charge >= 0.65 ? 10 : 6, a.kind === "spin" ? "#9ffce8" : "#ffe88a");
-            this.popup(eu, ev - (e.boss ? 26 : 18), `-${dmg}`, a.charge >= 0.65 ? "#ffe26a" : "#fff6dc");
+            this.spawnSparks(eu, ev - 7, a.charge >= 0.65 ? 10 : 6, a.kind === "spin" ? wp.spin : wp.spark);
+            this.popup(eu, ev - (e.boss ? 26 : 18), `-${dmg}`, a.charge >= 0.65 ? wp.edge : wp.core);
             if (e.hp <= 0) {
               e.dead = true; e.respawn = e.boss ? 18.0 : 10.0; this.kills++;
               this.sfx.play("kill");
@@ -474,13 +585,9 @@ export class PixelCombat {
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const dr = this.drops[i]; dr.life -= dt;
       if (Math.hypot(this.w.p[0] - dr.x, this.w.p[1] - dr.y) < 1.2) {
-        this.gold += dr.gold; this.xp += dr.xp; this.sfx.play("coin");
+        this.gold += dr.gold; this.sfx.play("coin");
         this.popup(hu, hv - 32, `+${dr.gold}G`, "#ffe46a");
-        if (this.xp >= this.nextXp) {
-          this.xp -= this.nextXp; this.lv++; this.nextXp = Math.round(this.nextXp * 1.4);
-          this.maxHp += 20; this.hp = this.maxHp;
-          this.popup(hu, hv - 44, `Lv.${this.lv}!`, "#ffe46a");
-        }
+        this.grantXp(dr.xp);
         this.drops.splice(i, 1);
       } else if (dr.life <= 0) this.drops.splice(i, 1);
     }
@@ -530,36 +637,49 @@ export class PixelCombat {
       // Charge aura ring (crisp pixel ellipse)
       if (this.charging) {
         const ch = Math.min(1, this.chargeT / 0.8);
-        pixelArc(g, u, v, 11 + Math.round(ch * 5), 5 + Math.round(ch * 2), 0, Math.PI * 2, ch >= 1 ? 2 : 1, ch >= 1 ? "#ffe26a" : "#f2c46a");
+        pixelArc(g, u, v, 11 + Math.round(ch * 5), 5 + Math.round(ch * 2), 0, Math.PI * 2, ch >= 1 ? 2 : 1, ch >= 1 ? this.weapon.edge : "#f2c46a");
+      }
+
+      // Level-up golden expanding floor shockwaves!
+      if (this.levelUpFx > 0) {
+        const lp = 1 - this.levelUpFx / 2.2;
+        if (lp < 0.72) {
+          const r1 = Math.round(12 + lp * 54);
+          g.globalAlpha = Math.max(0, 1 - lp / 0.72);
+          pixelArc(g, u, v, r1, Math.round(r1 * 0.44), 0, Math.PI * 2, 2, "#ffe66b");
+          const r2 = Math.round(6 + lp * 36);
+          pixelArc(g, u, v, r2, Math.round(r2 * 0.44), 0, Math.PI * 2, 1, "#fffef0");
+          g.globalAlpha = 1;
+        }
       }
 
       if (this.hurtFlash > 0 && Math.floor(this.hurtFlash * 30) % 2 === 0) g.globalAlpha = 0.55;
       this.w.paint(g, mood);
       g.globalAlpha = 1;
 
-      // Crisp stepped pixel weapon smear arcs (no blurry AA vectors!)
+      // Crisp stepped pixel weapon smear arcs reflecting equipped weapon!
       if (this.action) {
-        const a = this.action, p = a.t / a.dur;
+        const a = this.action, p = a.t / a.dur, wp = this.weapon;
         const [sdx, sdy] = this.screenDirVec(a.dir);
         const ang = Math.atan2(sdy, sdx);
         const ox = Math.round(u), oy = Math.round(v - 13);
+        const wr = Math.round(wp.reach * 0.65);
         if (a.kind === "slash" && p >= 0.14 && p <= 0.72) {
-          pixelArc(g, ox, oy, 28, 17, ang - 0.95 + p * 0.45, ang + 0.85, 3, "#fff8d6");
-          pixelArc(g, ox, oy, 31, 19, ang - 0.75 + p * 0.45, ang + 0.75, 1, "#ffd25a");
-          // Crisp tiny blade tip flash
-          const bx = Math.round(ox + Math.cos(ang + 0.65 - p * 0.4) * 26);
-          const by = Math.round(oy + Math.sin(ang + 0.65 - p * 0.4) * 16);
-          g.fillStyle = "#4c5a6c"; g.fillRect(bx - 1, by - 1, 3, 3);
-          g.fillStyle = "#e8f2ff"; g.fillRect(bx, by, 2, 2);
+          pixelArc(g, ox, oy, 28 + wr, 17 + Math.round(wr * 0.5), ang - 0.95 + p * 0.45, ang + 0.85, 3, wp.core);
+          pixelArc(g, ox, oy, 31 + wr, 19 + Math.round(wr * 0.5), ang - 0.75 + p * 0.45, ang + 0.75, 1, wp.edge);
+          const bx = Math.round(ox + Math.cos(ang + 0.65 - p * 0.4) * (26 + wr));
+          const by = Math.round(oy + Math.sin(ang + 0.65 - p * 0.4) * (16 + Math.round(wr * 0.5)));
+          g.fillStyle = wp.bladeOut; g.fillRect(bx - 1, by - 1, 3, 3);
+          g.fillStyle = wp.blade; g.fillRect(bx, by, 2, 2);
         } else if (a.kind === "thrust" && p >= 0.12 && p <= 0.74) {
-          const len = Math.round(28 + a.charge * 18);
+          const len = Math.round(28 + wr + a.charge * 18);
           const stepX = Math.cos(ang), stepY = Math.sin(ang);
           for (let i = 4; i <= len; i++) {
             const px = Math.round(ox + stepX * i), py = Math.round(oy + stepY * i);
-            g.fillStyle = i > len - 6 ? "#fffef0" : (a.charge >= 0.65 ? "#ffe26a" : "#e8f0f8");
+            g.fillStyle = i > len - 6 ? "#fffef0" : (a.charge >= 0.65 ? wp.edge : wp.blade);
             g.fillRect(px, py - 1, 2, 3);
             if (i > 10 && i < len - 6 && i % 2 === 0) {
-              g.fillStyle = "#ffd052";
+              g.fillStyle = wp.edge;
               g.fillRect(Math.round(px - stepY * 3), Math.round(py + stepX * 3), 1, 1);
               g.fillRect(Math.round(px + stepY * 3), Math.round(py - stepX * 3), 1, 1);
             }
@@ -567,8 +687,8 @@ export class PixelCombat {
         } else if (a.kind === "spin") {
           const aStart = -Math.PI + p * Math.PI * 0.6;
           const aEnd = -Math.PI + p * Math.PI * 2.35;
-          pixelArc(g, ox, oy + 4, 34, 14, aStart, aEnd, 2, "#9efae6");
-          pixelArc(g, ox, oy + 6, 38, 16, aStart + 0.3, aEnd, 1, "#ffe47a");
+          pixelArc(g, ox, oy + 4, 34 + wr, 14 + Math.round(wr * 0.4), aStart, aEnd, 2, wp.spin);
+          pixelArc(g, ox, oy + 6, 38 + wr, 16 + Math.round(wr * 0.4), aStart + 0.3, aEnd, 1, wp.edge);
         }
       }
     }]);
@@ -626,8 +746,44 @@ export class PixelCombat {
     return out;
   }
 
-  // Drawn crisp on top (sparks + damage numbers)
+  // Drawn crisp on top (epic level-up pillar & banner + sparks + damage numbers)
   paintFx(g) {
+    if (this.levelUpFx > 0) {
+      const lp = 1 - this.levelUpFx / 2.2;
+      const [hu, hv] = this.w.px(this.w.p);
+      const x = Math.round(hu), y = Math.round(hv);
+      // Golden pixel light pillar shooting straight skyward!
+      if (lp < 0.78) {
+        const pillarA = lp < 0.14 ? lp / 0.14 : Math.max(0, 1 - (lp - 0.14) / 0.64);
+        const wOuter = Math.max(4, Math.round(30 * (1 - lp * 0.6)));
+        const wMid = Math.max(2, Math.round(16 * (1 - lp * 0.6)));
+        const wCore = Math.max(2, Math.round(6 * (1 - lp * 0.5)));
+        g.globalAlpha = pillarA * 0.28; g.fillStyle = "#ffd64a"; g.fillRect(x - Math.floor(wOuter / 2), 0, wOuter, y);
+        g.globalAlpha = pillarA * 0.45; g.fillStyle = "#fff098"; g.fillRect(x - Math.floor(wMid / 2), 0, wMid, y);
+        g.globalAlpha = pillarA * 0.78; g.fillStyle = "#fffef4"; g.fillRect(x - Math.floor(wCore / 2), 0, wCore, y);
+        // Ascending pixel light streaks inside the pillar
+        g.globalAlpha = pillarA * 0.85; g.fillStyle = "#fffef0";
+        for (let i = 0; i < 8; i++) {
+          const sx = x + Math.round(Math.sin(i * 2.1 + this.t * 5) * (wOuter * 0.42));
+          const sy = Math.round(((y - ((this.t * 140 + i * 38) % (y + 30))) + y + 30) % (y + 30)) - 20;
+          g.fillRect(sx, sy, 2, 6);
+        }
+        g.globalAlpha = 1;
+      }
+      // Crisp floating JRPG LEVEL UP banner directly above the knight!
+      const ba = lp < 0.12 ? lp / 0.12 : (lp > 0.78 ? Math.max(0, 1 - (lp - 0.78) / 0.22) : 1);
+      const by = Math.round(y - 58 - Math.sin(Math.min(1, lp * 2.4) * Math.PI * 0.5) * 10);
+      g.globalAlpha = ba;
+      g.fillStyle = "rgba(30, 20, 28, 0.88)"; g.fillRect(x - 52, by - 13, 104, 25);
+      g.fillStyle = "#ffd85a";
+      g.fillRect(x - 52, by - 13, 104, 1); g.fillRect(x - 52, by + 11, 104, 1);
+      g.fillRect(x - 52, by - 13, 1, 25); g.fillRect(x + 51, by - 13, 1, 25);
+      g.fillStyle = "#ffe86a"; g.font = "bold 10px monospace"; g.textAlign = "center";
+      g.fillText("★ LEVEL UP ★", x, by - 3);
+      g.fillStyle = "#fff8dc"; g.font = "bold 8px monospace";
+      g.fillText(`Lv.${this.lv}  HP+20  ATK+5`, x, by + 7);
+      g.globalAlpha = 1;
+    }
     for (const s of this.sparks) {
       g.fillStyle = s.color;
       g.fillRect(Math.round(s.x), Math.round(s.y), 2, 2);
