@@ -1,0 +1,144 @@
+{
+ "version": "1.0",
+ "id": "sluice_gate",
+ "name": "Sluice Gate",
+ "width": 640,
+ "height": 360,
+ "orthoPxPerM": 32.0,
+ "master": "../still_morning.webp",
+ "spawn": {
+  "x": -1.4,
+  "y": -4.5,
+  "z": 0.03,
+  "u": 186.5,
+  "v": 218.74,
+  "floor": 0,
+  "dirIdx": 4
+ },
+ "camera": {
+  "type": "ORTHO_2_1_ISOMETRIC",
+  "unit_m_per_px": 0.03125,
+  "ortho_px_per_m": 32.0,
+  "target": [
+   -0.20000000298023224,
+   0.20000000298023224,
+   0.0
+  ],
+  "cam_pos": [
+   33.4805,
+   -33.4805,
+   27.5
+  ],
+  "sx": [
+   0.7071067811865476,
+   0.7071067811865476,
+   0.0
+  ],
+  "up": [
+   -0.3535533905932738,
+   0.3535533905932738,
+   0.8660254037844386
+  ],
+  "actorDBias": 0.14
+ },
+ "nav": {
+  "file": "nav.bin",
+  "compression": "zlib",
+  "dtype": "uint16_le",
+  "layout": "planar_layers_y_x",
+  "gw": 161,
+  "gh": 171,
+  "layers": 1,
+  "cellM": 0.1,
+  "xMin": -11.0,
+  "yMin": -12.0,
+  "blockedValue": 0,
+  "zOffsetM": 40.0,
+  "zScale": 100.0,
+  "maxStepDeltaM": 0.36
+ },
+ "depth": {
+  "file": "depth.bin",
+  "compression": "zlib",
+  "width": 640,
+  "height": 360,
+  "layout": "planar_uint16le_depth_then_uint8_type",
+  "depthByteOffset": 0,
+  "typeByteOffset": 460800,
+  "depthOffset": 64.0,
+  "depthScale": 100.0
+ },
+ "sitAnchors": [
+  {
+   "id": "bench_1",
+   "label": "Bench",
+   "kind": "bench",
+   "x": -5.27,
+   "y": -5.83,
+   "z": 0.0,
+   "seat_z": 0.47,
+   "u": 68.75,
+   "v": 190.88,
+   "cushion_u": 68.75,
+   "cushion_v": 177.86,
+   "floor": 0,
+   "look": 0,
+   "dirIdx": 1,
+   "approach_x": -4.8,
+   "approach_y": -5.8,
+   "approach_u": 80.15,
+   "approach_v": 195.81
+  },
+  {
+   "near": 0.05,
+   "id": "bench_2",
+   "label": "Bench",
+   "kind": "bench",
+   "x": -5.27,
+   "y": -4.99,
+   "z": 0.0,
+   "seat_z": 0.47,
+   "u": 87.75,
+   "v": 181.38,
+   "cushion_u": 87.75,
+   "cushion_v": 168.36,
+   "floor": 0,
+   "look": 0,
+   "dirIdx": 1,
+   "approach_x": -4.7,
+   "approach_y": -5.3,
+   "approach_u": 93.73,
+   "approach_v": 191.28
+  }
+ ],
+ "interacts": [],
+ "places": {
+  "south": [
+   -1.4,
+   -4.6,
+   0.0
+  ],
+  "center": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "north": [
+   0.0,
+   3.2,
+   0.0
+  ]
+ },
+ "links": [],
+ "light": {
+  "file": "light.bin",
+  "compression": "zlib",
+  "cell": 16,
+  "w": 40,
+  "h": 22,
+  "moods": [
+   "morning",
+   "night"
+  ]
+ }
+}

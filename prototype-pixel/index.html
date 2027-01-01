@@ -58,7 +58,7 @@
     font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; margin: 0 4px;
   }
   .toast {
-    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+    position: fixed; bottom: 36px; left: 50%; transform: translateX(-50%);
     background: rgba(24, 16, 28, 0.88); border: 1px solid rgba(255, 226, 170, 0.42);
     border-radius: 999px; padding: 3px 12px; font-size: 11px; color: #ffe89a; display: none; white-space: nowrap;
   }
@@ -140,7 +140,7 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js';
-import { PixelCombat, AREAS, RELICS } from './combat.js';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js';
 import { CharacterRoster } from './character-composer.js';
 
 const view = document.getElementById('view');
@@ -150,13 +150,68 @@ const Q = new URLSearchParams(location.search);
 const S = { mood: Q.get('mood') ?? 'morning', from: null, since: 0, zoom: +(Q.get('zoom') ?? 0), x: 0, y: 0, T: 0 };
 const FADE = 1.6;
 const keys = new Set();
+const areaCache = new Map();
+let switchingArea = false;
 let scene = null, walker = null, combat = null, roster = null, canvas = null, g = null, second = null, last = 0;
 let padPrev = { slash: false, spin: false, thrust: false, dodge: false };
 let activePadIdx = null;
 const frameTimes = [];
 
 function setMoodBtns() {
-  document.querySelectorAll('[data-mood]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mood === S.mood));
+  const moods = scene?.meta?.moods || [];
+  document.querySelectorAll('[data-mood]').forEach(b => {
+    const m = b.dataset.mood;
+    b.disabled = !moods.includes(m);
+    b.setAttribute('aria-pressed', m === S.mood);
+  });
+}
+async function loadAreaAssets(areaId) {
+  if (areaCache.has(areaId)) return areaCache.get(areaId);
+  const [sc, wk] = await Promise.all([
+    Scene.load(`./live/${areaId}/`),
+    Walker.load(`./live/${areaId}/walk/`, { walk: './hero_walk.png', sit: './hero_sit.png' }),
+  ]);
+  const entry = { scene: sc, walker: wk };
+  areaCache.set(areaId, entry);
+  return entry;
+}
+async function switchArea(targetId, fromDir = 'west', opts = {}) {
+  if (!AREAS[targetId] || switchingArea) return;
+  switchingArea = true;
+  try {
+    const prevSheet = walker?.sheet, prevSeats = walker?.seats;
+    const entry = await loadAreaAssets(targetId);
+    const desiredMood = opts.mood && entry.scene.meta.moods.includes(opts.mood)
+      ? opts.mood
+      : (entry.scene.meta.moods.includes(AREAS[targetId].mood) ? AREAS[targetId].mood : entry.scene.meta.moods[0]);
+    await entry.scene.light(desiredMood);
+    if (prevSheet && prevSeats) { entry.walker.sheet = prevSheet; entry.walker.seats = prevSeats; }
+    scene = entry.scene; walker = entry.walker;
+    if (canvas.width !== scene.w || canvas.height !== scene.h) {
+      canvas = new OffscreenCanvas(scene.w, scene.h); g = canvas.getContext('2d');
+      second = new OffscreenCanvas(scene.w, scene.h).getContext('2d');
+    }
+    if (roster) roster.w = walker;
+    S.mood = desiredMood; S.from = null;
+    if (combat) {
+      combat.w = walker;
+      if (!opts.keepState) combat.enterArea(targetId, fromDir);
+    }
+    [S.x, S.y] = walker.px(walker.p);
+    setMoodBtns(); syncMenuLabels();
+    for (const m of scene.meta.moods) scene.light(m);
+  } finally {
+    switchingArea = false;
+  }
+}
+function peekSavedAreaId() {
+  for (const k of [SAVE_KEY, BACKUP_KEY]) {
+    try {
+      const s = JSON.parse(localStorage.getItem(k) || 'null');
+      if (s && (s.schemaVersion === 1 || s.schemaVersion === 2) && AREAS[s.areaId]) return s.areaId;
+    } catch {}
+  }
+  return 'heron_mill';
 }
 async function light(m, instant = false) {
   if (!scene || !scene.meta.moods.includes(m)) return;
@@ -220,21 +275,20 @@ function downloadJson() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 function tryInteract() {
-  if (!combat || combat.paused) return;
+  if (!combat || combat.paused || switchingArea) return;
   if (combat.areaId === 'heron_mill' && roster) {
     const npc = roster.nearNpc(walker.p, 2.0);
     if (npc) { combat.interactNpc(npc); syncMenuLabels(); return; }
   }
   const pe = combat.area.portalEast, pw = combat.area.portalWest;
-  if (pe && Math.hypot(walker.p[0] - pe[0], walker.p[1] - pe[1]) < 1.35) {
-    if (combat.areaId === 'heron_mill') combat.enterArea('canal_ridge', 'west');
-    else if (combat.areaId === 'canal_ridge') combat.enterArea('sluice_gate', 'west');
-    syncMenuLabels(); return;
+  if (pe && Math.hypot(walker.p[0] - pe[0], walker.p[1] - pe[1]) < 1.55) {
+    if (combat.areaId === 'heron_mill') switchArea('canal_ridge', 'west');
+    else if (combat.areaId === 'canal_ridge') switchArea('sluice_gate', 'west');
+    return;
   }
-  if (pw && Math.hypot(walker.p[0] - pw[0], walker.p[1] - pw[1]) < 1.35) {
-    if (combat.areaId === 'canal_ridge') combat.enterArea('heron_mill', 'east');
-    else if (combat.areaId === 'sluice_gate') combat.enterArea(combat.questStage === 'boss_down' ? 'heron_mill' : 'canal_ridge', 'east');
-    syncMenuLabels();
+  if (pw && Math.hypot(walker.p[0] - pw[0], walker.p[1] - pw[1]) < 1.55) {
+    if (combat.areaId === 'canal_ridge') switchArea('heron_mill', 'east');
+    else if (combat.areaId === 'sluice_gate') switchArea(combat.questStage === 'boss_down' ? 'heron_mill' : 'canal_ridge', 'east');
   }
 }
 
@@ -262,18 +316,30 @@ document.getElementById('btn-export').onclick = downloadJson;
 document.getElementById('btn-pause').onclick = () => triggerPause(true, '手動一時停止');
 document.getElementById('btn-resume').onclick = () => triggerPause(false);
 document.getElementById('btn-pause-export').onclick = downloadJson;
-document.getElementById('btn-reset').onclick = () => { if (!combat) return; combat.clearSave(); syncMenuLabels(); };
+document.getElementById('btn-reset').onclick = async () => {
+  if (!combat) return;
+  await switchArea('heron_mill', 'west', { keepState: true });
+  combat.clearSave();
+  [S.x, S.y] = walker.px(walker.p);
+  syncMenuLabels();
+};
 
 async function boot() {
-  scene = await Scene.load('./live/heron_mill/');
-  if (!scene.meta.moods.includes(S.mood)) S.mood = scene.meta.moods[0];
+  const initialArea = Q.get('area') && AREAS[Q.get('area')] ? Q.get('area') : peekSavedAreaId();
+  const entry = await loadAreaAssets(initialArea);
+  scene = entry.scene; walker = entry.walker;
+  S.mood = Q.get('mood') && scene.meta.moods.includes(Q.get('mood'))
+    ? Q.get('mood')
+    : (scene.meta.moods.includes(AREAS[initialArea].mood) ? AREAS[initialArea].mood : scene.meta.moods[0]);
   await scene.light(S.mood);
   canvas = new OffscreenCanvas(scene.w, scene.h); g = canvas.getContext('2d');
   second = new OffscreenCanvas(scene.w, scene.h).getContext('2d');
-  walker = await Walker.load('./live/heron_mill/walk/', { walk: './hero_walk.png', sit: './hero_sit.png' });
   combat = new PixelCombat(walker, (mood, instant) => light(mood, instant));
   await combat.loadSprites();
   roster = await CharacterRoster.load(walker, './characters.json');
+  if (combat.areaId !== initialArea) {
+    await switchArea(combat.areaId, 'west', { keepState: true, mood: Q.get('mood') });
+  }
   [S.x, S.y] = walker.px(walker.p);
   setMoodBtns(); syncMenuLabels();
   for (const m of scene.meta.moods) scene.light(m);
@@ -299,12 +365,28 @@ async function boot() {
     setCape: (i) => { combat.setCape(i); syncMenuLabels(); },
     setJob: (i) => setJob(i),
     interactNpcId: (id) => { const n = roster?.npcs.find(x => x.id === id); if (n) { combat.interactNpc(n); syncMenuLabels(); } },
-    enterArea: (id, fromDir = 'west') => { combat.enterArea(id, fromDir); syncMenuLabels(); },
+    enterArea: async (id, fromDir = 'west') => { await switchArea(id, fromDir); },
     buyUpgrade: (k) => { const ok = combat.buyUpgrade(k); syncMenuLabels(); return ok; },
     pause: (flag, reason) => triggerPause(flag, reason),
     exportJson: () => combat.exportJson(),
-    importJson: (raw) => { const ok = combat.importJson(raw); syncMenuLabels(); return ok; },
-    resetExpedition: () => { combat.clearSave(true); syncMenuLabels(); },
+    importJson: async (raw) => {
+      try {
+        const s = JSON.parse(raw);
+        if (s && AREAS[s.areaId] && s.areaId !== scene?.meta?.id) {
+          await switchArea(s.areaId, 'west', { keepState: true });
+        }
+      } catch {}
+      const ok = combat.importJson(raw);
+      if (ok) [S.x, S.y] = walker.px(walker.p);
+      syncMenuLabels();
+      return ok;
+    },
+    resetExpedition: async () => {
+      await switchArea('heron_mill', 'west', { keepState: true });
+      combat.clearSave(true);
+      [S.x, S.y] = walker.px(walker.p);
+      syncMenuLabels();
+    },
     getHudAreaPct: () => {
       const rects = ['hud-tl', 'btn-menu', 'keys'].map(id => document.getElementById(id).getBoundingClientRect());
       return Number(((rects.reduce((s, r) => s + r.width * r.height, 0) / (innerWidth * innerHeight)) * 100).toFixed(2));

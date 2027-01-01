@@ -21,21 +21,21 @@ export const AREAS = {
   },
   canal_ridge: {
     id: "canal_ridge", name: "水路と尾根", mood: "sunset",
-    spawn: [-1.45, -7.25, 0.03], portalWest: [-4.25, -6.95, 0.0], portalEast: [3.95, 4.95, 0.48],
+    spawn: [-1.8, -6.5, 0.0], portalWest: [-1.8, -9.8, 0.0], portalEast: [-0.8, 6.2, 0.0],
     enemies: [
-      { id: "cr_slime_1", kind: "slime", x: 3.25, y: -6.35, z: -0.18, hp: 60 },
-      { id: "cr_shooter_1", kind: "shooter", x: 1.95, y: 6.15, z: 0.0, hp: 48 },
-      { id: "cr_shield_1", kind: "shield", x: 1.75, y: 3.35, z: 0.0, hp: 84 },
-      { id: "cr_slime_2", kind: "slime", x: -5.15, y: -2.85, z: 0.0, hp: 60 },
+      { id: "cr_slime_1", kind: "slime", x: 3.6, y: -1.8, z: 0.4, hp: 60 },
+      { id: "cr_shooter_1", kind: "shooter", x: -8.6, y: -2.0, z: 1.0, hp: 48 },
+      { id: "cr_shield_1", kind: "shield", x: 3.4, y: 4.4, z: 0.4, hp: 84 },
+      { id: "cr_slime_2", kind: "slime", x: -0.8, y: 1.2, z: 0.0, hp: 60 },
     ],
   },
   sluice_gate: {
     id: "sluice_gate", name: "水門前", mood: "night",
-    spawn: [-1.45, -7.25, 0.03], portalWest: [-4.25, -6.95, 0.0], portalEast: null,
+    spawn: [-2.6, -3.6, 0.0], portalWest: [-2.2, -6.4, 0.0], portalEast: null,
     enemies: [
-      { id: "sg_shield_guard", kind: "shield", x: 1.75, y: 3.35, z: 0.0, hp: 84 },
-      { id: "sg_shooter_guard", kind: "shooter", x: 1.95, y: 6.15, z: 0.0, hp: 48 },
-      { id: "sg_boss", kind: "boss", x: 3.65, y: 4.95, z: 0.48, hp: 520 },
+      { id: "sg_shield_guard", kind: "shield", x: -2.0, y: 0.8, z: 0.0, hp: 84 },
+      { id: "sg_shooter_guard", kind: "shooter", x: 2.4, y: -1.8, z: 0.0, hp: 48 },
+      { id: "sg_boss", kind: "boss", x: 0.6, y: 1.8, z: 0.0, hp: 520 },
     ],
   },
 };
@@ -271,13 +271,13 @@ export class PixelCombat {
     this.areaId = targetId;
     this.projectiles = []; this.drops = []; this.echoes = [];
     const pos = fromDir === "east" ? (next.portalEast || next.spawn) : next.spawn;
-    const c = this.w.ground.cell(pos, 1.0);
+    const c = this.w.ground.cell(pos, 1.4);
     if (c >= 0) this.w.p = this.w.ground.pos(c);
     this.w.way = []; this.w.seat = null;
     this.spawnAreaEnemies();
     this.lastSummary = `${next.name} に入った`;
     this.notify(next.name, 2.0);
-    if (this.onAreaChange) this.onAreaChange(next.mood, false);
+    if (this.onAreaChange) this.onAreaChange(next.mood, true);
     this.saveNow();
   }
 
@@ -839,18 +839,26 @@ export class PixelCombat {
 
   betweenEntries(mood) {
     const out = [];
-    // Area portal ground beacon (subtle sparkling pixel pad on east/west bridge edges!)
-    if (this.area.portalEast) {
-      const pe = this.area.portalEast;
-      out.push([(pe[0] - pe[1]) * Math.SQRT1_2 + 0.02, (g) => {
-        this.drawGroundCircle(g, pe[0], pe[1], pe[2], 0.75 + Math.sin(this.t * 4) * 0.08, "#9ffce8", true);
+    // Area portal ground beacons with floating [E] tag when hero approaches
+    const drawPortal = (pos, col, dirMark) => {
+      out.push([(pos[0] - pos[1]) * Math.SQRT1_2 + 0.02, (g) => {
+        this.drawGroundCircle(g, pos[0], pos[1], pos[2], 0.75 + Math.sin(this.t * 4) * 0.08, col, true);
+        const near = Math.hypot(this.w.p[0] - pos[0], this.w.p[1] - pos[1]) < 3.2;
+        if (near) {
+          const [pu, pv] = this.w.px(pos);
+          const bx = Math.round(pu), by = Math.round(pv - 22 + Math.sin(this.t * 5) * 1.5);
+          g.fillStyle = "rgba(24,16,28,0.92)"; g.fillRect(bx - 18, by - 9, 36, 12);
+          g.fillStyle = col; g.fillRect(bx - 18, by - 9, 36, 1); g.fillRect(bx - 18, by + 2, 36, 1);
+          g.font = "bold 8px monospace"; g.textAlign = "center"; g.fillStyle = "#fff8dc";
+          g.fillText(dirMark, bx, by);
+        }
       }]);
+    };
+    if (this.area.portalEast) {
+      drawPortal(this.area.portalEast, "#9ffce8", "[E] >>");
     }
     if (this.area.portalWest) {
-      const pw = this.area.portalWest;
-      out.push([(pw[0] - pw[1]) * Math.SQRT1_2 + 0.02, (g) => {
-        this.drawGroundCircle(g, pw[0], pw[1], pw[2], 0.75 + Math.sin(this.t * 4) * 0.08, "#ffe27a", true);
-      }]);
+      drawPortal(this.area.portalWest, "#ffe27a", "<< [E]");
     }
     // Echo ring (Relic: 留め金)
     for (const ec of this.echoes) {
