@@ -1,4 +1,4 @@
-"""Mossvale Valley (1440x810 seamless scrolling world) comes alive: python live.py RUN_DIR NAME"""
+"""Mossvale Valley v2 comes alive: exact Heron Mill boat, spinning 12-paddle wheel, stream, foam, smoke, birds, heron, fireflies, lamps, petals & wind."""
 import os, sys
 import numpy as np
 from PIL import Image
@@ -17,8 +17,8 @@ OUT = os.path.join(HERE, '..', 'live', ID)
 
 
 def bed(K):
-    K.low = K.land(K.mat('valley_water'), LOW)
-    K.bed(K.mat('valley_water'), K.low)
+    K.low = K.land(K.mat('harbour'), LOW)
+    K.bed(K.mat('harbour'), K.low)
 
 
 K = Live(os.path.join(HERE, 'work', 'place.npz'), sys.argv[1], sys.argv[2], dict(morning='day', sunset='sunset', night='night'), OUT, bed)
@@ -27,55 +27,74 @@ K.way = np.zeros((H, W), bool)
 scr = lambda x, y, z=0.0: (W / 2 + KX * ((x - CX) + (y - CY)), H / 2 + KY * ((x - CX) - (y - CY)) - KZ * z)
 same = lambda a: K.each(lambda m: a)
 near = lambda i: (K.items[i]['x'] - K.items[i]['y']) * R2
-wet = K.mat('valley_water') & (K.own < 0)
+wet = K.mat('harbour') & (K.own < 0)
 
-# Continuous canal reflections, ripples, crests, foam lace & sunlit glints
+# ---------------- Exact Heron Mill bobbing Boat!
+im, d, x0, y0 = K.solo('boat', ('Boat',))
+under, e = K.mirror(im, x0, y0, h=7)
+fr = K.front(im, d, x0, y0, [(a, b) for a in (-1, 0, 1) for b in (-2, 0, 2)], but=wet, under=(np.logical_or.reduce([u[M[0]][..., 3] > 0 for u in under]), x0 - e, y0))
+B.track('move', float(np.median(d[im[M[0]][..., 3] > 0])), f=[B.frame(im, x0, y0, whole=True)], fps=1, p=dict(ay=1.3, ty=4.6, vx=1.1, vt=37), under=[B.frame(u, x0 - e, y0) for u in under], **(dict(front=fr) if fr else {}))
+
+# ---------------- Exact Heron Mill spinning 12-paddle Waterwheel!
+wheel = []
+for k in range(STEPS):
+    im, d, x0, y0 = K.solo('wheel', ('Wheel',), '_%d_%d' % (k, STEPS), above=LOW + .04)
+    q = np.s_[y0:y0 + d.shape[0], x0:x0 + d.shape[1]]
+    for m in M:
+        im[m][K.dep[q] > d + .2] = 0
+    K.way[q] |= im[M[0]][..., 3] > 0
+    wheel.append(B.frame(im, x0, y0))
+B.track('loop', float(np.median(d)), f=wheel, fps=7)
+
+# ---------------- Water surface: reflections, ripples, crests, foam lace, glints
 S = K.surface()
 S.loop(water.reflect(wet, K.low, K.still[M[0]].astype(np.float32) @ [.30, .59, .11] / 255, K.c.hit & ~wet), every=2)
 print('ripples', K.ripples(wet), 'crests', K.crests(wet))
 K.wash(wet, K.low)
-print('glints', K.glints(wet & ~np.logical_or.reduce([K.shade[m] for m in M]) & (K.shore > 12), n=90))
+print('glints', K.glints(wet & ~np.logical_or.reduce([K.shade[m] for m in M]) & (K.shore > 14), n=85))
 K.close()
 
-# Continuous river current west -> east
-brook = [scr(*uv(u, 6.2), LOW) for u in (-16, -8, 0, 8, 16)]
-K.stream(wet, brook, 48, -997)
+brook = [scr(x, y, LOW) for x, y in ((3.9, 18), (3.9, 12), (3.9, 8), (3.7, 5.2), (3.7, 2.0), (3.9, -1.5))]
+yy, xx = np.mgrid[0:H, 0:W]
+u, v = (xx - W / 2) / KX, (yy - H / 2 + KZ * LOW) / KY
+K.stream(wet & ((u - v) / 2 + CY > -1.6), brook, 36, -997)
+a, b = scr(WHEEL[0], WHEEL[1] - 1.0, LOW), scr(WHEEL[0], WHEEL[1] + 1.0, LOW)
+x0, y0 = max(0, int(a[0]) - 26), max(0, int(b[1]) - 16)
+K.foot(water.foot(wet[y0:y0 + 56, x0:x0 + 96], [(a[0] - x0, a[1] - y0), (b[0] - x0, b[1] - y0)], N=16, r=(1.4, 3.6), out=12., drops=8, up=9., mist=False, bank=2.6), x0, y0, -996)
 
-# Chimney smoke from Heron Mill cottage
-cx, cy = (int(q) for q in scr(*uv(-9.8, -3.8), 5.2))
+# ---------------- Chimney smoke, birds, heron, dragonfly, fireflies
+cx, cy = (int(q) for q in scr(MILL[0] + 1.1, MILL[3] - 1.2, 2.3 + 1.95 + 2.62))
 puff = []
 for a in T.smoke():
     r = a.shape[0] // 2
     v = B.frame(K.lit(a, cx, cy, {m: np.clip(K.C[m].tint(cx, cy), 0, 1.1) for m in M}), whole=True)
     puff.append([v[0], v[1] - r, v[2] - r])
-B.track('smoke', 8, f=puff, x=cx, y=cy, dx=18, dy=64, life=5.2, every=.85, b=[cx - 60, cy - 120, cx + 50, cy])
+B.track('smoke', 8, f=puff, x=cx, y=cy, dx=16, dy=62, life=5.2, every=.85, b=[cx - 60, cy - 110, cx + 40, cy])
 
-# Birds across the wide valley sky
-F = {m: np.clip(K.C[m].tint(W * .7, H * .25), .12, 1.15) for m in M}
+F = {m: np.clip(K.C[m].tint(W * .8, H * .3), .12, 1.15) for m in M}
 fl = []
 for a in pvdrawn.bird():
     v = B.frame(K.lit(a, 0, 0, F), whole=True)
     fl.append([v[0], v[1] - a.shape[1] // 2, v[2] - a.shape[0] // 2])
-for k, (gx, gy, rx, ry, per, way) in enumerate(((460, 160, 260, 80, 26, 1), (980, 140, 280, 75, 32, -1))):
+for k, (gx, gy, rx, ry, per, way) in enumerate(((460, 180, 220, 75, 23, 1), (860, 160, 240, 60, 31, -1))):
     B.track('bird', 955 + k * .1, m=['morning', 'sunset'], f=fl, dirs=16, wings=3, cx=gx, cy=gy, rx=rx, ry=ry, per=per, ph=round(.17 + .37 * k, 2), dir=way, glide=2, b=[gx - rx - 20, gy - ry - 20, gx + rx + 20, gy + ry + 20])
 
-# Heron animated loop
-hi = K.index(mv='heron')
-if hi:
-    i = hi[0]
-    it, fr = K.items[i], []
-    for a in pvdrawn.heron():
-        fr.append(B.frame(K.lit(a, 0, 0, {m: K.C[m].F.get(i, np.ones(3)) for m in M}), it['X0'], it['Y0'], whole=True))
-    B.track('loop', near(i), f=fr, fps=2, q=[0] * 13 + [1] * 6 + [0] * 9 + [2] * 5 + [0] * 7)
+i = K.index(mv='heron')[0]
+it, fr = K.items[i], []
+for a in pvdrawn.heron():
+    fr.append(B.frame(K.lit(a, 0, 0, {m: K.C[m].F.get(i, np.ones(3)) for m in M}), it['X0'], it['Y0'], whole=True))
+B.track('loop', near(i), f=fr, fps=2, q=[0] * 13 + [1] * 6 + [0] * 9 + [2] * 5 + [0] * 7)
 
-# Fireflies along canal & sluice gate at night
-glow = [B.frame(same(T.art(r, {'a': ('#d8f58a', 155), 'b': ('#f6ffc4', 255)})), whole=True) for r in (['a'], ['.a.', 'aba', '.a.'])]
-B.track('firefly', 941, m=['night'], f=glow, at=[[int(q) for q in scr(*uv(u, v), z)] for u, v, z in ((-10, 4.5, .4), (-4, 5.2, .5), (2, 4.4, .4), (7, 4.2, .6), (11, -3.6, 1.4), (8.5, -3.8, 1.8), (13, 3.8, .5), (-1, -4.4, 1.2))])
+fly = [B.frame(K.lit(a, 0, 0, F), whole=True) for a in pvdrawn.dragonfly()]
+at = [[int(q) for q in scr(*p)] for p in ((6.5, -2.2, LOW + .5), (8.5, -1.0, LOW + 1.2), (4.9, -6.4, .35), (7.3, -3.0, LOW + .5), (3.4, -9.6, LOW + .5))]
+B.track('flutter', 940, m=['morning', 'sunset'], f=fly, at=at, stay=4.5, fly=[0, 1, 2], rest=[3])
+glow = [B.frame(same(T.art(r, {'a': ('#d8f58a', 150), 'b': ('#f6ffc4', 255)})), whole=True) for r in (['a'], ['.a.', 'aba', '.a.'])]
+B.track('firefly', 941, m=['night'], f=glow, at=[[int(q) for q in scr(*p)] for p in ((8.6, -.7, .4), (7.4, 1.6, .3), (1.9, -11.2, .3), (-3.0, -8.9, .8), (9.0, 15.0, 2.0), (13.0, 15.0, 2.0), (11.0, 11.2, .5), (6.0, 8.2, .5))])
 
-# Soft streetlamp halos (scaled slightly smaller & gentler so foliage stays crisp)
-rng = np.random.RandomState(13)
-o = rng.permutation(max(1, len(K.c.lights)))
-big, small = T.halo(22, '#ffc070'), T.halo(15, '#ffb45c')
+# ---------------- Warm lamps across village & boss arena
+rng = np.random.RandomState(3)
+o = rng.permutation(len(K.c.lights))
+big, small = T.halo(24, '#ffc070'), T.halo(16, '#ffb45c')
 for k, l in enumerate(K.c.lights):
     it = K.items[l['item']]
     x, y, w, h = it['rect']
@@ -90,12 +109,11 @@ for k, l in enumerate(K.c.lights):
         r = hl.shape[0] // 2
         B.track('lamp', 1000, f=[B.frame(same(a), it['X0'], it['Y0'], whole=True)], halo=B.frame(same(hl), l['px'][0] - r, l['px'][1] - r, whole=True), o=round(float(o[k] / len(o)), 3), s=round(near(l['item']), 2))
 
-# Falling cherry petals & swaying valley plants
-pt = [B.frame(K.lit(T.art(r, {'a': '#ffd3df', 'b': '#f29bb4'}), 420, 120), whole=True) for r in (['ab'], ['a', 'b'], ['ab', '.a'], ['aa'])]
+pt = [B.frame(K.lit(T.art(r, {'a': '#ffd3df', 'b': '#f29bb4'}), 470, 90), whole=True) for r in (['ab'], ['a', 'b'], ['ab', '.a'], ['aa'])]
 for i in K.index(name='tree_pink'):
     it = K.items[i]
     w, h = it['rect'][2:]
-    B.track('petals', 950, f=pt, x=it['X0'] + w // 2, y=it['Y0'] + int(h * .4), w=int(w * .8), h=int(h * .4), n=8, b=[it['X0'] - 20, it['Y0'], it['X0'] + w + 60, it['Y0'] + h + 160])
+    B.track('petals', 950, f=pt, x=it['X0'] + w // 2, y=it['Y0'] + int(h * .4), w=int(w * .8), h=int(h * .4), n=9, b=[it['X0'] - 20, it['Y0'], it['X0'] + w + 60, it['Y0'] + h + 160])
 K.leaves(keep=K.way)
 
 dep = np.clip((K.dep + 60) * 50, 0, 65535).astype(np.uint16)

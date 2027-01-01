@@ -1,5 +1,5 @@
-"""Walk metadata for seamless 1440x810 Mossvale Valley."""
+"""Walk metadata for Mossvale Valley v2 (exact Heron Mill + NE Sluice Gate)."""
 NAME = 'Mossvale Valley'
-SPAWN = (-9.6, -12.4, 0)
-FACE = 2
+SPAWN = (-1.6, -8.0, 0)
+FACE = 3
 NAMES = dict(bench='Bench')

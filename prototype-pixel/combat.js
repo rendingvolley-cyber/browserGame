@@ -10,22 +10,17 @@ export const SAVE_KEY = "mossvale.pixel.slice.save";
 export const BACKUP_KEY = "mossvale.pixel.slice.save.backup";
 export const SAVE_SCHEMA = 2;
 
-// Screen-aligned valley helper: uv(u=right, v=down) -> world (x, y)
-const uv = (u, v, z = 0.0) => [u + v, u - v, z];
-
 export const AREAS = {
   mossvale_valley: {
     id: "mossvale_valley", name: "モスヴェール谷", mood: "morning", seamless: true,
-    spawn: uv(-9.0, 1.4, 0.0), portalEast: null, portalWest: null,
+    spawn: [1.45, -7.25, 0.03], portalEast: null, portalWest: null,
     enemies: [
-      { id: "mv_slime_mill", kind: "slime", ...(({0:x,1:y,2:z})=>({x,y,z}))(uv(-6.2, 1.2, 0.0)), hp: 60 },
-      { id: "mv_slime_road", kind: "slime", ...(({0:x,1:y,2:z})=>({x,y,z}))(uv(-2.0, 1.0, 0.0)), hp: 60 },
-      { id: "mv_slime_bridge", kind: "slime", ...(({0:x,1:y,2:z})=>({x,y,z}))(uv(-4.45, 6.4, 0.4)), hp: 60 },
-      { id: "mv_shooter_ridge", kind: "shooter", ...(({0:x,1:y,2:z})=>({x,y,z}))(uv(-0.8, -8.8, 1.0)), hp: 48 },
-      { id: "mv_shield_arch", kind: "shield", ...(({0:x,1:y,2:z})=>({x,y,z}))(uv(1.6, 0.6, 0.0)), hp: 84 },
-      { id: "mv_shield_guard", kind: "shield", ...(({0:x,1:y,2:z})=>({x,y,z}))(uv(7.8, 0.8, 0.0)), hp: 84 },
-      { id: "mv_shooter_guard", kind: "shooter", ...(({0:x,1:y,2:z})=>({x,y,z}))(uv(11.4, -2.0, 0.0)), hp: 48 },
-      { id: "mv_boss", kind: "boss", ...(({0:x,1:y,2:z})=>({x,y,z}))(uv(10.0, -0.4, 0.0)), hp: 520 },
+      { id: "mv_slime_jetty", kind: "slime", x: 3.35, y: -6.45, z: -0.18, hp: 60 },
+      { id: "mv_slime_terrace", kind: "slime", x: -5.15, y: -2.85, z: 0.0, hp: 60 },
+      { id: "mv_slime_bridge", kind: "slime", x: 3.7, y: 5.2, z: 0.45, hp: 60 },
+      { id: "mv_shield_east", kind: "shield", x: 8.8, y: 6.2, z: 0.0, hp: 84 },
+      { id: "mv_shooter_east", kind: "shooter", x: 13.4, y: 8.8, z: 0.0, hp: 48 },
+      { id: "mv_boss", kind: "boss", x: 11.0, y: 11.4, z: 0.0, hp: 520 },
     ],
   },
   heron_mill: {
@@ -346,7 +341,7 @@ export class PixelCombat {
   buildSnapshot() {
     this.revision++;
     return {
-      schemaVersion: SAVE_SCHEMA, revision: this.revision,
+      schemaVersion: SAVE_SCHEMA, mapRev: 2, revision: this.revision,
       areaId: this.areaId, questStage: this.questStage, route: this.route,
       relics: [...this.relics], activeRelic: this.activeRelic, upgrades: { ...this.upgrades },
       lastSummary: this.lastSummary, rngState: this.rngState,
@@ -399,7 +394,7 @@ export class PixelCombat {
   applySnapshot(s) {
     // Seamless v1 -> v2 migration + auto-migrate old single-screen saves into seamless mossvale_valley
     this.revision = s.revision || 0;
-    const isLegacyRoom = s.areaId === "heron_mill" || s.areaId === "canal_ridge" || s.areaId === "sluice_gate";
+    const isLegacyRoom = s.areaId === "heron_mill" || s.areaId === "canal_ridge" || s.areaId === "sluice_gate" || s.mapRev !== 2;
     this.areaId = AREAS[s.areaId] && !isLegacyRoom ? s.areaId : "mossvale_valley";
     this.questStage = s.questStage || "intro";
     this.route = s.route === "ridge" ? "ridge" : "canal";
