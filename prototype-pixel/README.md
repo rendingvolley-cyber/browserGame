@@ -21,7 +21,6 @@
 
 ## 既知の制限（未検証・今後の課題）
 - 自動プレイテスト（Playwright / 入力・エラー・スクショ確認）済みですが、**人の試遊・実機ゲームパッド確認・最終品質ゲート判定は未実施**です。
-- 主人公の衣装（生成りチュニック＋金縁セージグリーン肩ケープレット＋革ベルト）は **Muse（Google Drive 納品）× `nb3-pixel-paperdoll-craft`** で56セル生成・切り出し済み（`hero_walk.png` / `hero_sit.png`）。
-  - 元納品：`mossvale_pixel_doll_top_v1.zip`（候補1 `dc0baa4a...`）・`mossvale_pixel_doll_sheet_v1.zip`（候補1 `f6e59705...`）
-  - 髪・顔・ズボン・ブーツは `nb3-pixel-paperdoll-craft` の CC0 サンプルレイヤーを合成。
-- **人の試遊・実機ゲームパッド確認・最終品質ゲート判定は未実施**です。
+- 主人公は **`nb3-pixel-craft` の CC0 騎士スターター（`west_fantasy_nb3_card.png`）× `studio_64` 歩行マネキン 5方向分** を **Muse（Google Drive 納品：`mossvale_knight_walk_v1.zip`）** で生成し、`extract_nb3_strip.py` で切り出して `44px` 頭身・足元 `y=58` に統一済み（`hero_walk.png` / `hero_sit.png`）。
+  - 元納品 SHA-256：`S: eb25e3fe...` / `SE: 4d306117...` / `E: 7cb3ec60...` / `NE: 0793d73c...` / `N: 5a7f7d6d...`
+- **座り専用ポーズは未生成**（現在は立ちフレームを腰位置へオフセット表示）、**人の試遊・実機ゲームパッド確認・最終品質ゲート判定は未実施**です。
