@@ -362,8 +362,8 @@ export class PixelCombat {
         this.hp += gain;
         const [hu, hv] = this.w.px(this.w.p);
         this.sfx.play("heal");
-        this.spawnSparks(hu, hv - 14, 5, "#9cf8c4");
-        this.popup(hu, hv - 38, `+${gain}`, "#9cf8c4");
+        this.spawnSparks(hu, hv - 12, 5, "#9cf8c4");
+        this.popup(hu, hv - 32, `+${gain}`, "#9cf8c4");
       }
     }
 
@@ -443,8 +443,8 @@ export class PixelCombat {
             this.hp = Math.max(0, this.hp - edmg);
             this.hurtFlash = 0.22; this.invuln = 0.65; this.shake = 2.8;
             this.sfx.play("hurt");
-            this.popup(hu, hv - 46, `-${edmg}`, "#ff7a66");
-            if (this.hp <= 0) { this.hp = this.maxHp; this.popup(hu, hv - 56, "全回復", "#98f4d0"); }
+            this.popup(hu, hv - 38, `-${edmg}`, "#ff7a66");
+            if (this.hp <= 0) { this.hp = this.maxHp; this.popup(hu, hv - 46, "全回復", "#98f4d0"); }
           }
           e.atkCd = e.boss ? 1.8 : 2.3;
         }
@@ -475,11 +475,11 @@ export class PixelCombat {
       const dr = this.drops[i]; dr.life -= dt;
       if (Math.hypot(this.w.p[0] - dr.x, this.w.p[1] - dr.y) < 1.2) {
         this.gold += dr.gold; this.xp += dr.xp; this.sfx.play("coin");
-        this.popup(hu, hv - 40, `+${dr.gold}G`, "#ffe46a");
+        this.popup(hu, hv - 32, `+${dr.gold}G`, "#ffe46a");
         if (this.xp >= this.nextXp) {
           this.xp -= this.nextXp; this.lv++; this.nextXp = Math.round(this.nextXp * 1.4);
           this.maxHp += 20; this.hp = this.maxHp;
-          this.popup(hu, hv - 54, `Lv.${this.lv}!`, "#ffe46a");
+          this.popup(hu, hv - 44, `Lv.${this.lv}!`, "#ffe46a");
         }
         this.drops.splice(i, 1);
       } else if (dr.life <= 0) this.drops.splice(i, 1);
@@ -542,7 +542,7 @@ export class PixelCombat {
         const a = this.action, p = a.t / a.dur;
         const [sdx, sdy] = this.screenDirVec(a.dir);
         const ang = Math.atan2(sdy, sdx);
-        const ox = Math.round(u), oy = Math.round(v - 16);
+        const ox = Math.round(u), oy = Math.round(v - 13);
         if (a.kind === "slash" && p >= 0.14 && p <= 0.72) {
           pixelArc(g, ox, oy, 28, 17, ang - 0.95 + p * 0.45, ang + 0.85, 3, "#fff8d6");
           pixelArc(g, ox, oy, 31, 19, ang - 0.75 + p * 0.45, ang + 0.75, 1, "#ffd25a");

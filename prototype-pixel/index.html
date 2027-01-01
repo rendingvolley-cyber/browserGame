@@ -87,7 +87,10 @@ document.getElementById('btn-mute').onclick = (e) => {
   combat.sfx.muted = !combat.sfx.muted;
   e.target.textContent = combat.sfx.muted ? '音OFF' : '音ON';
 };
-document.getElementById('btn-zoom').onclick = () => { S.zoom = zoom() >= 4 ? 2 : zoom() + 1; };
+document.getElementById('btn-zoom').onclick = () => {
+  const fit = Math.min(view.width / scene.w, view.height / scene.h);
+  S.zoom = !S.zoom ? Math.min(4, Math.ceil(fit) + (Math.ceil(fit) <= fit + 0.1 ? 1 : 0)) : (S.zoom >= 4 ? 0 : S.zoom + 1);
+};
 
 async function boot() {
   scene = await Scene.load('./live/heron_mill/');
@@ -113,7 +116,8 @@ async function boot() {
 }
 
 function zoom() {
-  return S.zoom || Math.max(2, Math.min(4, Math.ceil(Math.max(view.width / scene.w, view.height / scene.h) - 0.15)));
+  if (S.zoom) return S.zoom;
+  return Math.max(1, Math.min(4, Math.min(view.width / scene.w, view.height / scene.h)));
 }
 
 function pollPad() {
