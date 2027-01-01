@@ -103,6 +103,7 @@
       walkKeys: ["playerNbAWalk", "playerNbAWalk2"],
       dodgeKey: "playerNbADodge",
       slashKey: "playerNbASlash",
+      rig: { torso: "playerNbATorso", legFar: "playerNbALegFar", legNear: "playerNbALegNear", farHip: [228, 392], nearHip: [284, 392], splitY: 408 },
       h: 94, anchorY: 0.9688,
     },
     b: {
@@ -110,6 +111,7 @@
       walkKeys: ["playerNbBWalk", "playerNbBWalk2"],
       dodgeKey: "playerNbBDodge",
       slashKey: "playerNbBSlash",
+      rig: { torso: "playerNbBTorso", legFar: "playerNbBLegFar", legNear: "playerNbBLegNear", farHip: [222, 366], nearHip: [276, 366], splitY: 378 },
       h: 94, anchorY: 0.9688,
     },
     old: { id: "old", label: "旧", assetKey: "playerDoll", h: 82, anchorY: 0.9688 },
@@ -3346,6 +3348,10 @@
     ctx.beginPath(); ctx.ellipse(x + 0.5, y, rx * 0.65, ry * 0.65, 0, 0, Math.PI * 2); ctx.fill();
   }
 
+  function rigAvailable(heroDef) {
+    return Boolean(heroDef.rig && assets[heroDef.rig.torso] && assets[heroDef.rig.legFar] && assets[heroDef.rig.legNear]);
+  }
+
   function drawPlayer() {
     const p = state.player;
     const heroDef = HERO_VARIANTS[state.heroVariant] || HERO_VARIANTS.a;
@@ -3381,7 +3387,7 @@
     ctx.save();
     const stridePhase = p.moving ? (p.walkTime * 1.15 * Math.PI) : 0;
     const isPassingHigh = p.moving ? (Math.sin(stridePhase) < 0) : false;
-    const walkBob = p.moving ? (isPassingHigh ? Math.abs(Math.sin(stridePhase)) * 5.0 : Math.abs(Math.sin(stridePhase)) * 2.2) : 0;
+    const walkBob = p.moving ? (rigAvailable(heroDef) ? 0 : (isPassingHigh ? Math.abs(Math.sin(stridePhase)) * 5.0 : Math.abs(Math.sin(stridePhase)) * 2.2)) : 0;
     const shScale = p.moving ? (1 - walkBob * 0.035) : 1;
     drawGroundContactShadow(p.x, p.y - 1, 18 * shScale, 6.2 * shScale, 0.24, 0.44);
 
@@ -3421,6 +3427,50 @@
         ctx.globalAlpha = 0.65;
       }
       if (flip) ctx.scale(-1, 1);
+
+      // True 60fps articulated 2D leg-swinging walk rig (opposite legs + knee lift!)
+      const rigDef = heroDef.rig;
+      const rigTorso = rigDef && assets[rigDef.torso];
+      const rigLegFar = rigDef && assets[rigDef.legFar];
+      const rigLegNear = rigDef && assets[rigDef.legNear];
+      if (p.moving && !isActionPose && rigTorso && rigLegFar && rigLegNear) {
+        const ph = p.walkTime * 1.15;
+        const unit = h / 512;
+        const ox = -dw * 0.5;
+        const oy = -h * heroDef.anchorY;
+        const farAng = Math.sin(ph) * 0.48;
+        const nearAng = -Math.sin(ph) * 0.48;
+        const farLift = Math.max(0, -Math.cos(ph)) * 6 * unit;
+        const nearLift = Math.max(0, Math.cos(ph)) * 6 * unit;
+        const torsoBob = Math.abs(Math.cos(ph)) * 4.2 * unit;
+
+        if (p.hurtFlash > 0) ctx.filter = "brightness(1.5)";
+
+        const drawRigPart = (partImg, pivot512, ang, liftY) => {
+          const px = ox + pivot512[0] * unit;
+          const py = oy + pivot512[1] * unit;
+          ctx.save();
+          ctx.translate(px, py - liftY - torsoBob * 0.35);
+          ctx.rotate(ang);
+          ctx.drawImage(partImg, -pivot512[0] * unit, -pivot512[1] * unit, dw, h);
+          ctx.restore();
+        };
+
+        drawRigPart(rigLegFar, rigDef.farHip, farAng, farLift);
+        drawRigPart(rigLegNear, rigDef.nearHip, nearAng, nearLift);
+
+        ctx.save();
+        const tpy = oy + rigDef.splitY * unit;
+        ctx.translate(0, tpy - torsoBob);
+        ctx.rotate(Math.sin(ph) * 0.032 - 0.025);
+        ctx.drawImage(rigTorso, ox, oy - tpy, dw, h);
+        ctx.restore();
+
+        ctx.filter = "none";
+        ctx.restore();
+        return;
+      }
+
       // When using a dedicated hand-drawn dodge/slash pose, keep subtle recoil instead of extreme tipping!
       ctx.rotate(tilt + (p.attackAnim > 0 ? p.attackAnim * (isActionPose ? -0.08 : 0.45) : 0));
       ctx.scale(sx, sy);

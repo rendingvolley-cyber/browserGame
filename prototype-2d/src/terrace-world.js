@@ -49,6 +49,13 @@
     playerNbBWalk2: ASSET_ROOT + "batch13_hero_nb/player_nb_b_walk2.webp",
     playerNbBDodge: ASSET_ROOT + "batch13_hero_nb/player_nb_b_dodge.webp",
     playerNbBSlash: ASSET_ROOT + "batch13_hero_nb/player_nb_b_slash.webp",
+    // Articulated 2D walk rig parts (true opposite-leg 60fps gait!)
+    playerNbATorso: ASSET_ROOT + "batch13_hero_nb/rig/player_nb_a_torso.webp",
+    playerNbALegFar: ASSET_ROOT + "batch13_hero_nb/rig/player_nb_a_leg_far.webp",
+    playerNbALegNear: ASSET_ROOT + "batch13_hero_nb/rig/player_nb_a_leg_near.webp",
+    playerNbBTorso: ASSET_ROOT + "batch13_hero_nb/rig/player_nb_b_torso.webp",
+    playerNbBLegFar: ASSET_ROOT + "batch13_hero_nb/rig/player_nb_b_leg_far.webp",
+    playerNbBLegNear: ASSET_ROOT + "batch13_hero_nb/rig/player_nb_b_leg_near.webp",
     mielDoll: ASSET_ROOT + "batch13_hero_nb/companion_miel_nb.webp",
     mielWalk: ASSET_ROOT + "batch13_hero_nb/companion_miel_nb_walk.webp",
     mielCast: ASSET_ROOT + "batch13_hero_nb/companion_miel_nb_cast.webp",
