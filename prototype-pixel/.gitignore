@@ -1,0 +1,6 @@
+# Blender/pixelize intermediate build caches (rebuilt by heron_mill/make.sh)
+heron_mill/work/
+**/__pycache__/
+*.pyc
+*.nbc
+*.nbi

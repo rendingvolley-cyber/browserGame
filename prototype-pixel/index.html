@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>MOSSVALE — Pixel RPG Prototype (Heron Mill + Combat)</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='6' width='20' height='20' fill='%235a9a62'/%3E%3C/svg%3E" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: #1a1520; overflow: hidden; font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif; color: #f6eedc; }
+  canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
+  .hud-top {
+    position: fixed; top: 10px; left: 10px;
+    background: rgba(34, 24, 38, 0.72); border: 1.5px solid rgba(255, 226, 170, 0.42);
+    border-radius: 8px; padding: 7px 11px; font-size: 12px; line-height: 1.45;
+    backdrop-filter: blur(4px); min-width: 178px;
+  }
+  .bar-row { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 11px; }
+  .bar { flex: 1; height: 7px; background: rgba(18, 12, 20, 0.85); border: 1px solid rgba(255, 226, 170, 0.35); border-radius: 2px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: #6ad178; }
+  .bar.xp > i { background: #f2cf66; }
+  .controls {
+    position: fixed; top: 10px; right: 10px; display: flex; gap: 5px; align-items: center;
+    background: rgba(34, 24, 38, 0.72); border: 1.5px solid rgba(255, 226, 170, 0.35);
+    border-radius: 999px; padding: 4px 8px; backdrop-filter: blur(4px); font-size: 11.5px;
+  }
+  .controls button {
+    border: 0; background: none; color: #f6eedc; padding: 3px 8px; border-radius: 999px;
+    cursor: pointer; font: inherit; font-weight: 700;
+  }
+  .controls button[aria-pressed=true] { background: #f4cc72; color: #2a1d26; }
+  .controls button:hover { background: rgba(255, 255, 255, 0.14); }
+  .keys {
+    position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
+    background: rgba(34, 24, 38, 0.56); border: 1px solid rgba(255, 226, 170, 0.24);
+    border-radius: 999px; padding: 3px 12px; font-size: 11px; backdrop-filter: blur(3px);
+    white-space: nowrap; color: rgba(246, 238, 220, 0.92);
+  }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0"></canvas>
+<div class="hud-top">
+  <div style="display:flex;justify-content:space-between;font-weight:700;">
+    <span id="lv">Lv.1</span>
+    <span id="gold">0 G</span>
+    <span id="kills">討伐 0</span>
+  </div>
+  <div class="bar-row">HP <div class="bar"><i id="hp-fill" style="width:100%"></i></div> <span id="hp-txt">100</span></div>
+  <div class="bar-row">XP <div class="bar xp"><i id="xp-fill" style="width:0%"></i></div></div>
+</div>
+<div class="controls">
+  <button data-mood="morning" aria-pressed="true">朝</button>
+  <button data-mood="sunset" aria-pressed="false">夕</button>
+  <button data-mood="night" aria-pressed="false">夜</button>
+  <button id="btn-mute">音ON</button>
+  <button id="btn-zoom">拡大</button>
+</div>
+<div class="keys">[WASD/矢印/スティック] 移動・橋/ベンチOK　[1/A/X] 斬撃　[2/LB/B] 回転斬り　[3/RB 長押し→離す] チャージ突き　[Space] 回避</div>
+
+<script type="module">
+import { Scene, LAMPS } from './_kit/page/scene.js';
+import { Walker } from './_kit/page/walk.js';
+import { PixelCombat } from './combat.js';
+
+const view = document.getElementById('view');
+const out = view.getContext('2d');
+const Q = new URLSearchParams(location.search);
+
+const S = { mood: Q.get('mood') ?? 'morning', from: null, since: 0, zoom: +(Q.get('zoom') ?? 0), x: 0, y: 0, T: 0 };
+const FADE = 2.4;
+const keys = new Set();
+let scene = null, walker = null, combat = null, canvas = null, g = null, second = null, clock = 0, last = 0;
+let padPrev = { slash: false, spin: false, thrust: false, dodge: false };
+
+function setMoodBtns() {
+  document.querySelectorAll('[data-mood]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mood === S.mood));
+}
+async function light(m) {
+  if (!scene || m === S.mood || S.from) return;
+  await scene.light(m);
+  S.from = S.mood; S.mood = m; S.since = S.T; setMoodBtns();
+}
+document.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => light(b.dataset.mood));
+document.getElementById('btn-mute').onclick = (e) => {
+  if (!combat) return;
+  combat.sfx.muted = !combat.sfx.muted;
+  e.target.textContent = combat.sfx.muted ? '音OFF' : '音ON';
+};
+document.getElementById('btn-zoom').onclick = () => { S.zoom = zoom() >= 4 ? 2 : zoom() + 1; };
+
+async function boot() {
+  scene = await Scene.load('./live/heron_mill/');
+  if (!scene.meta.moods.includes(S.mood)) S.mood = scene.meta.moods[0];
+  await scene.light(S.mood);
+  canvas = new OffscreenCanvas(scene.w, scene.h); g = canvas.getContext('2d');
+  second = new OffscreenCanvas(scene.w, scene.h).getContext('2d');
+  walker = await Walker.load('./live/heron_mill/walk/', { walk: './_kit/page/figure_walk.png', sit: './_kit/page/figure_sit.png' });
+  combat = new PixelCombat(walker);
+  [S.x, S.y] = walker.px(walker.p);
+  setMoodBtns();
+  for (const m of scene.meta.moods) scene.light(m);
+  window.__PIXEL_RPG__ = {
+    getState: () => ({
+      mood: S.mood, p: [...walker.p], heroPx: walker.px(walker.p), dir: walker.dir,
+      hp: combat.hp, lv: combat.lv, gold: combat.gold, kills: combat.kills,
+      enemiesAlive: combat.enemies.filter(e => !e.dead).length,
+      enemies: combat.enemies.map(e => ({ id: e.id, boss: e.boss, hp: e.hp, dead: e.dead, px: walker.px([e.x, e.y, e.z]) })),
+      action: combat.action?.kind || (combat.charging ? 'charge' : 'idle'),
+    }),
+    light,
+  };
+}
+
+function zoom() {
+  return S.zoom || Math.max(2, Math.min(4, Math.ceil(Math.max(view.width / scene.w, view.height / scene.h) - 0.15)));
+}
+
+function pollPad() {
+  const gp = Array.from(navigator.getGamepads?.() || []).find(Boolean);
+  if (!gp) return [0, 0];
+  let lx = Math.abs(gp.axes[0] || 0) > 0.2 ? gp.axes[0] : 0;
+  let ly = Math.abs(gp.axes[1] || 0) > 0.2 ? -gp.axes[1] : 0;
+  if (gp.buttons[14]?.pressed) lx = -1; if (gp.buttons[15]?.pressed) lx = 1;
+  if (gp.buttons[12]?.pressed) ly = 1; if (gp.buttons[13]?.pressed) ly = -1;
+  const s = Boolean(gp.buttons[0]?.pressed || gp.buttons[2]?.pressed);
+  if (s && !padPrev.slash) combat.startAction('slash'); padPrev.slash = s;
+  const sp = Boolean(gp.buttons[4]?.pressed || gp.buttons[1]?.pressed);
+  if (sp && !padPrev.spin) combat.startAction('spin'); padPrev.spin = sp;
+  const th = Boolean(gp.buttons[5]?.pressed);
+  if (th && !padPrev.thrust) combat.beginCharge(); else if (!th && padPrev.thrust) combat.releaseCharge(); padPrev.thrust = th;
+  const dg = Boolean(gp.buttons[3]?.pressed);
+  if (dg && !padPrev.dodge) combat.startAction('dodge'); padPrev.dodge = dg;
+  return [lx, ly];
+}
+
+function updateHud() {
+  document.getElementById('lv').textContent = `Lv.${combat.lv}`;
+  document.getElementById('gold').textContent = `${combat.gold} G`;
+  document.getElementById('kills').textContent = `討伐 ${combat.kills}`;
+  document.getElementById('hp-txt').textContent = `${combat.hp}`;
+  document.getElementById('hp-fill').style.width = `${Math.round((combat.hp / combat.maxHp) * 100)}%`;
+  document.getElementById('xp-fill').style.width = `${Math.round((combat.xp / combat.nextXp) * 100)}%`;
+}
+
+function paint() {
+  const u = S.from ? Math.min(1, (S.T - S.since) / FADE) : 1;
+  const lamps = (LAMPS[S.from ?? S.mood] ?? 0) * (1 - u) + (LAMPS[S.mood] ?? 0) * u;
+  scene.draw(g, S.T, S.from ?? S.mood, { lamps, between: combat.betweenEntries(S.from ?? S.mood) });
+  if (S.from) {
+    scene.draw(second, S.T, S.mood, { lamps, between: combat.betweenEntries(S.mood) });
+    g.globalAlpha = Math.round(u * 24) / 24; g.drawImage(second.canvas, 0, 0); g.globalAlpha = 1;
+    if (u >= 1) S.from = null;
+  }
+  combat.paintFx(g);
+}
+
+function put() {
+  const z = zoom(), w = view.width / z, h = view.height / z;
+  const fit = (c, n, s) => (n >= s ? (s - n) / 2 : Math.min(s - n, Math.max(0, c - n / 2)));
+  const sx = combat.shake > 0.1 ? (Math.random() - 0.5) * combat.shake : 0;
+  const sy = combat.shake > 0.1 ? (Math.random() - 0.5) * combat.shake : 0;
+  const x = Math.round(fit(S.x, w, scene.w) + sx), y = Math.round(fit(S.y, h, scene.h) + sy);
+  out.imageSmoothingEnabled = false; out.fillStyle = '#1a1520'; out.fillRect(0, 0, view.width, view.height);
+  out.drawImage(canvas, -x * z, -y * z, scene.w * z, scene.h * z);
+  view.at = (u, v) => [u * view.width / view.clientWidth / z + x, v * view.height / view.clientHeight / z + y];
+}
+
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (scene && combat && (clock += dt) >= 1 / 30) {
+    S.T += clock;
+    const [px, py] = pollPad();
+    const kx = px || ((keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0));
+    const ky = py || ((keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0));
+    combat.step(clock, [kx, ky]);
+    const [u, v] = walker.px(walker.p);
+    S.x += (u - S.x) * 0.14; S.y += (v - 18 - S.y) * 0.14;
+    updateHud();
+    paint(); put();
+    clock = 0;
+  }
+  requestAnimationFrame(tick);
+}
+
+const size = () => { const d = window.devicePixelRatio || 1; view.width = Math.round(innerWidth * d); view.height = Math.round(innerHeight * d); };
+addEventListener('resize', size); size();
+view.addEventListener('wheel', (e) => { e.preventDefault(); S.zoom = Math.min(6, Math.max(1, zoom() - Math.sign(e.deltaY))); }, { passive: false });
+view.addEventListener('pointerdown', (e) => {
+  if (!walker || !combat) return;
+  const p = view.at(e.clientX, e.clientY);
+  const foe = combat.enemyAt(...p);
+  if (foe) { combat.startAction('slash', walker.px([foe.x, foe.y, foe.z])); return; }
+  const to = walker.seatAt(...p) ?? walker.under(...p);
+  if (to) walker.go(to);
+  else combat.startAction('slash', p);
+});
+addEventListener('keydown', (e) => {
+  keys.add(e.code);
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (!combat) return;
+  if (e.code === 'Digit1') combat.startAction('slash');
+  if (e.code === 'Digit2') combat.startAction('spin');
+  if (e.code === 'Digit3' && !e.repeat) combat.beginCharge();
+  if (e.code === 'Space') combat.startAction('dodge');
+  if (e.code === 'KeyM') { const ms = scene.meta.moods; light(ms[(ms.indexOf(S.mood) + 1) % ms.length]); }
+});
+addEventListener('keyup', (e) => {
+  keys.delete(e.code);
+  if (e.code === 'Digit3' && combat) combat.releaseCharge();
+});
+
+await boot();
+requestAnimationFrame((t) => { last = t; tick(t); });
+</script>
+</body>
+</html>

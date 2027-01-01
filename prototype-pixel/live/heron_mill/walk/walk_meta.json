@@ -1,0 +1,217 @@
+{
+ "version": "1.0",
+ "id": "heron_mill",
+ "name": "Heron Mill",
+ "width": 640,
+ "height": 360,
+ "orthoPxPerM": 32.0,
+ "master": "../still_morning.webp",
+ "spawn": {
+  "x": -1.6,
+  "y": -8.0,
+  "z": 0.03,
+  "u": 102.78,
+  "v": 274.2,
+  "floor": 0,
+  "dirIdx": 3
+ },
+ "camera": {
+  "type": "ORTHO_2_1_ISOMETRIC",
+  "unit_m_per_px": 0.03125,
+  "ortho_px_per_m": 32.0,
+  "target": [
+   -1.0,
+   1.0,
+   0.0
+  ],
+  "cam_pos": [
+   32.6805,
+   -32.6805,
+   27.5
+  ],
+  "sx": [
+   0.7071067811865476,
+   0.7071067811865476,
+   0.0
+  ],
+  "up": [
+   -0.3535533905932738,
+   0.3535533905932738,
+   0.8660254037844386
+  ],
+  "actorDBias": 0.14
+ },
+ "nav": {
+  "file": "nav.bin",
+  "compression": "zlib",
+  "dtype": "uint16_le",
+  "layout": "planar_layers_y_x",
+  "gw": 228,
+  "gh": 269,
+  "layers": 1,
+  "cellM": 0.1,
+  "xMin": -12.4,
+  "yMin": -13.8,
+  "blockedValue": 0,
+  "zOffsetM": 40.0,
+  "zScale": 100.0,
+  "maxStepDeltaM": 0.36
+ },
+ "depth": {
+  "file": "depth.bin",
+  "compression": "zlib",
+  "width": 640,
+  "height": 360,
+  "layout": "planar_uint16le_depth_then_uint8_type",
+  "depthByteOffset": 0,
+  "typeByteOffset": 460800,
+  "depthOffset": 64.0,
+  "depthScale": 100.0
+ },
+ "sitAnchors": [
+  {
+   "id": "bench_1",
+   "label": "Bench",
+   "kind": "bench",
+   "x": 0.2,
+   "y": -10.34,
+   "z": 0.0,
+   "seat_z": 0.47,
+   "u": 90.76,
+   "v": 321.89,
+   "cushion_u": 90.76,
+   "cushion_v": 308.86,
+   "floor": 0,
+   "look": 0,
+   "dirIdx": 1,
+   "approach_x": 0.7,
+   "approach_y": -10.0,
+   "approach_u": 109.57,
+   "approach_v": 323.65
+  },
+  {
+   "near": 7.11,
+   "id": "bench_2",
+   "label": "Bench",
+   "kind": "bench",
+   "x": 0.2,
+   "y": -9.5,
+   "z": 0.0,
+   "seat_z": 0.47,
+   "u": 109.77,
+   "v": 312.38,
+   "cushion_u": 109.77,
+   "cushion_v": 299.36,
+   "floor": 0,
+   "look": 0,
+   "dirIdx": 1,
+   "approach_x": 0.7,
+   "approach_y": -9.5,
+   "approach_u": 120.88,
+   "approach_v": 318.0
+  },
+  {
+   "near": -5.73,
+   "id": "bench_3",
+   "label": "Bench",
+   "kind": "bench",
+   "x": -8.13,
+   "y": 0.32,
+   "z": 1.0,
+   "seat_z": 1.47,
+   "u": 143.23,
+   "v": 79.38,
+   "cushion_u": 143.23,
+   "cushion_v": 66.36,
+   "floor": 0,
+   "look": 270,
+   "dirIdx": 7,
+   "approach_x": -8.1,
+   "approach_y": -0.3,
+   "approach_u": 129.93,
+   "approach_v": 86.65
+  },
+  {
+   "near": -4.23,
+   "id": "bench_4",
+   "label": "Bench",
+   "kind": "bench",
+   "x": -7.29,
+   "y": 0.32,
+   "z": 1.0,
+   "seat_z": 1.47,
+   "u": 162.24,
+   "v": 88.89,
+   "cushion_u": 162.24,
+   "cushion_v": 75.86,
+   "floor": 0,
+   "look": 270,
+   "dirIdx": 7,
+   "approach_x": -7.3,
+   "approach_y": -0.3,
+   "approach_u": 148.03,
+   "approach_v": 95.7
+  },
+  {
+   "id": "bench_5",
+   "label": "Bench",
+   "kind": "bench",
+   "x": 6.9,
+   "y": 3.9,
+   "z": 0.0,
+   "seat_z": 0.47,
+   "u": 564.24,
+   "v": 236.61,
+   "cushion_u": 564.24,
+   "cushion_v": 223.59,
+   "floor": 0,
+   "look": 180,
+   "dirIdx": 5,
+   "approach_x": 6.4,
+   "approach_y": 3.9,
+   "approach_u": 553.06,
+   "approach_v": 230.9
+  }
+ ],
+ "interacts": [],
+ "places": {
+  "door": [
+   -0.75,
+   -4.7,
+   0.0
+  ],
+  "jetty": [
+   4.6,
+   -6.7,
+   -0.18
+  ],
+  "terrace": [
+   -7.4,
+   -6.0,
+   1.0
+  ],
+  "bridge": [
+   3.7,
+   5.2,
+   0.45
+  ],
+  "other bank": [
+   7.2,
+   5.4,
+   0.0
+  ]
+ },
+ "links": [],
+ "light": {
+  "file": "light.bin",
+  "compression": "zlib",
+  "cell": 16,
+  "w": 40,
+  "h": 22,
+  "moods": [
+   "morning",
+   "sunset",
+   "night"
+  ]
+ }
+}
