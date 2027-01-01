@@ -194,6 +194,17 @@
       x: USE_TERRACE ? TW.MIEL_HOME.x : 626, y: USE_TERRACE ? TW.MIEL_HOME.y : 618, dir: "se", joined: false, moving: false, walkTime: 0,
       attackCd: 0, healCd: 0, manualHealCd: 0, castAnim: 0, bob: 0,
     },
+    courier: {
+      name: "配達人トーマ", x: 640, y: 1428, wpIdx: 1, pauseT: 0, walkTime: 0, dir: 1, moving: true,
+      waypoints: [
+        { x: 562, y: 1456 },
+        { x: 744, y: 1424 },
+        { x: 966, y: 1368 },
+        { x: 1094, y: 1446 },
+        { x: 966, y: 1368 },
+        { x: 744, y: 1424 },
+      ],
+    },
     enemies: [],
     drops: [],
     projectiles: [],
@@ -540,12 +551,13 @@
         return { ok: false, message: `仲間項目（${key}）が不正です。` };
       }
     }
-    if (!Array.isArray(d.enemies) || d.enemies.length !== state.enemies.length) {
+    if (!Array.isArray(d.enemies) || d.enemies.length > state.enemies.length) {
       return { ok: false, message: "敵配列データが不正または欠損しています。" };
     }
     for (const baseEnemy of state.enemies) {
       const se = d.enemies.find(item => item && item.id === baseEnemy.id);
-      if (!se || se.type !== baseEnemy.type || typeof se.dead !== "boolean") {
+      if (!se) continue; // Forward-compatible: newly added world enemies keep fresh defaults
+      if (se.type !== baseEnemy.type || typeof se.dead !== "boolean") {
         return { ok: false, message: `敵データ（${baseEnemy.id}）が不正または欠損しています。` };
       }
       const reqEnemyNums = [
@@ -570,12 +582,13 @@
         return { ok: false, message: "飛翔弾データ（projectiles）が不正です。" };
       }
     }
-    if (!Array.isArray(d.gatherNodes) || d.gatherNodes.length !== state.gatherNodes.length) {
+    if (!Array.isArray(d.gatherNodes) || d.gatherNodes.length > state.gatherNodes.length) {
       return { ok: false, message: "採取ノード配列（gatherNodes）が不正です。" };
     }
     for (const bn of state.gatherNodes) {
       const sn = d.gatherNodes.find(item => item && item.id === bn.id);
-      if (!sn || typeof sn.active !== "boolean" || !Number.isFinite(sn.respawn)) {
+      if (!sn) continue; // Forward-compatible: newly added nodes keep active defaults
+      if (typeof sn.active !== "boolean" || !Number.isFinite(sn.respawn)) {
         return { ok: false, message: `採取ノード（${bn.id}）が不正または欠損しています。` };
       }
     }
@@ -731,6 +744,7 @@
 
         for (const e of state.enemies) {
           const se = d.enemies.find(item => item.id === e.id);
+          if (!se) continue;
           e.homeX = se.homeX; e.homeY = se.homeY;
           e.x = se.x; e.y = se.y;
           e.maxHp = Math.floor(clampNum(se.maxHp, e.maxHp, 1, 99999));
@@ -762,6 +776,7 @@
 
         for (const n of state.gatherNodes) {
           const sn = d.gatherNodes.find(item => item.id === n.id);
+          if (!sn) continue;
           n.active = !!sn.active;
           n.respawn = clampNum(sn.respawn, 0, 0, 120);
         }
@@ -859,20 +874,26 @@
         spawnEnemy("moss_slime", 1184, 756, "enemy_7"),
         spawnEnemy("moss_slime", 1312, 792, "enemy_8"),
         spawnEnemy("dew_wisp",   1384, 728, "enemy_9"),
+        // South S1 lower meadow squad (Batch16)
+        spawnEnemy("moss_slime", 928, 1882, "enemy_10"),
+        spawnEnemy("dew_wisp",   1056, 1938, "enemy_11"),
+        spawnEnemy("moss_slime", 844, 1998, "enemy_12"),
       ];
       state.gatherNodes = [
         { id: "h1", kind: "herb", name: "川辺の露草", x: 794, y: 1510, active: true, respawn: 0 },
         { id: "h2", kind: "herb", name: "川辺の露草", x: 1272, y: 1418, active: true, respawn: 0 },
         { id: "h3", kind: "herb", name: "川辺の露草", x: 1624, y: 1396, active: true, respawn: 0 },
         { id: "h4", kind: "herb", name: "川辺の露草", x: 1084, y: 806, active: true, respawn: 0 },
+        { id: "h5", kind: "herb", name: "川辺の露草", x: 766, y: 1894, active: true, respawn: 0 },
         { id: "o1", kind: "ore",  name: "銅鉱脈",     x: 1682, y: 1196, active: true, respawn: 0 },
         { id: "o2", kind: "ore",  name: "銅鉱脈",     x: 2106, y: 1226, active: true, respawn: 0 },
         { id: "o3", kind: "ore",  name: "銅鉱脈",     x: 1418, y: 716, active: true, respawn: 0 },
+        { id: "o4", kind: "ore",  name: "銅鉱脈",     x: 1142, y: 1852, active: true, respawn: 0 },
       ];
       state.butterflies = [];
-      for (let i = 0; i < 9; i++) {
-        const bx = i < 4 ? 760 + Math.random() * 680 : (i < 7 ? 1720 + Math.random() * 440 : 1080 + Math.random() * 340);
-        const by = i < 7 ? 1180 + Math.random() * 280 : 680 + Math.random() * 220;
+      for (let i = 0; i < 12; i++) {
+        const bx = i < 4 ? 760 + Math.random() * 680 : (i < 7 ? 1720 + Math.random() * 440 : (i < 9 ? 1080 + Math.random() * 340 : 790 + Math.random() * 340));
+        const by = i < 7 ? 1180 + Math.random() * 280 : (i < 9 ? 680 + Math.random() * 220 : 1820 + Math.random() * 200);
         state.butterflies.push({
           x: bx, y: by, homeX: bx, homeY: by,
           phase: Math.random() * Math.PI * 2,
@@ -2039,9 +2060,16 @@
       }
       saveGame(false);
       syncHud();
+    } else if (inter.type === "courier") {
+      window.AUDIO.play("ui");
+      const msg = "風車小屋への荷物を運んでいるところだ。南の階段の先にも広い狩場が続いているよ！";
+      addLog(`配達人トーマ：${msg}`, "npc");
+      toast(`📦 ${msg}`);
     } else if (inter.type === "sign") {
       window.AUDIO.play("ui");
-      const msg = "東の橋先：風見の水路／北：古い風車・陽だまりの草原へ／南：精霊の森（準備中）";
+      const msg = USE_TERRACE
+        ? "東：古石門・大苔スライム／北階段：北尾根 N1／南階段：陽だまりの下段 S1"
+        : "東の橋先：風見の水路／北：古い風車・陽だまりの草原へ／南：精霊の森（準備中）";
       addLog(`道標：${msg}`);
       toast(`🪧 ${msg}`);
     } else if (inter.type === "chest") {
@@ -2416,6 +2444,7 @@
         p.gold = Math.max(0, p.gold - lostGold);
         p.hp = p.maxHp; p.mp = p.maxMp;
         p.invuln = 1.5;
+        state.targetId = null;
         state.cam = clampCam(p.x, p.y - 24);
         const homeLabel = USE_TERRACE ? "分岐広場 F" : "橋の西詰";
         spawnRipple(p.x, p.y - 6, "#f7df8a", 64);
@@ -2624,12 +2653,12 @@
           if (isBoss && e.attackKind === "heavy") {
             state.shake = Math.max(state.shake, 7);
             spawnRipple(tc.x, tc.y, "#c47c38", 144);
-            e.vulnerableTimer = 2.4;
-            addFloat(e.x, enemyHitCenterY(e) - 96, "チャンス!", "#e69a1e", 16);
+            e.vulnerableTimer = 2.6;
+            addFloat(e.x, enemyHitCenterY(e) - 142, "チャンス! 1.5x", "#ffdc64", 20);
           }
           const hitCheck = evaluateTelegraphHit(e.telegraphRadius, p.x - tc.x, p.y - tc.y);
           if (hitCheck.hit && p.invuln <= 0 && p.downTimer <= 0) {
-            const rawAtk = isBoss && e.attackKind === "heavy" ? Math.round(e.atk * 1.75) : e.atk;
+            const rawAtk = isBoss && e.attackKind === "heavy" ? Math.round(e.atk * 2.05) : e.atk;
             const dmg = Math.max(2, rawAtk - Math.round(getDef() * 0.3));
             p.hp = Math.max(0, p.hp - dmg);
             p.hurtFlash = 0.2;
@@ -2640,8 +2669,9 @@
               p.dest = null;
               p.dodgeTimer = 0;
               p.invuln = 1.5;
-              addLog("力尽きてしまった… 橋の西詰へ戻ります。", "quest");
-              toast("💫 力尽きた… 橋の西詰へ戻ります");
+              const homeLabel = USE_TERRACE ? "分岐広場 F" : "橋の西詰";
+              addLog(`力尽きてしまった… ${homeLabel}へ戻ります。`, "quest");
+              toast(`💫 力尽きた… ${homeLabel}へ戻ります`);
             } else {
               p.invuln = 0.5;
             }
@@ -2728,7 +2758,38 @@
       }
     }
 
+    // Living village courier patrol across West Bridge & F Plaza (Batch16)
+    if (USE_TERRACE && state.courier) {
+      const cr = state.courier;
+      if (cr.pauseT > 0) {
+        cr.pauseT -= dt;
+        cr.moving = false;
+      } else {
+        const wp = cr.waypoints[cr.wpIdx];
+        const dx = wp.x - cr.x, dy = wp.y - cr.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 6) {
+          cr.wpIdx = (cr.wpIdx + 1) % cr.waypoints.length;
+          if (cr.wpIdx === 0 || cr.wpIdx === 3) cr.pauseT = 2.0;
+        } else {
+          const spd = 46;
+          cr.x += (dx / dist) * spd * dt;
+          cr.y += (dy / dist) * spd * dt;
+          if (Math.abs(dx) > 1) cr.dir = dx >= 0 ? 1 : -1;
+          cr.moving = true;
+          cr.walkTime += dt * 4.4;
+        }
+      }
+    }
+
     let best = null, bestD = 88;
+    if (USE_TERRACE && state.courier && p.downTimer <= 0) {
+      const dc = Math.hypot(state.courier.x - p.x, state.courier.y - p.y);
+      if (dc < bestD) {
+        best = { type: "courier", label: `[F] ${state.courier.name}と話す`, ref: state.courier };
+        bestD = dc;
+      }
+    }
     if (p.downTimer <= 0 && Math.hypot(c.x - p.x, c.y - p.y) < bestD) {
       const npcLabel = !c.joined
         ? `[F] ${c.name}をPTに誘う`
@@ -2805,7 +2866,8 @@
     }
 
     const engagedBoss = state.enemies.find(e => !e.dead && e.type === "giant_slime" && e.hp < e.maxHp && Math.hypot(e.x - p.x, e.y - p.y) < 380);
-    const tEnemy = engagedBoss || state.enemies.find(e => e.id === state.targetId && !e.dead);
+    const tCandidate = engagedBoss || state.enemies.find(e => e.id === state.targetId && !e.dead);
+    const tEnemy = (tCandidate && isInView(tCandidate.x, tCandidate.y, 48)) ? tCandidate : null;
     if (tEnemy) {
       ui.target.classList.remove("hidden");
       ui.targetName.textContent = tEnemy.name; ui.targetLv.textContent = `Lv.${tEnemy.lv}`;
@@ -3123,7 +3185,7 @@
 
     let alpha = 1;
     if (p.fade && state.player.y < p.y - 6) {
-      if (Math.abs(state.player.x - p.x) < dw * 0.42 && p.y - state.player.y < dh * 0.9) alpha = 0.56;
+      if (Math.abs(state.player.x - p.x) < dw * 0.44 && p.y - state.player.y < dh * 0.92) alpha = 0.34;
     }
     ctx.save(); ctx.globalAlpha = alpha; ctx.translate(p.x, p.y);
     if (p.sway) ctx.transform(1, 0, Math.sin(state.combatClock * 1.15 + p.x * 0.015) * 0.018 * p.sway, 1, 0, 0);
@@ -3259,6 +3321,36 @@
     ctx.restore();
   }
 
+  function drawCourier() {
+    const cr = state.courier;
+    if (!cr || !isInView(cr.x, cr.y, 90)) return;
+    const stride = cr.moving ? Math.sin(cr.walkTime) : 0;
+    const img = cr.moving
+      ? (Math.sin(cr.walkTime) >= 0 ? (assets.courierWalk || assets.courierIdle) : (assets.courierWalk2 || assets.courierIdle))
+      : assets.courierIdle;
+    if (!img) return;
+    const h = 92;
+    const dw = img.width * (h / img.height);
+    const bob = cr.moving ? Math.abs(stride) * 2.8 : Math.sin(state.combatClock * 2.4) * 1.1;
+    // Source courier faces left; flip horizontally when walking right!
+    const flip = cr.dir > 0;
+    ctx.save();
+    drawGroundContactShadow(cr.x, cr.y + 1, 16, 5.4, 0.24, 0.44);
+    ctx.translate(cr.x, cr.y - bob);
+    if (flip) ctx.scale(-1, 1);
+    ctx.drawImage(img, -dw * 0.5, -h * 0.9688, dw, h);
+    ctx.restore();
+    if (Math.hypot(cr.x - state.player.x, cr.y - state.player.y) < 230) {
+      ctx.save();
+      ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
+      const tw = ctx.measureText(cr.name).width + 12;
+      ctx.fillStyle = "rgba(251,246,234,0.9)"; ctx.strokeStyle = "#3b2f26"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.roundRect(cr.x - tw * 0.5, cr.y - 106, tw, 17, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#342921"; ctx.fillText(cr.name, cr.x, cr.y - 94);
+      ctx.restore();
+    }
+  }
+
   function drawCompanion() {
     const c = state.companion;
     const doll = ((c.castAnim || 0) > 0 && assets.mielCast)
@@ -3326,6 +3418,12 @@
     }
     ctx.fillStyle = fillGrad;
     ctx.beginPath(); ctx.arc(tc.x, tc.y, r, 0, Math.PI * 2); ctx.fill();
+    // Subtle dark crimson-amber ground rim for strong figure-ground contrast on ochre dirt
+    ctx.strokeStyle = isHeavy
+      ? `rgba(170, 32, 18, ${(0.56 + urgent * 0.28).toFixed(3)})`
+      : `rgba(178, 44, 24, ${(0.44 + urgent * 0.24).toFixed(3)})`;
+    ctx.lineWidth = isHeavy ? 2.4 : 1.8;
+    ctx.beginPath(); ctx.arc(tc.x, tc.y, r, 0, Math.PI * 2); ctx.stroke();
 
     // Soft additive luminous charge expanding toward exact hitbox edge r
     ctx.save();
@@ -3391,6 +3489,16 @@
       dg.addColorStop(1, "rgba(110, 214, 216, 0)");
       ctx.fillStyle = dg;
       ctx.beginPath(); ctx.arc(e.x, e.y - 12, 34, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    if ((e.vulnerableTimer || 0) > 0) {
+      const vp = 0.6 + Math.sin(state.combatClock * 10) * 0.35;
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 224, 92, ${(0.72 * vp).toFixed(3)})`;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y + 1, isBoss ? 86 : 32, isBoss ? 30 : 12, 0, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
     if (e.type === "dew_wisp") {
@@ -3715,17 +3823,21 @@
     ctx.translate(ox, oy);
 
     if (USE_TERRACE) {
-      // L1: Integrated hand-painted watercolor plates (F-plaza + feathered East shrine + feathered North N1)
+      // L1: Integrated hand-painted watercolor plates (F-plaza + feathered East shrine + North N1 + South S1)
       if (assets.bgMain) {
         ctx.drawImage(assets.bgMain, TW.MAIN_PLATE.xMin, TW.MAIN_PLATE.yMin, TW.MAIN_PLATE.w, TW.MAIN_PLATE.h);
       }
-      if (assets.bgEast && state.cam.y >= 1120) {
+      if (assets.bgEast && state.cam.y >= 1120 && state.cam.y <= 1580) {
         const maskedEast = TW.buildMaskedEast(assets.bgEast);
         if (maskedEast) ctx.drawImage(maskedEast, TW.EAST_PLATE.xMin, TW.EAST_PLATE.yMin, TW.EAST_PLATE.w, TW.EAST_PLATE.h);
       }
       if (assets.bgNorth && state.cam.y - HALF_H < TW.NORTH_PLATE.yMax) {
         const maskedNorth = TW.buildMaskedNorth(assets.bgNorth);
         if (maskedNorth) ctx.drawImage(maskedNorth, TW.NORTH_PLATE.xMin, TW.NORTH_PLATE.yMin, TW.NORTH_PLATE.w, TW.NORTH_PLATE.h);
+      }
+      if (assets.bgSouth && state.cam.y + HALF_H > TW.SOUTH_PLATE.yMin) {
+        const maskedSouth = TW.buildMaskedSouth(assets.bgSouth);
+        if (maskedSouth) ctx.drawImage(maskedSouth, TW.SOUTH_PLATE.xMin, TW.SOUTH_PLATE.yMin, TW.SOUTH_PLATE.w, TW.SOUTH_PLATE.h);
       }
       // L2b: Mossy waystone circle at East shrine clearing (transforms into radiant sanctuary once boss purified!)
       const shrinePurified = Boolean(state.quests.find(q => q.id === "windmill")?.done);
@@ -3840,6 +3952,9 @@
     state.drops.forEach((d, i) => drawList.push({ y: d.y, id: 2000 + i, fn: () => drawDrop(d) }));
     state.enemies.forEach((e, i) => { if (!e.dead) drawList.push({ y: e.y, id: 3000 + i, fn: () => drawEnemy(e) }); });
     drawList.push({ y: state.companion.y, id: 8000, fn: drawCompanion });
+    if (USE_TERRACE && state.courier) {
+      drawList.push({ y: state.courier.y, id: 7999, fn: drawCourier });
+    }
     drawList.push({ y: state.player.y, id: 8001, fn: drawPlayer });
     // Deterministic sort key (same Y keeps stable order per Astra §6!)
     // Insert subtle aerial perspective haze between background props (y < 475) and midground/foreground

@@ -7,10 +7,15 @@
   const ASSET_ROOT = "../phase0a/assets/muse/";
 
   const MANIFEST = {
-    // Integrated watercolor plates (04A F-plaza + 04C East shrine + Batch14 North N1)
+    // Integrated watercolor plates (04A F-plaza + 04C East shrine + Batch14 North N1 + Batch16 South S1)
     bgMain: ASSET_ROOT + "batch11/terrace04a_bg_a.webp",
     bgEast: ASSET_ROOT + "batch12/terrace04c_bg_east.webp",
     bgNorth: ASSET_ROOT + "batch14/terrace05_bg_north.webp",
+    bgSouth: ASSET_ROOT + "batch16/terrace05_bg_south.webp",
+    // Village courier NPC (Batch16)
+    courierIdle: ASSET_ROOT + "batch16/courier_npc_idle.webp",
+    courierWalk: ASSET_ROOT + "batch16/courier_npc_walk.webp",
+    courierWalk2: ASSET_ROOT + "batch16/courier_npc_walk2.webp",
     // Modular dynamic / occluding watercolor assets
     tower: ASSET_ROOT + "tower.webp",
     hut: ASSET_ROOT + "batch6/hut_variant_a.webp",
@@ -49,15 +54,17 @@
     eastWaystoneShrine: ASSET_ROOT + "batch13_hero_nb/east_waystone_shrine.webp",
   };
 
-  // World coordinate contract: 04A (X:310..1590, Y:990..1710) + East (X:1120..2400) + North N1 (X:310..1590, Y:520..1240)
-  const VIEW_BOUNDS = { xMin: 310, xMax: 2400, yMin: 520, yMax: 1710 };
+  // World coordinate contract: 04A (X:310..1590, Y:990..1710) + East (X:1120..2400) + North N1 (Y:520..1240) + South S1 (Y:1497..2217)
+  const VIEW_BOUNDS = { xMin: 310, xMax: 2400, yMin: 520, yMax: 2217 };
   const WORLD_W = 2400;
-  const WORLD_H = 1710;
+  const WORLD_H = 2217;
   const MAIN_PLATE = { xMin: 310, xMax: 1590, yMin: 990, yMax: 1710, w: 1280, h: 720 };
   const EAST_PLATE = { xMin: 1120, xMax: 2400, yMin: 990, yMax: 1710, w: 1280, h: 720 };
   const NORTH_PLATE = { xMin: 310, xMax: 1590, yMin: 520, yMax: 1240, w: 1280, h: 720 };
+  const SOUTH_PLATE = { xMin: 310, xMax: 1590, yMin: 1497, yMax: 2217, w: 1280, h: 720 };
   const SEAM_FEATHER = { xStart: 1480, xEnd: 1580 };
   const NORTH_SEAM_FEATHER = { yStart: 1030, yEnd: 1120 };
+  const SOUTH_SEAM_FEATHER = { yStart: 1550, yEnd: 1660 };
 
   const SPAWN = { x: 950, y: 1350 };
   const MIEL_HOME = { x: 520, y: 1468 };
@@ -77,6 +84,7 @@
   function northCliffBaseY(x) { return 1116 + Math.sin((x - 950) * 0.0045) * 16; }
   function northCliffTopY(x) { return northCliffBaseY(x) - 96; }
   const NORTH_STAIR = { xMin: 1010, xMax: 1190 };
+  const SOUTH_STAIR = { xMin: 980, xMax: 1152 };
   function southWallTopY(x) { return 1492 + Math.sin((x - 1100) * 0.005) * 12; }
   function westBrookCenterX(y) { return 672 + Math.sin((y - 1430) * 0.0075) * 24; }
   function westBrookHalfW(y) { return 28 + Math.sin((y - 1220) * 0.013) * 5 + Math.cos((y - 1460) * 0.022) * 2.5; }
@@ -130,6 +138,16 @@
       if (y <= nTop) return true;
       if (x >= NORTH_STAIR.xMin && x <= NORTH_STAIR.xMax) return true;
       return false;
+    }
+    // South stone stairs leading down into S1 lower hunting meadow
+    if (x >= SOUTH_STAIR.xMin && x <= SOUTH_STAIR.xMax && y >= sTop - 4 && y <= 1665) {
+      return true;
+    }
+    // South S1 sunlit hunting clearing (bounded between left & right brooks)
+    if (y >= 1625 && y <= 2145) {
+      const leftBank = 620 + smoothstep(1625, 2100, y) * 110 - Math.sin((y - 1700) * 0.008) * 35;
+      const rightBank = 1230 + smoothstep(1625, 2000, y) * 70 + Math.cos((y - 1700) * 0.009) * 35;
+      if (x >= leftBank && x <= rightBank) return true;
     }
     // Mid terrace (West A -> Bridge -> F -> T -> East shrine)
     const inWestMeadow = x >= 328 && x <= 960 && y >= 1210 - 95 * smoothstep(540, 960, x) && y <= 1650 - 155 * smoothstep(700, 960, x);
@@ -254,22 +272,53 @@
     return c;
   }
 
+  let southMaskedCanvas = null;
+  function buildMaskedSouth(img) {
+    if (!img) return null;
+    if (southMaskedCanvas) return southMaskedCanvas;
+    const w = img.naturalWidth || img.width || 1920;
+    const h = img.naturalHeight || img.height || 1080;
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const g = c.getContext("2d");
+    g.drawImage(img, 0, 0, w, h);
+    const t0 = clamp((SOUTH_SEAM_FEATHER.yStart - SOUTH_PLATE.yMin) / SOUTH_PLATE.h, 0, 1);
+    const t1 = clamp((SOUTH_SEAM_FEATHER.yEnd - SOUTH_PLATE.yMin) / SOUTH_PLATE.h, t0, 1);
+    g.globalCompositeOperation = "destination-in";
+    const grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "rgba(255,255,255,0)");
+    if (t0 > 0) grad.addColorStop(t0, "rgba(255,255,255,0)");
+    for (const s of [0.2, 0.4, 0.5, 0.6, 0.8]) {
+      const a = s * s * (3 - 2 * s);
+      grad.addColorStop(t0 + (t1 - t0) * s, `rgba(255,255,255,${a.toFixed(4)})`);
+    }
+    grad.addColorStop(t1, "rgba(255,255,255,1)");
+    grad.addColorStop(1, "rgba(255,255,255,1)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = "source-over";
+    southMaskedCanvas = c;
+    return c;
+  }
+
   function computeCam(px, py, halfW, halfH) {
-    // Strictly keep the entire 1280x720 viewport inside painted plates (zero northeast blank void!)
-    const inNorth = py < 1105;
-    const maxX = inNorth ? (MAIN_PLATE.xMax - halfW) : (VIEW_BOUNDS.xMax - halfW);
+    // Strictly keep the entire 1280x720 viewport inside painted plates (zero NE or SE blank void!)
+    const inNorthOrSouth = py < 1105 || py > 1600;
+    const maxX = inNorthOrSouth ? (MAIN_PLATE.xMax - halfW) : (VIEW_BOUNDS.xMax - halfW);
     const cx = clamp(px, VIEW_BOUNDS.xMin + halfW, maxX);
     const eastVisible = cx > (MAIN_PLATE.xMax - halfW + 1);
     const minY = eastVisible ? (MAIN_PLATE.yMin + halfH) : (VIEW_BOUNDS.yMin + halfH);
-    const cy = clamp(py, minY, VIEW_BOUNDS.yMax - halfH);
+    const maxY = eastVisible ? (MAIN_PLATE.yMin + halfH) : (VIEW_BOUNDS.yMax - halfH);
+    const cy = clamp(py, minY, maxY);
     return { x: cx, y: cy };
   }
 
   global.TERRACE_WORLD = {
-    VIEW_BOUNDS, WORLD_W, WORLD_H, MAIN_PLATE, EAST_PLATE, NORTH_PLATE,
-    WEST_BRIDGE, NORTH_STAIR, PROPS, LANDMARKS,
+    VIEW_BOUNDS, WORLD_W, WORLD_H, MAIN_PLATE, EAST_PLATE, NORTH_PLATE, SOUTH_PLATE,
+    WEST_BRIDGE, NORTH_STAIR, SOUTH_STAIR, PROPS, LANDMARKS,
     SPAWN, MIEL_HOME, WORKSHOP_POS, SIGNPOST, GATE_PREVIEW, CHESTS,
-    onBridge, isBlocked, isSafeZone, buildMaskedEast, buildMaskedNorth, computeCam,
+    onBridge, isBlocked, isSafeZone, buildMaskedEast, buildMaskedNorth, buildMaskedSouth, computeCam,
     westBrookCenterX, loadAll,
   };
 })(window);
