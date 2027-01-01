@@ -3,62 +3,93 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>MOSSVALE — Pixel RPG Prototype (Heron Mill + Combat)</title>
+<title>MOSSVALE — Pixel RPG Prototype (Heron Mill)</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='6' width='20' height='20' fill='%235a9a62'/%3E%3C/svg%3E" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; background: #1a1520; overflow: hidden; font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif; color: #f6eedc; }
   canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
-  .hud-top {
-    position: fixed; top: 10px; left: 10px;
-    background: rgba(34, 24, 38, 0.72); border: 1.5px solid rgba(255, 226, 170, 0.42);
-    border-radius: 8px; padding: 7px 11px; font-size: 12px; line-height: 1.45;
-    backdrop-filter: blur(4px); min-width: 178px;
+  /* Ultra-compact <= 5% HUD (Astra M1 spec) */
+  .hud-tl {
+    position: fixed; top: 8px; left: 8px;
+    background: rgba(28, 20, 32, 0.72); border: 1px solid rgba(255, 226, 170, 0.36);
+    border-radius: 6px; padding: 4px 8px; display: flex; align-items: center; gap: 7px;
+    font-size: 11px; backdrop-filter: blur(3px);
   }
-  .bar-row { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 11px; }
-  .bar { flex: 1; height: 7px; background: rgba(18, 12, 20, 0.85); border: 1px solid rgba(255, 226, 170, 0.35); border-radius: 2px; overflow: hidden; }
+  .lv { font-weight: 800; color: #ffe278; }
+  .bar { width: 82px; height: 6px; background: rgba(16, 12, 18, 0.85); border: 1px solid rgba(255, 226, 170, 0.32); border-radius: 2px; overflow: hidden; }
   .bar > i { display: block; height: 100%; background: #6ad178; }
-  .bar.xp > i { background: #f2cf66; }
-  .controls {
-    position: fixed; top: 10px; right: 10px; display: flex; gap: 5px; align-items: center;
-    background: rgba(34, 24, 38, 0.72); border: 1.5px solid rgba(255, 226, 170, 0.35);
-    border-radius: 999px; padding: 4px 8px; backdrop-filter: blur(4px); font-size: 11.5px;
+  .pips { display: flex; gap: 3px; }
+  .pip { width: 7px; height: 7px; border-radius: 50%; background: #9efae6; border: 1px solid #1b1620; }
+  .pip.cd { background: #3d3444; }
+  .pip.th { background: #ffd25a; }
+  .pip.dg { background: #f8f0dc; }
+  .menu-btn {
+    position: fixed; top: 8px; right: 8px;
+    background: rgba(28, 20, 32, 0.72); border: 1px solid rgba(255, 226, 170, 0.36);
+    color: #f6eedc; border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
+    backdrop-filter: blur(3px);
   }
-  .controls button {
-    border: 0; background: none; color: #f6eedc; padding: 3px 8px; border-radius: 999px;
-    cursor: pointer; font: inherit; font-weight: 700;
+  .menu-panel {
+    position: fixed; top: 38px; right: 8px; display: none; flex-direction: column; gap: 6px;
+    background: rgba(26, 18, 30, 0.90); border: 1px solid rgba(255, 226, 170, 0.42);
+    border-radius: 8px; padding: 9px 11px; font-size: 11.5px; min-width: 196px; backdrop-filter: blur(6px);
   }
-  .controls button[aria-pressed=true] { background: #f4cc72; color: #2a1d26; }
-  .controls button:hover { background: rgba(255, 255, 255, 0.14); }
+  .menu-panel.open { display: flex; }
+  .menu-row { display: flex; gap: 4px; align-items: center; justify-content: space-between; }
+  .menu-row button {
+    border: 1px solid rgba(255,226,170,0.28); background: rgba(255,255,255,0.06); color: #f6eedc;
+    border-radius: 4px; padding: 2px 7px; font: inherit; font-size: 11px; cursor: pointer; font-weight: 700;
+  }
+  .menu-row button[aria-pressed=true] { background: #f4cc72; color: #2a1d26; }
+  .toast {
+    position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+    background: rgba(26, 18, 30, 0.80); border: 1px solid rgba(255, 226, 170, 0.38);
+    border-radius: 999px; padding: 2px 10px; font-size: 11px; color: #ffe89a; display: none;
+  }
   .keys {
-    position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
-    background: rgba(34, 24, 38, 0.56); border: 1px solid rgba(255, 226, 170, 0.24);
-    border-radius: 999px; padding: 3px 12px; font-size: 11px; backdrop-filter: blur(3px);
-    white-space: nowrap; color: rgba(246, 238, 220, 0.92);
+    position: fixed; bottom: 6px; left: 50%; transform: translateX(-50%);
+    background: rgba(26, 18, 30, 0.48); border-radius: 999px; padding: 1px 10px;
+    font-size: 10px; color: rgba(246, 238, 220, 0.82); white-space: nowrap;
   }
 </style>
 </head>
 <body>
 <canvas id="view" tabindex="0"></canvas>
-<div class="hud-top">
-  <div style="display:flex;justify-content:space-between;font-weight:700;">
-    <span id="lv">Lv.1</span>
-    <span id="gold">0 G</span>
-    <span id="kills">討伐 0</span>
+<div class="hud-tl" id="hud-tl">
+  <span class="lv" id="lv">Lv.1</span>
+  <div class="bar"><i id="hp-fill" style="width:100%"></i></div>
+  <span id="hp-txt" style="font-size:10px;min-width:22px;text-align:right">100</span>
+  <div class="pips" title="回転 / 突き / 回避">
+    <i class="pip" id="pip-spin"></i>
+    <i class="pip th" id="pip-thrust"></i>
+    <i class="pip dg" id="pip-dodge"></i>
   </div>
-  <div class="bar-row">HP <div class="bar"><i id="hp-fill" style="width:100%"></i></div> <span id="hp-txt">100</span></div>
-  <div class="bar-row">XP <div class="bar xp"><i id="xp-fill" style="width:0%"></i></div></div>
 </div>
-<div class="controls">
-  <button data-mood="morning" aria-pressed="true">朝</button>
-  <button data-mood="sunset" aria-pressed="false">夕</button>
-  <button data-mood="night" aria-pressed="false">夜</button>
-  <button id="btn-weapon" title="武器変更 [Q]">鉄剣</button>
-  <button id="btn-cape" title="マント変更 [C]">紅</button>
-  <button id="btn-mute">音ON</button>
-  <button id="btn-zoom">拡大</button>
+<button class="menu-btn" id="btn-menu" aria-expanded="false">メニュー</button>
+<div class="menu-panel" id="menu-panel">
+  <div class="menu-row"><span>所持 / 討伐</span><strong id="stats">0G / 0体</strong></div>
+  <div class="menu-row"><span>XP / ATK</span><strong id="stats2">0/80 · 24</strong></div>
+  <div class="menu-row"><span>時間</span>
+    <div>
+      <button data-mood="morning" aria-pressed="true">朝</button>
+      <button data-mood="sunset" aria-pressed="false">夕</button>
+      <button data-mood="night" aria-pressed="false">夜</button>
+    </div>
+  </div>
+  <div class="menu-row"><span>武器 [Q]</span><button id="btn-weapon">鉄剣</button></div>
+  <div class="menu-row"><span>外套 [C]</span><button id="btn-cape">紅マント</button></div>
+  <div class="menu-row"><span>表示</span>
+    <div>
+      <button id="btn-pop" aria-pressed="false">数値OFF</button>
+      <button id="btn-mute">音ON</button>
+      <button id="btn-zoom">拡大</button>
+    </div>
+  </div>
+  <div class="menu-row"><span>進行</span><button id="btn-reset">最初から</button></div>
 </div>
-<div class="keys">[WASD/矢印/スティック] 移動　[1/A/X] 斬撃　[2/LB/B] 回転斬り　[3/RB 長押し] チャージ突き　[Space] 回避　[Q] 武器　[C] マント</div>
+<div class="toast" id="toast"></div>
+<div class="keys" id="keys">[WASD/矢印] 移動　[1] 斬　[2] 回転　[3長押し] 突　[Space] 回避　[Q/C] 装備</div>
 
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
@@ -72,8 +103,9 @@ const Q = new URLSearchParams(location.search);
 const S = { mood: Q.get('mood') ?? 'morning', from: null, since: 0, zoom: +(Q.get('zoom') ?? 0), x: 0, y: 0, T: 0 };
 const FADE = 2.4;
 const keys = new Set();
-let scene = null, walker = null, combat = null, canvas = null, g = null, second = null, clock = 0, last = 0;
+let scene = null, walker = null, combat = null, canvas = null, g = null, second = null, last = 0;
 let padPrev = { slash: false, spin: false, thrust: false, dodge: false };
+const frameTimes = [];
 
 function setMoodBtns() {
   document.querySelectorAll('[data-mood]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mood === S.mood));
@@ -83,25 +115,40 @@ async function light(m) {
   await scene.light(m);
   S.from = S.mood; S.mood = m; S.since = S.T; setMoodBtns();
 }
+function syncMenuLabels() {
+  if (!combat) return;
+  document.getElementById('btn-weapon').textContent = combat.weapon.name;
+  document.getElementById('btn-cape').textContent = combat.cape.name;
+}
+
+const menuBtn = document.getElementById('btn-menu');
+const menuPanel = document.getElementById('menu-panel');
+menuBtn.onclick = () => {
+  const open = menuPanel.classList.toggle('open');
+  menuBtn.setAttribute('aria-expanded', open);
+};
 document.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => light(b.dataset.mood));
+document.getElementById('btn-weapon').onclick = () => { if (!combat) return; combat.setWeapon(combat.weaponIdx + 1); syncMenuLabels(); };
+document.getElementById('btn-cape').onclick = () => { if (!combat) return; combat.setCape(combat.capeIdx + 1); syncMenuLabels(); };
+document.getElementById('btn-pop').onclick = (e) => {
+  if (!combat) return;
+  combat.showPopups = !combat.showPopups;
+  e.target.textContent = combat.showPopups ? '数値ON' : '数値OFF';
+  e.target.setAttribute('aria-pressed', combat.showPopups);
+};
 document.getElementById('btn-mute').onclick = (e) => {
   if (!combat) return;
   combat.sfx.muted = !combat.sfx.muted;
   e.target.textContent = combat.sfx.muted ? '音OFF' : '音ON';
 };
-document.getElementById('btn-weapon').onclick = () => {
-  if (!combat) return;
-  combat.setWeapon(combat.weaponIdx + 1);
-  document.getElementById('btn-weapon').textContent = combat.weapon.name;
-};
-document.getElementById('btn-cape').onclick = () => {
-  if (!combat) return;
-  combat.setCape(combat.capeIdx + 1);
-  document.getElementById('btn-cape').textContent = combat.cape.name.replace('マント', '');
-};
 document.getElementById('btn-zoom').onclick = () => {
   const fit = Math.min(view.width / scene.w, view.height / scene.h);
   S.zoom = !S.zoom ? Math.min(4, Math.ceil(fit) + (Math.ceil(fit) <= fit + 0.1 ? 1 : 0)) : (S.zoom >= 4 ? 0 : S.zoom + 1);
+};
+document.getElementById('btn-reset').onclick = () => {
+  if (!combat) return;
+  combat.clearSave();
+  syncMenuLabels();
 };
 
 async function boot() {
@@ -113,21 +160,34 @@ async function boot() {
   walker = await Walker.load('./live/heron_mill/walk/', { walk: './hero_walk.png', sit: './hero_sit.png' });
   combat = new PixelCombat(walker);
   [S.x, S.y] = walker.px(walker.p);
-  setMoodBtns();
+  setMoodBtns(); syncMenuLabels();
   for (const m of scene.meta.moods) scene.light(m);
   window.__PIXEL_RPG__ = {
-    getState: () => ({
-      mood: S.mood, p: [...walker.p], heroPx: walker.px(walker.p), dir: walker.dir,
-      hp: combat.hp, lv: combat.lv, atk: combat.atk, gold: combat.gold, kills: combat.kills,
-      weapon: combat.weapon.id, cape: combat.cape.id, levelUpFx: combat.levelUpFx,
-      enemiesAlive: combat.enemies.filter(e => !e.dead).length,
-      enemies: combat.enemies.map(e => ({ id: e.id, boss: e.boss, hp: e.hp, dead: e.dead, px: walker.px([e.x, e.y, e.z]) })),
-      action: combat.action?.kind || (combat.charging ? 'charge' : 'idle'),
-    }),
+    getState: () => {
+      const s = [...frameTimes].sort((a, b) => a - b);
+      const p50 = s.length ? s[Math.floor(s.length * 0.5)] : 0;
+      const p95 = s.length ? s[Math.floor(s.length * 0.95)] : 0;
+      return {
+        mood: S.mood, p: [...walker.p], heroPx: walker.px(walker.p), dir: walker.dir,
+        hp: combat.hp, maxHp: combat.maxHp, lv: combat.lv, atk: combat.atk, gold: combat.gold, kills: combat.kills,
+        weapon: combat.weapon.id, cape: combat.cape.id, levelUpFx: combat.levelUpFx,
+        cooldowns: { ...combat.cooldowns },
+        frameMs: { p50: Number(p50.toFixed(2)), p95: Number(p95.toFixed(2)) },
+        enemiesAlive: combat.enemies.filter(e => !e.dead).length,
+        enemies: combat.enemies.map(e => ({ id: e.id, kind: e.kind, boss: e.boss, hp: e.hp, dead: e.dead, p: [e.x, e.y, e.z], px: walker.px([e.x, e.y, e.z]) })),
+        action: combat.action?.kind || (combat.charging ? 'charge' : 'idle'),
+      };
+    },
     light,
     grantXp: (n) => combat.grantXp(n),
-    setWeapon: (i) => { combat.setWeapon(i); document.getElementById('btn-weapon').textContent = combat.weapon.name; },
-    setCape: (i) => { combat.setCape(i); document.getElementById('btn-cape').textContent = combat.cape.name.replace('マント', ''); },
+    setWeapon: (i) => { combat.setWeapon(i); syncMenuLabels(); },
+    setCape: (i) => { combat.setCape(i); syncMenuLabels(); },
+    resetExpedition: () => { combat.clearSave(); syncMenuLabels(); },
+    getHudAreaPct: () => {
+      const rects = ['hud-tl', 'btn-menu', 'keys'].map(id => document.getElementById(id).getBoundingClientRect());
+      const area = rects.reduce((s, r) => s + r.width * r.height, 0);
+      return Number(((area / (innerWidth * innerHeight)) * 100).toFixed(2));
+    },
   };
 }
 
@@ -144,23 +204,28 @@ function pollPad() {
   if (gp.buttons[14]?.pressed) lx = -1; if (gp.buttons[15]?.pressed) lx = 1;
   if (gp.buttons[12]?.pressed) ly = 1; if (gp.buttons[13]?.pressed) ly = -1;
   const s = Boolean(gp.buttons[0]?.pressed || gp.buttons[2]?.pressed);
-  if (s && !padPrev.slash) combat.startAction('slash'); padPrev.slash = s;
+  if (s && !padPrev.slash) combat.queueAction('slash'); padPrev.slash = s;
   const sp = Boolean(gp.buttons[4]?.pressed || gp.buttons[1]?.pressed);
-  if (sp && !padPrev.spin) combat.startAction('spin'); padPrev.spin = sp;
+  if (sp && !padPrev.spin) combat.queueAction('spin'); padPrev.spin = sp;
   const th = Boolean(gp.buttons[5]?.pressed);
   if (th && !padPrev.thrust) combat.beginCharge(); else if (!th && padPrev.thrust) combat.releaseCharge(); padPrev.thrust = th;
   const dg = Boolean(gp.buttons[3]?.pressed);
-  if (dg && !padPrev.dodge) combat.startAction('dodge'); padPrev.dodge = dg;
+  if (dg && !padPrev.dodge) combat.queueAction('dodge'); padPrev.dodge = dg;
   return [lx, ly];
 }
 
 function updateHud() {
   document.getElementById('lv').textContent = `Lv.${combat.lv}`;
-  document.getElementById('gold').textContent = `${combat.gold} G`;
-  document.getElementById('kills').textContent = `討伐 ${combat.kills}`;
   document.getElementById('hp-txt').textContent = `${combat.hp}`;
   document.getElementById('hp-fill').style.width = `${Math.round((combat.hp / combat.maxHp) * 100)}%`;
-  document.getElementById('xp-fill').style.width = `${Math.round((combat.xp / combat.nextXp) * 100)}%`;
+  document.getElementById('pip-spin').classList.toggle('cd', combat.cooldowns.spin > 0);
+  document.getElementById('pip-thrust').classList.toggle('cd', combat.cooldowns.thrust > 0);
+  document.getElementById('pip-dodge').classList.toggle('cd', combat.cooldowns.dodge > 0);
+  document.getElementById('stats').textContent = `${combat.gold}G / ${combat.kills}体`;
+  document.getElementById('stats2').textContent = `${combat.xp}/${combat.nextXp} · ${combat.atk}`;
+  const toastEl = document.getElementById('toast');
+  if (combat.toast) { toastEl.style.display = 'block'; toastEl.textContent = combat.toast.text; }
+  else { toastEl.style.display = 'none'; }
 }
 
 function paint() {
@@ -186,19 +251,26 @@ function put() {
   view.at = (u, v) => [u * view.width / view.clientWidth / z + x, v * view.height / view.clientHeight / z + y];
 }
 
+// Smooth uncapped rAF loop (Astra M1/M2: removed 30Hz cap + records rolling frameMs)
 function tick(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (scene && combat && (clock += dt) >= 1 / 30) {
-    S.T += clock;
+  const rawDt = now - last;
+  last = now;
+  if (rawDt > 0 && rawDt < 200) {
+    frameTimes.push(rawDt);
+    if (frameTimes.length > 90) frameTimes.shift();
+  }
+  const dt = Math.min(0.05, rawDt / 1000);
+  if (scene && combat && dt > 0) {
+    S.T += dt;
     const [px, py] = pollPad();
     const kx = px || ((keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0));
     const ky = py || ((keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0));
-    combat.step(clock, [kx, ky]);
+    combat.step(dt, [kx, ky]);
     const [u, v] = walker.px(walker.p);
-    S.x += (u - S.x) * 0.14; S.y += (v - 18 - S.y) * 0.14;
+    S.x += (u - S.x) * (1 - Math.pow(0.001, dt));
+    S.y += (v - 18 - S.y) * (1 - Math.pow(0.001, dt));
     updateHud();
     paint(); put();
-    clock = 0;
   }
   requestAnimationFrame(tick);
 }
@@ -210,21 +282,21 @@ view.addEventListener('pointerdown', (e) => {
   if (!walker || !combat) return;
   const p = view.at(e.clientX, e.clientY);
   const foe = combat.enemyAt(...p);
-  if (foe) { combat.startAction('slash', walker.px([foe.x, foe.y, foe.z])); return; }
+  if (foe) { combat.queueAction('slash', walker.px([foe.x, foe.y, foe.z])); return; }
   const to = walker.seatAt(...p) ?? walker.under(...p);
   if (to) walker.go(to);
-  else combat.startAction('slash', p);
+  else combat.queueAction('slash', p);
 });
 addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (!combat) return;
-  if (e.code === 'Digit1') combat.startAction('slash');
-  if (e.code === 'Digit2') combat.startAction('spin');
+  if (e.code === 'Digit1') combat.queueAction('slash');
+  if (e.code === 'Digit2') combat.queueAction('spin');
   if (e.code === 'Digit3' && !e.repeat) combat.beginCharge();
-  if (e.code === 'Space') combat.startAction('dodge');
-  if (e.code === 'KeyQ') { combat.setWeapon(combat.weaponIdx + 1); document.getElementById('btn-weapon').textContent = combat.weapon.name; }
-  if (e.code === 'KeyC') { combat.setCape(combat.capeIdx + 1); document.getElementById('btn-cape').textContent = combat.cape.name.replace('マント', ''); }
+  if (e.code === 'Space') combat.queueAction('dodge');
+  if (e.code === 'KeyQ') { combat.setWeapon(combat.weaponIdx + 1); syncMenuLabels(); }
+  if (e.code === 'KeyC') { combat.setCape(combat.capeIdx + 1); syncMenuLabels(); }
   if (e.code === 'KeyM') { const ms = scene.meta.moods; light(ms[(ms.indexOf(S.mood) + 1) % ms.length]); }
 });
 addEventListener('keyup', (e) => {
