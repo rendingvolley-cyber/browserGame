@@ -95,7 +95,7 @@ async function boot() {
   await scene.light(S.mood);
   canvas = new OffscreenCanvas(scene.w, scene.h); g = canvas.getContext('2d');
   second = new OffscreenCanvas(scene.w, scene.h).getContext('2d');
-  walker = await Walker.load('./live/heron_mill/walk/', { walk: './_kit/page/figure_walk.png', sit: './_kit/page/figure_sit.png' });
+  walker = await Walker.load('./live/heron_mill/walk/', { walk: './hero_walk.png', sit: './hero_sit.png' });
   combat = new PixelCombat(walker);
   [S.x, S.y] = walker.px(walker.p);
   setMoodBtns();
