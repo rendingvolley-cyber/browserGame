@@ -29,4 +29,4 @@
 ## 導入済みエージェントスキル（2027-01-01）
 - 現行作業ブランチ `feat/prototype-2d-watercolor` は **Canvas 2D ハイブリッド水彩版**（`prototype-2d/`・`terrace/`）であり、旧 `main` の Three.js 0.180 ではない。Three.js 専用スキルは未導入。
 - `.agents/skills/`（`skills-lock.json` 管理・Antigravity / Codex 共通）に `awesome-gamedev-agent-skills` からエンジン非依存の13スキルを導入済み: `audio-design`, `camera-systems`, `dialogue-systems`, `game-ai`, `game-feel`, `game-ui-ux`, `game-visuals`, `input-systems`, `level-design`, `performance-optimization`, `rpg`, `save-systems`, `web-game-playtest`。
-- すべてのスキルは本 `AGENTS.md` の品質ゲート・素材制作ルール・追加課金なし方針に従属する。Muse 受け渡しはチャット上 ZIP を優先し、GitHub push 承認カードは発生させない。
+- すべてのスキルは本 `AGENTS.md` の品質ゲート・素材制作ルール・追加課金なし方針に従属する。Muse 納品は **Google Drive 非共有フォルダ `MOSSVALE`**（`1KWkQ3RnTMZhiMJoBpHlwKrU_Zn-FNCc1`）へ ZIP で受け渡し、`gdrive` CLI で直接取得する（GitHub push 承認カードは発生させない）。
