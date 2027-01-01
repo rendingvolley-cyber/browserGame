@@ -41,11 +41,12 @@
 <body>
 <canvas id="c" width="1920" height="1080"></canvas>
 <div class="hud">
-  <h1>A少女 多関節2Dリグ試作（2-Bone IK）</h1>
+  <h1>A少女 多関節2Dリグ試作（Batch20 水彩パーツ + 2-Bone IK）</h1>
   <div>[A/D・スティック] 移動　[1/A/X] 斬撃　[2/LB/B] 回転斬り　[3/RB 長押し→離す] チャージ突き　[R/Y] リセット</div>
   <div class="metrics" id="metrics">起動中…</div>
 </div>
 <div class="controls">
+  <label><input type="checkbox" id="chk-skin" checked /> 水彩パーツ表示</label>
   <label><input type="checkbox" id="chk-pure" /> 音・閃光OFF（素の動き確認）</label>
   <label><input type="checkbox" id="chk-bones" /> ボーン表示</label>
   <button id="btn-reset">敵リセット</button>
@@ -59,11 +60,52 @@
   const metricsEl = document.getElementById("metrics");
   const chkPure = document.getElementById("chk-pure");
   const chkBones = document.getElementById("chk-bones");
+  const chkSkin = document.getElementById("chk-skin");
   document.getElementById("btn-reset").onclick = resetEnemy;
 
   const VIEW_W = 1280, VIEW_H = 720, SCALE = 1.5; // 1920x1080 logical match with main game!
   const bg = new Image(); bg.src = "../../phase0a/assets/muse/batch11/terrace04a_bg_a.webp";
   const slimeImg = new Image(); slimeImg.src = "../../phase0a/assets/muse/batch8/moss_slime_idle_a.webp";
+
+  // Batch20 A-girl watercolor rig parts (512x512 RGBA WebP, facing LEFT by default!)
+  const PART_ROOT = "../../phase0a/assets/muse/batch20_rig_a/";
+  const PARTS = {};
+  for (const name of [
+    "part_head_front", "part_head_back", "part_torso", "part_skirt",
+    "part_thigh", "part_shin_boot", "part_upper_arm", "part_forearm_hand",
+    "part_sword", "part_bag",
+  ]) {
+    const im = new Image();
+    im.src = PART_ROOT + name + ".webp";
+    PARTS[name] = im;
+  }
+  function partsReady() {
+    return Object.values(PARTS).every(im => im.complete && im.naturalWidth > 0);
+  }
+  // Draw a rigid watercolor part aligned exactly from joint (x0,y0) -> (x1,y1)
+  function drawPartSegment(im, x0, y0, x1, y1, p0x, p0y, p1x, p1y, widthScale = 1, flipX = false, crop = null, brightness = 1) {
+    if (!im || !im.complete || !im.naturalWidth) return;
+    const dx = x1 - x0, dy = y1 - y0;
+    const worldLen = Math.hypot(dx, dy) || 1;
+    const srcLen = Math.hypot(p1x - p0x, p1y - p0y) || 1;
+    const scaleY = worldLen / srcLen;
+    const scaleX = scaleY * widthScale;
+    // Rotate canvas Y axis along segment direction (dx, dy)
+    const ang = Math.atan2(dy, dx) - Math.PI / 2;
+    ctx.save();
+    ctx.translate(x0, y0);
+    ctx.rotate(ang);
+    if (flipX) ctx.scale(-scaleX, scaleY);
+    else ctx.scale(scaleX, scaleY);
+    if (brightness !== 1) ctx.filter = `brightness(${brightness})`;
+    if (crop) {
+      const [sx, sy, sw, sh] = crop;
+      ctx.drawImage(im, sx, sy, sw, sh, sx - p0x, sy - p0y, sw, sh);
+    } else {
+      ctx.drawImage(im, -p0x, -p0y);
+    }
+    ctx.restore();
+  }
 
   // Simple Web Audio click/hit (muted in pure motion check mode)
   let actx = null;
@@ -107,6 +149,7 @@
     slashT: 0, slashActive: false, slashHitDone: false, actionKind: "slash", actionDur: 0.42,
     charging: false, chargeT: 0, releaseCharge: 0, hitStop: 0,
     lastBlade: { hx: 0, hy: 0, tx: 0, ty: 0 },
+    lastPose: null,
     trail: [],
   };
 
@@ -350,7 +393,7 @@
         const u = Math.min(1, f.t);
         const ss = u * u * (3 - 2 * u);
         f.wx = f.sx + (f.ex - f.sx) * ss;
-        f.wy = GROUND_Y - Math.sin(u * Math.PI) * 14;
+        f.wy = GROUND_Y - Math.sin(u * Math.PI) * 9;
         if (u >= 1) {
           f.swing = false;
           f.wy = GROUND_Y;
@@ -406,6 +449,7 @@
 
     // Compute upper-body pose & exact blade segment for hit detection
     const pose = computePose(windup, strike);
+    hero.lastPose = pose;
     hero.lastBlade = { hx: pose.hiltX, hy: pose.hiltY, tx: pose.tipX, ty: pose.tipY };
     if (hero.slashActive && inHitWindow && !chkPure.checked) {
       hero.trail.push({ hx: pose.hiltX, hy: pose.hiltY, tx: pose.tipX, ty: pose.tipY, life: 0.16 });
@@ -464,6 +508,10 @@
     const shX = hipX + Math.sin(torsoLean) * 26;
     const shY = hipY - Math.cos(torsoLean) * 26;
 
+    // Offset left/right shoulder sockets cleanly to torso sleeve edges (zero empty sleeve bumps!)
+    const shNearX = shX - dir * 8.5, shNearY = shY + 5;   // Sword arm (screen-right when facing left)
+    const shFarX = shX + dir * 8.5, shFarY = shY + 5;     // Off-hand arm (screen-left when facing left)
+
     // Front sword arm angles (FK: shoulder -> elbow -> wrist -> sword hilt -> tip)
     let armAng, elbowBend, swordRel;
     let L_SW = 34;
@@ -510,10 +558,14 @@
         ext = strike * 0.75;
       }
       // Lock grip height at WAIST/CHEST level, sliding horizontally straight back -> straight forward!
-      const gripY = shY + 11 - (isCharge ? ch * 2 : 0);
-      const gripX = shX + dir * (10 + ext * 26);
-      const elbowX = shX + dir * (2 + Math.min(ext, 0.25) * 14);
-      const elbowY = gripY + (ext < 0 ? 5 : 1);
+      // Keep coil close to torso so elbow stays naturally bent (never detached behind back!)
+      const coilBack = isCharge ? (0.18 + ch * 0.42) : Math.max(0.18, ch * 0.60);
+      if (isCharge) ext = -coilBack;
+      else if (hero.slashT < windDur) ext = -coilBack;
+      const gripY = shNearY + 9 - (isCharge ? ch * 2 : 0);
+      const gripX = shNearX + dir * (10 + ext * 24);
+      const elbowX = shNearX + dir * (ext < 0 ? (-3 - ch * 4) : (2 + Math.min(ext, 0.4) * 12));
+      const elbowY = gripY + (ext < 0 ? 4 : 1);
       const bladeLen = 40 + (ext > 0 ? (10 + ch * 16) : ch * 6);
       thrustOverride = {
         ex: elbowX, ey: elbowY,
@@ -563,9 +615,9 @@
       tipX = shX + (armReach + L_SW) * spinHoriz * dir;
       tipY = shY + 10 + spinDepth * 16;
     } else {
-      const L_UA = 14, L_FA = 13;
-      ex = shX + Math.sin(armAng) * L_UA;
-      ey = shY + Math.cos(armAng) * L_UA;
+      const L_UA = 13, L_FA = 13;
+      ex = shNearX + Math.sin(armAng) * L_UA;
+      ey = shNearY + Math.cos(armAng) * L_UA;
       const faAng = armAng + elbowBend;
       wx = ex + Math.sin(faAng) * L_FA;
       wy = ey + Math.cos(faAng) * L_FA;
@@ -574,7 +626,7 @@
       tipY = wy + Math.cos(swAng) * L_SW;
     }
 
-    // Back arm (counter-swing, also rotates with body during spin!)
+    // Back arm (counter-swing, seated at far shoulder socket, rotates with body during spin!)
     let bex, bey, bwx, bwy;
     if (isSpinning) {
       bex = shX - 14 * spinHoriz * dir;
@@ -583,15 +635,15 @@
       bwy = shY + 10 - spinDepth * 8;
     } else {
       const bSwing = Math.max(-0.5, Math.min(0.5, -footDelta * 0.026));
-      const bArmAng = dir * (0.25 + bSwing - windup * 0.6 + strike * 0.5);
-      bex = shX + Math.sin(bArmAng) * 13;
-      bey = shY + Math.cos(bArmAng) * 13;
-      bwx = bex + Math.sin(bArmAng - dir * 0.35) * 12;
-      bwy = bey + Math.cos(bArmAng - dir * 0.35) * 12;
+      const bArmAng = dir * (0.20 + bSwing - windup * 0.5 + strike * 0.45);
+      bex = shFarX + Math.sin(bArmAng) * 12;
+      bey = shFarY + Math.cos(bArmAng) * 12;
+      bwx = bex + Math.sin(bArmAng - dir * 0.25) * 11;
+      bwy = bey + Math.cos(bArmAng - dir * 0.25) * 11;
     }
 
     return {
-      hipX, hipY, shX, shY, ex, ey, wx, wy, hiltX: wx, hiltY: wy, tipX, tipY,
+      hipX, hipY, shX, shY, shNearX, shNearY, shFarX, shFarY, ex, ey, wx, wy, hiltX: wx, hiltY: wy, tipX, tipY,
       bex, bey, bwx, bwy, torsoLean, windup, strike,
       isSpinning, spinHoriz, spinDepth, isBackView: isSpinning && spinHoriz < -0.15,
     };
@@ -659,12 +711,11 @@
     ctx.beginPath(); ctx.ellipse(hero.x, GROUND_Y + 1, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
 
     // Solve real 2-Bone IK for both legs (thigh=20, shin=20, bend forward toward facing!)
-    const chargeW = hero.charging ? Math.min(1, hero.chargeT / 0.85) : 0;
-    const windup = hero.charging ? chargeW : (hero.slashActive && hero.slashT < 0.11 ? hero.slashT / 0.11 : 0);
-    const strike = hero.slashActive && hero.slashT >= 0.11 ? (hero.slashT < 0.22 ? (hero.slashT - 0.11) / 0.11 : 1 - (hero.slashT - 0.22) / 0.20) : 0;
-    const pose = computePose(windup, strike);
+    // Use exact pose computed in update() so sword sprite & hit detection match 1:1!
+    const pose = hero.lastPose || computePose(0, 0);
     const dir = hero.facing;
     const bendSign = -dir; // In canvas Y-down coordinates, -dir bends knees naturally FORWARD toward toes!
+    const useSkin = chkSkin.checked && partsReady();
 
     const hip0x = pose.hipX - 4 * dir, hip0y = pose.hipY;
     const hip1x = pose.hipX + 4 * dir, hip1y = pose.hipY;
@@ -672,43 +723,75 @@
     const ikNear = solve2BoneIK(hip1x, hip1y, hero.feet[1].wx, hero.feet[1].wy - 4, 20, 20, bendSign);
 
     const INK = "#3c2a1e";
-    // 1) Back arm
-    drawLimb(pose.shX, pose.shY, pose.bex, pose.bey, 7, 6, "#dfd3bc", INK);
-    drawLimb(pose.bex, pose.bey, pose.bwx, pose.bwy, 6, 5, "#efe2cc", INK);
+    const flip = dir > 0; // Batch20 parts face LEFT (-1); mirror horizontally when facing RIGHT (+1)!
+    const faceFlip = pose.isSpinning ? (pose.spinHoriz * dir > 0) : flip;
 
-    // 2) Far leg (thigh -> knee -> shin -> planted/angled boot!)
-    drawLimb(hip0x, hip0y, ikFar.kx, ikFar.ky, 8, 7, "#4d4239", INK);
-    drawLimb(ikFar.kx, ikFar.ky, ikFar.ex, ikFar.ey, 6.5, 5.5, "#3f362e", INK);
-    // Boot aligned smoothly to ground on stance!
-    ctx.save(); ctx.translate(ikFar.ex, ikFar.ey + 1);
-    ctx.rotate(hero.feet[0].swing ? dir * -0.25 : 0);
-    ctx.fillStyle = "#6e462c"; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.roundRect(dir < 0 ? -11 : -4, -3, 15, 7, 3); ctx.fill(); ctx.stroke();
-    ctx.restore();
+    const drawWatercolorBoot = (kx, ky, ex, ey, swinging, darkMul) => {
+      // Shin + lace-up boot! Crop/anchor ankle straight into sole contact
+      drawPartSegment(PARTS.part_shin_boot, kx, ky, ex, ey + 2, 274, 62, 274, 456, 1.48, flip, null, darkMul);
+    };
+
+    // 1) Back arm (anchored right inside far sleeve shoulder!)
+    const fShX = pose.shFarX ?? pose.shX, fShY = pose.shFarY ?? pose.shY;
+    const nShX = pose.shNearX ?? pose.shX, nShY = pose.shNearY ?? pose.shY;
+    if (useSkin) {
+      drawPartSegment(PARTS.part_upper_arm, fShX, fShY, pose.bex, pose.bey, 256, 72, 256, 434, 1.05, flip, null, 0.88);
+      drawPartSegment(PARTS.part_forearm_hand, pose.bex, pose.bey, pose.bwx, pose.bwy, 256, 202, 252, 444, 0.90, flip, [160, 175, 200, 325], 0.88);
+    } else {
+      drawLimb(fShX, fShY, pose.bex, pose.bey, 7, 6, "#dfd3bc", INK);
+      drawLimb(pose.bex, pose.bey, pose.bwx, pose.bwy, 6, 5, "#efe2cc", INK);
+    }
+
+    // 2) Far leg (thigh -> knee -> shin -> boot)
+    if (useSkin) {
+      drawPartSegment(PARTS.part_thigh, hip0x, hip0y, ikFar.kx, ikFar.ky, 256, 70, 256, 442, 1.52, flip, null, 0.84);
+      drawWatercolorBoot(ikFar.kx, ikFar.ky, ikFar.ex, ikFar.ey, hero.feet[0].swing, 0.84);
+    } else {
+      drawLimb(hip0x, hip0y, ikFar.kx, ikFar.ky, 8, 7, "#4d4239", INK);
+      drawLimb(ikFar.kx, ikFar.ky, ikFar.ex, ikFar.ey, 6.5, 5.5, "#3f362e", INK);
+      ctx.save(); ctx.translate(ikFar.ex, ikFar.ey + 1);
+      ctx.rotate(hero.feet[0].swing ? dir * -0.25 : 0);
+      ctx.fillStyle = "#6e462c"; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.roundRect(dir < 0 ? -11 : -4, -3, 15, 7, 3); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
 
     // 3) Near leg
-    drawLimb(hip1x, hip1y, ikNear.kx, ikNear.ky, 8.5, 7.5, "#63554a", INK);
-    drawLimb(ikNear.kx, ikNear.ky, ikNear.ex, ikNear.ey, 7, 6, "#51453b", INK);
-    ctx.save(); ctx.translate(ikNear.ex, ikNear.ey + 1);
-    ctx.rotate(hero.feet[1].swing ? dir * -0.25 : 0);
-    ctx.fillStyle = "#8a5a38"; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.roundRect(dir < 0 ? -11 : -4, -3, 15, 7, 3); ctx.fill(); ctx.stroke();
-    ctx.restore();
-
-    // 4) Skirt + torso (rotates full 360° with back-view hair during spin!)
-    const drawSwordAndFrontArm = () => {
-      ctx.save();
-      ctx.lineCap = "round";
-      ctx.strokeStyle = "#52463a"; ctx.lineWidth = 6.5;
-      ctx.beginPath(); ctx.moveTo(pose.hiltX, pose.hiltY); ctx.lineTo(pose.tipX, pose.tipY); ctx.stroke();
-      ctx.strokeStyle = "#eef1f4"; ctx.lineWidth = 3.8;
-      ctx.beginPath(); ctx.moveTo(pose.hiltX, pose.hiltY); ctx.lineTo(pose.tipX, pose.tipY); ctx.stroke();
-      const swAng = Math.atan2(pose.tipY - pose.hiltY, pose.tipX - pose.hiltX);
-      ctx.translate(pose.hiltX, pose.hiltY); ctx.rotate(swAng);
-      ctx.fillStyle = "#c99b42"; ctx.fillRect(-2, -6, 4, 12);
+    if (useSkin) {
+      drawPartSegment(PARTS.part_thigh, hip1x, hip1y, ikNear.kx, ikNear.ky, 256, 70, 256, 442, 1.58, flip, null, 1.0);
+      drawWatercolorBoot(ikNear.kx, ikNear.ky, ikNear.ex, ikNear.ey, hero.feet[1].swing, 1.0);
+    } else {
+      drawLimb(hip1x, hip1y, ikNear.kx, ikNear.ky, 8.5, 7.5, "#63554a", INK);
+      drawLimb(ikNear.kx, ikNear.ky, ikNear.ex, ikNear.ey, 7, 6, "#51453b", INK);
+      ctx.save(); ctx.translate(ikNear.ex, ikNear.ey + 1);
+      ctx.rotate(hero.feet[1].swing ? dir * -0.25 : 0);
+      ctx.fillStyle = "#8a5a38"; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.roundRect(dir < 0 ? -11 : -4, -3, 15, 7, 3); ctx.fill(); ctx.stroke();
       ctx.restore();
-      drawLimb(pose.shX, pose.shY, pose.ex, pose.ey, 8, 6.5, "#efe5d2", INK);
-      drawLimb(pose.ex, pose.ey, pose.wx, pose.wy, 6.5, 5.5, "#f2cfb1", INK);
+    }
+
+    // 4) Skirt + torso + bag + head (rotates full 360° with back-view hair during spin!)
+    const drawSwordAndFrontArm = () => {
+      if (useSkin) {
+        // Real watercolor sword aligned EXACTLY along hilt -> tip collision segment!
+        drawPartSegment(PARTS.part_sword, pose.hiltX, pose.hiltY, pose.tipX, pose.tipY, 256, 124, 256, 468, 1.05, flip);
+        // Puff sleeve upper arm anchored at near shoulder -> sleek forearm & fist gripping sword hilt!
+        drawPartSegment(PARTS.part_upper_arm, nShX, nShY, pose.ex, pose.ey, 256, 72, 256, 434, 1.12, flip);
+        drawPartSegment(PARTS.part_forearm_hand, pose.ex, pose.ey, pose.wx, pose.wy, 256, 202, 252, 444, 0.94, flip, [160, 175, 200, 325]);
+      } else {
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#52463a"; ctx.lineWidth = 6.5;
+        ctx.beginPath(); ctx.moveTo(pose.hiltX, pose.hiltY); ctx.lineTo(pose.tipX, pose.tipY); ctx.stroke();
+        ctx.strokeStyle = "#eef1f4"; ctx.lineWidth = 3.8;
+        ctx.beginPath(); ctx.moveTo(pose.hiltX, pose.hiltY); ctx.lineTo(pose.tipX, pose.tipY); ctx.stroke();
+        const swAng = Math.atan2(pose.tipY - pose.hiltY, pose.tipX - pose.hiltX);
+        ctx.translate(pose.hiltX, pose.hiltY); ctx.rotate(swAng);
+        ctx.fillStyle = "#c99b42"; ctx.fillRect(-2, -6, 4, 12);
+        ctx.restore();
+        drawLimb(nShX, nShY, pose.ex, pose.ey, 8, 6.5, "#efe5d2", INK);
+        drawLimb(pose.ex, pose.ey, pose.wx, pose.wy, 6.5, 5.5, "#f2cfb1", INK);
+      }
     };
 
     // During rear half of 360° spin, draw sword & arm BEHIND the torso for real 3D depth!
@@ -717,37 +800,64 @@
     ctx.save();
     ctx.translate(pose.hipX, pose.hipY);
     ctx.rotate(pose.torsoLean);
-    const spinSquishX = pose.isSpinning ? Math.max(0.55, Math.abs(pose.spinHoriz) * 0.45 + 0.55) : 1;
-    const skirtFlare = pose.isSpinning ? 28 : 19;
+    const spinSquishX = pose.isSpinning ? Math.max(0.58, Math.abs(pose.spinHoriz) * 0.42 + 0.58) : 1;
+    const skirtFlare = pose.isSpinning ? 1.42 : 1.0;
     ctx.scale(spinSquishX, 1);
-    // Charcoal skirt (flares outward dynamically during spin!)
-    ctx.fillStyle = "#4f4a45"; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(-11, -4); ctx.lineTo(11, -4); ctx.lineTo(skirtFlare, 13); ctx.lineTo(-skirtFlare, 13);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    // Cream shirt & navy vest
-    ctx.fillStyle = "#efe5d2";
-    ctx.beginPath(); ctx.roundRect(-10, -28, 20, 26, 6); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#3f536e";
-    ctx.beginPath(); ctx.roundRect(-9, -24, 18, 20, 4); ctx.fill(); ctx.stroke();
-    // Head + hair + A-girl red feathered beret!
-    ctx.fillStyle = pose.isBackView ? "#9c704a" : "#f2cfb1";
-    ctx.beginPath(); ctx.arc(0, -44, 15.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    if (pose.isBackView) {
-      // Back of head hair flows wide during 360° spin!
-      ctx.fillStyle = "#8a603e";
-      ctx.beginPath(); ctx.arc(0, -42, 16.5, -0.2, Math.PI + 0.2); ctx.fill(); ctx.stroke();
+
+    if (useSkin) {
+      // Pleated charcoal skirt (flares dynamically during 360° spin!)
+      ctx.save();
+      ctx.scale(skirtFlare * (faceFlip ? -1 : 1), 1);
+      const swSk = 38, shSk = 36;
+      ctx.drawImage(PARTS.part_skirt, -swSk * 0.5, -13, swSk, shSk);
+      ctx.restore();
+
+      // Cream shirt & navy vest torso (slim crop removes wide spare sleeve bumps!)
+      ctx.save();
+      if (faceFlip) ctx.scale(-1, 1);
+      ctx.drawImage(PARTS.part_torso, 118, 36, 276, 440, -13, -33, 26, 34);
+      ctx.restore();
+
+      // Leather satchel visible snugly on the hip side (sways gently during stride!)
+      ctx.save();
+      if (faceFlip) ctx.scale(-1, 1);
+      ctx.rotate(hero.moving ? Math.sin(hero.x * 0.14) * 0.08 : 0);
+      ctx.drawImage(PARTS.part_bag, -4, -17, 21, 25);
+      ctx.restore();
+
+      // Head + hair + crimson feathered beret (automatically switches to back view on spin!)
+      ctx.save();
+      if (faceFlip) ctx.scale(-1, 1);
+      const hImg = pose.isBackView ? PARTS.part_head_back : PARTS.part_head_front;
+      const headW = 48, headH = 48;
+      ctx.drawImage(hImg, -headW * 0.5, -headH * 0.94 - 27, headW, headH);
+      ctx.restore();
     } else {
-      ctx.fillStyle = "#9c704a";
-      ctx.beginPath(); ctx.arc(dir < 0 ? 3 : -3, -47, 16, Math.PI * 0.9, Math.PI * 2.15); ctx.fill(); ctx.stroke();
-      const faceShift = pose.isSpinning ? pose.spinHoriz * dir * 6 : dir * 5.5;
-      ctx.fillStyle = "#3c281a";
-      ctx.beginPath(); ctx.ellipse(faceShift - 3.5, -42, 2.0, 2.8, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(faceShift + 3.5, -42, 2.0, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+      const sFlarePx = pose.isSpinning ? 28 : 19;
+      ctx.fillStyle = "#4f4a45"; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-11, -4); ctx.lineTo(11, -4); ctx.lineTo(sFlarePx, 13); ctx.lineTo(-sFlarePx, 13);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#efe5d2";
+      ctx.beginPath(); ctx.roundRect(-10, -28, 20, 26, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#3f536e";
+      ctx.beginPath(); ctx.roundRect(-9, -24, 18, 20, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = pose.isBackView ? "#9c704a" : "#f2cfb1";
+      ctx.beginPath(); ctx.arc(0, -44, 15.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (pose.isBackView) {
+        ctx.fillStyle = "#8a603e";
+        ctx.beginPath(); ctx.arc(0, -42, 16.5, -0.2, Math.PI + 0.2); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.fillStyle = "#9c704a";
+        ctx.beginPath(); ctx.arc(dir < 0 ? 3 : -3, -47, 16, Math.PI * 0.9, Math.PI * 2.15); ctx.fill(); ctx.stroke();
+        const faceShift = pose.isSpinning ? pose.spinHoriz * dir * 6 : dir * 5.5;
+        ctx.fillStyle = "#3c281a";
+        ctx.beginPath(); ctx.ellipse(faceShift - 3.5, -42, 2.0, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(faceShift + 3.5, -42, 2.0, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = "#8a363e";
+      ctx.beginPath(); ctx.ellipse(pose.isBackView ? 0 : (dir < 0 ? 2 : -2), -57, 18, 8.5, dir * 0.14 * (pose.isSpinning ? pose.spinHoriz : 1), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
-    // Crimson beret
-    ctx.fillStyle = "#8a363e";
-    ctx.beginPath(); ctx.ellipse(pose.isBackView ? 0 : (dir < 0 ? 2 : -2), -57, 18, 8.5, dir * 0.14 * (pose.isSpinning ? pose.spinHoriz : 1), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore();
 
     // Charge aura around hero feet & glowing sword tip (hidden in pure motion mode)
@@ -782,8 +892,8 @@
     if (!chkPure.checked && hero.slashActive && hero.actionKind === "spin" && hero.slashT >= 0.14 && hero.slashT < 0.40) {
       const p = (hero.slashT - 0.14) / 0.26;
       ctx.save();
-      ctx.strokeStyle = `rgba(140, 248, 226, ${(0.85 * (1 - p * 0.6)).toFixed(2)})`;
-      ctx.lineWidth = 10 * (1 - p * 0.5);
+      ctx.strokeStyle = `rgba(140, 248, 226, ${(0.58 * (1 - p * 0.55)).toFixed(2)})`;
+      ctx.lineWidth = 7 * (1 - p * 0.45);
       ctx.beginPath(); ctx.ellipse(pose.hipX, pose.hipY + 8, 66, 24, 0, -Math.PI, -Math.PI + p * Math.PI * 2.2); ctx.stroke();
       ctx.restore();
     }
@@ -826,9 +936,17 @@
       idleSteppingCount: hero.idleSteppingCount,
       enemyHp: enemy.hp, enemyDead: enemy.dead,
       slashActive: hero.slashActive, slashT: hero.slashT,
+      isBackView: Boolean(hero.lastPose?.isBackView),
       feet: hero.feet.map(f => ({ wx: f.wx, wy: f.wy, swing: f.swing })),
       log: log.slice(-10),
     }),
+    setSpinDebugFrame: (t) => {
+      hero.charging = false; hero.slashActive = true; hero.actionKind = "spin";
+      hero.actionDur = 0.56; hero.slashT = t; hero.slashHitDone = true;
+      const p = Math.max(0, Math.min(1, (t - 0.14) / 0.26));
+      hero.lastPose = computePose(0, p);
+      draw();
+    },
     setHeroX: (x) => {
       hero.x = x;
       hero.feet[0].wx = hero.feet[0].plantedX = x - 8;

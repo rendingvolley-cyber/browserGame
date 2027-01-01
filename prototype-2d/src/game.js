@@ -2,6 +2,7 @@
 (function () {
   const USE_TERRACE = Boolean(window.TERRACE_WORLD) && !/(?:^|[?&])legacy=1(?:&|$)/i.test(String(window.location?.search || ""));
   const TW = USE_TERRACE ? window.TERRACE_WORLD : null;
+  const DEBUG_WALK = /(?:^|[?&])debugWalk=1(?:&|$)/i.test(String(window.location?.search || ""));
   const WORLD_W = USE_TERRACE ? TW.WORLD_W : window.SCENE.WORLD_W;
   const WORLD_H = USE_TERRACE ? TW.WORLD_H : window.SCENE.WORLD_H;
   const BRIDGE = USE_TERRACE ? TW.WEST_BRIDGE : window.SCENE.BRIDGE;
@@ -684,8 +685,16 @@
       const dp = d.player;
       const isV2 = d.v === SAVE_VERSION;
 
-      if (Number.isFinite(dp.x) && Number.isFinite(dp.y) && !isBlocked(dp.x, dp.y)) {
-        p.x = dp.x; p.y = dp.y;
+      if (Number.isFinite(dp.x) && Number.isFinite(dp.y)) {
+        if (!isBlocked(dp.x, dp.y)) {
+          p.x = dp.x; p.y = dp.y;
+        } else if (USE_TERRACE && TW.findNearestWalkable) {
+          const snapped = TW.findNearestWalkable(dp.x, dp.y, 160, 16);
+          p.x = snapped.x; p.y = snapped.y;
+        } else {
+          const homePt = USE_TERRACE ? TW.SPAWN : { x: 696, y: 668 };
+          p.x = homePt.x; p.y = homePt.y;
+        }
       } else {
         const homePt = USE_TERRACE ? TW.SPAWN : { x: 696, y: 668 };
         p.x = homePt.x; p.y = homePt.y;
@@ -913,7 +922,7 @@
         { id: "h4", kind: "herb", name: "川辺の露草", x: 1084, y: 806, active: true, respawn: 0 },
         { id: "h5", kind: "herb", name: "川辺の露草", x: 766, y: 1894, active: true, respawn: 0 },
         { id: "h6", kind: "herb", name: "川辺の露草", x: -168, y: 1478, active: true, respawn: 0 },
-        { id: "o1", kind: "ore",  name: "銅鉱脈",     x: 1682, y: 1196, active: true, respawn: 0 },
+        { id: "o1", kind: "ore",  name: "銅鉱脈",     x: 1682, y: 1248, active: true, respawn: 0 },
         { id: "o2", kind: "ore",  name: "銅鉱脈",     x: 2106, y: 1226, active: true, respawn: 0 },
         { id: "o3", kind: "ore",  name: "銅鉱脈",     x: 1418, y: 716, active: true, respawn: 0 },
         { id: "o4", kind: "ore",  name: "銅鉱脈",     x: 1142, y: 1852, active: true, respawn: 0 },
@@ -4050,6 +4059,13 @@
       drawIfVis(TW.buildFeatheredPlate("east", assets.bgEast, 140, 0, 110, 110), TW.EAST_PLATE);
       // Crisp center plate F on top (with feathered outer corners so nothing ever cuts sharply!)
       drawIfVis(TW.buildFeatheredPlate("main", assets.bgMain, 0, 0, 0, 0), TW.MAIN_PLATE);
+      if (DEBUG_WALK && TW.getWalkDebugCanvas) {
+        const wc = TW.getWalkDebugCanvas();
+        if (wc) {
+          const vb2 = TW.VIEW_BOUNDS;
+          ctx.drawImage(wc, vb2.xMin, vb2.yMin, vb2.xMax - vb2.xMin, vb2.yMax - vb2.yMin);
+        }
+      }
       // L2b: Mossy waystone circle at East shrine clearing (transforms into radiant sanctuary once boss purified!)
       const shrinePurified = Boolean(state.quests.find(q => q.id === "windmill")?.done);
       const pulse = 0.6 + Math.sin(state.combatClock * (shrinePurified ? 2.8 : 2.2)) * 0.22;

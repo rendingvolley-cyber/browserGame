@@ -17,6 +17,8 @@
     bgCornerNE: ASSET_ROOT + "batch19/terrace06_corner_ne.webp",
     bgCornerSW: ASSET_ROOT + "batch19/terrace06_corner_sw.webp",
     bgCornerSE: ASSET_ROOT + "batch19/terrace06_corner_se.webp",
+    // Binary painted collision mask matching the 9-plate watercolor terrain (789x424, 4U/px)
+    walkmask: ASSET_ROOT + "walkmask_9plate.png",
     // Village courier NPC (Batch16)
     courierIdle: ASSET_ROOT + "batch16/courier_npc_idle.webp",
     courierWalk: ASSET_ROOT + "batch16/courier_npc_walk.webp",
@@ -144,9 +146,61 @@
       y >= WEST_BRIDGE.yTop + 14 && y <= WEST_BRIDGE.yBottom - 14;
   }
 
+  // Binary painted walkmask state (789x424 at 0.25 px/U -> 4 U per pixel)
+  const WALK_MASK_SCALE = 0.25;
+  let walkMaskData = null;
+  let walkMaskW = 0;
+  let walkMaskH = 0;
+  let walkDebugCanvas = null;
+
+  function ingestWalkMask(img) {
+    if (!img || !img.naturalWidth) return;
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    const id = g.getImageData(0, 0, c.width, c.height).data;
+    const out = new Uint8Array(c.width * c.height);
+    for (let i = 0; i < out.length; i++) {
+      out[i] = id[i * 4] >= 128 ? 1 : 0;
+    }
+    walkMaskData = out;
+    walkMaskW = c.width;
+    walkMaskH = c.height;
+    walkDebugCanvas = null;
+  }
+
+  function getWalkDebugCanvas() {
+    if (!walkMaskData) return null;
+    if (walkDebugCanvas) return walkDebugCanvas;
+    const c = document.createElement("canvas");
+    c.width = walkMaskW;
+    c.height = walkMaskH;
+    const g = c.getContext("2d");
+    const img = g.createImageData(walkMaskW, walkMaskH);
+    const d = img.data;
+    for (let i = 0; i < walkMaskData.length; i++) {
+      const ok = walkMaskData[i] === 1;
+      d[i * 4] = ok ? 50 : 225;
+      d[i * 4 + 1] = ok ? 225 : 48;
+      d[i * 4 + 2] = ok ? 95 : 42;
+      d[i * 4 + 3] = ok ? 92 : 82;
+    }
+    g.putImageData(img, 0, 0);
+    walkDebugCanvas = c;
+    return c;
+  }
+
   function isWalkableRaw(x, y) {
     if (x < VIEW_BOUNDS.xMin + 18 || x > VIEW_BOUNDS.xMax - 18 || y < VIEW_BOUNDS.yMin + 18 || y > VIEW_BOUNDS.yMax - 18) {
       return false;
+    }
+    if (walkMaskData) {
+      const mx = Math.floor((x - VIEW_BOUNDS.xMin) * WALK_MASK_SCALE);
+      const my = Math.floor((y - VIEW_BOUNDS.yMin) * WALK_MASK_SCALE);
+      if (mx < 0 || mx >= walkMaskW || my < 0 || my >= walkMaskH) return false;
+      return walkMaskData[my * walkMaskW + mx] === 1;
     }
     const nBase = northCliffBaseY(x);
     const nTop = northCliffTopY(x);
@@ -202,6 +256,20 @@
     return false;
   }
 
+  function findNearestWalkable(x, y, maxR = 160, radius = 16) {
+    if (!isBlocked(x, y, radius)) return { x, y };
+    for (let r = 8; r <= maxR; r += 8) {
+      const steps = Math.max(8, Math.round((Math.PI * 2 * r) / 10));
+      for (let i = 0; i < steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        const cx = x + Math.cos(a) * r;
+        const cy = y + Math.sin(a) * r;
+        if (!isBlocked(cx, cy, radius)) return { x: Math.round(cx), y: Math.round(cy) };
+      }
+    }
+    return { x: SPAWN.x, y: SPAWN.y };
+  }
+
   function isSafeZone(x, y) {
     if (x < 980 && y >= 1120 && y <= 1650 && x >= -680) return true;
     if (Math.hypot(x - SPAWN.x, y - SPAWN.y) <= 185) return true;
@@ -247,6 +315,7 @@
       const img = new Image();
       img.onload = () => {
         assets[key] = img;
+        if (key === "walkmask") ingestWalkMask(img);
         done++;
         onProgress?.(done / entries.length, key);
         resolve();
@@ -398,7 +467,7 @@
     CORNER_NW, CORNER_NE, CORNER_SW, CORNER_SE,
     WEST_BRIDGE, NORTH_STAIR, SOUTH_STAIR, PROPS, LANDMARKS,
     SPAWN, MIEL_HOME, WORKSHOP_POS, SIGNPOST, GATE_PREVIEW, CHESTS,
-    onBridge, isBlocked, isSafeZone,
+    onBridge, isBlocked, findNearestWalkable, getWalkDebugCanvas, isSafeZone,
     buildMaskedEast, buildMaskedWest, buildMaskedNorth, buildMaskedSouth, buildFeatheredPlate,
     computeCam, westBrookCenterX, loadAll,
   };
