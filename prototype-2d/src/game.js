@@ -3174,71 +3174,71 @@
     ctx.restore();
   }
 
-  function drawPaintedTelegraph(tc, r, prog, isHeavy, outlineOnly = false) {
+  function drawPaintedTelegraph(tc, r, prog, isHeavy) {
     const p = Math.min(1, Math.max(0, prog));
-    const urgent = p > 0.72 ? (p - 0.72) / 0.28 : 0;
-    const baseHue = isHeavy ? "196, 56, 36" : "212, 86, 52";
-    const glowHue = isHeavy ? "255, 206, 128" : "255, 224, 152";
+    const urgent = p > 0.70 ? (p - 0.70) / 0.30 : 0;
+    const ease = 1 - Math.pow(1 - p, 2.0);
     ctx.save();
-    if (!outlineOnly) {
-      // 1. Soft watercolor wash inside exact circular hitbox (r = telegraphRadius, 0R-A preserved!)
-      const wash = ctx.createRadialGradient(tc.x, tc.y, r * 0.12, tc.x, tc.y, r);
-      wash.addColorStop(0, `rgba(${baseHue}, ${0.04 + p * 0.08})`);
-      wash.addColorStop(0.72, `rgba(${baseHue}, ${0.12 + p * 0.14})`);
-      wash.addColorStop(0.96, `rgba(${baseHue}, ${0.26 + p * 0.16})`);
-      wash.addColorStop(1, `rgba(${baseHue}, 0)`);
-      ctx.fillStyle = wash;
-      ctx.beginPath(); ctx.arc(tc.x, tc.y, r, 0, Math.PI * 2); ctx.fill();
 
-      // 2. Smooth expanding danger wave ring (no harsh flat red disc)
-      const waveR = Math.max(4, r * (1 - Math.pow(1 - p, 1.35)));
-      const waveG = ctx.createRadialGradient(tc.x, tc.y, Math.max(1, waveR - 14), tc.x, tc.y, waveR + 2);
-      waveG.addColorStop(0, `rgba(${baseHue}, 0)`);
-      waveG.addColorStop(0.78, `rgba(${baseHue}, ${0.18 + urgent * 0.24})`);
-      waveG.addColorStop(1, `rgba(${glowHue}, ${0.52 + urgent * 0.36})`);
-      ctx.fillStyle = waveG;
-      ctx.beginPath(); ctx.arc(tc.x, tc.y, waveR, 0, Math.PI * 2); ctx.fill();
+    // Ground-layer ONLY painted danger aura (strictly under sprites — zero hula-hoop over faces!)
+    ctx.globalCompositeOperation = "source-over";
+    const fillGrad = ctx.createRadialGradient(tc.x, tc.y, 0, tc.x, tc.y, r);
+    if (isHeavy) {
+      fillGrad.addColorStop(0, `rgba(255, 198, 92, ${0.06 + p * 0.14})`);
+      fillGrad.addColorStop(0.68, `rgba(224, 92, 42, ${0.10 + p * 0.18})`);
+      fillGrad.addColorStop(0.95, `rgba(208, 58, 32, ${0.28 + urgent * 0.22})`);
+      fillGrad.addColorStop(1, "rgba(208, 58, 32, 0)");
+    } else {
+      fillGrad.addColorStop(0, `rgba(255, 226, 138, ${0.04 + p * 0.08})`);
+      fillGrad.addColorStop(0.75, `rgba(232, 118, 62, ${0.08 + p * 0.16})`);
+      fillGrad.addColorStop(0.97, `rgba(214, 72, 44, ${0.22 + urgent * 0.18})`);
+      fillGrad.addColorStop(1, "rgba(214, 72, 44, 0)");
+    }
+    ctx.fillStyle = fillGrad;
+    ctx.beginPath(); ctx.arc(tc.x, tc.y, r, 0, Math.PI * 2); ctx.fill();
 
-      ctx.strokeStyle = `rgba(${glowHue}, ${0.42 + p * 0.45})`;
-      ctx.lineWidth = (isHeavy ? 2.4 : 1.7) + urgent * 1.1;
-      ctx.beginPath(); ctx.arc(tc.x, tc.y, waveR, 0, Math.PI * 2); ctx.stroke();
+    // Soft additive luminous charge expanding toward exact hitbox edge r
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const waveR = Math.max(6, r * ease);
+    const waveG = ctx.createRadialGradient(tc.x, tc.y, Math.max(1, waveR - 22), tc.x, tc.y, waveR + 4);
+    waveG.addColorStop(0, "rgba(255, 190, 96, 0)");
+    waveG.addColorStop(0.72, `rgba(255, 148, 72, ${0.20 + urgent * 0.26})`);
+    waveG.addColorStop(0.96, `rgba(255, 238, 178, ${0.34 + urgent * 0.34})`);
+    waveG.addColorStop(1, "rgba(255, 220, 140, 0)");
+    ctx.fillStyle = waveG;
+    ctx.beginPath(); ctx.arc(tc.x, tc.y, waveR, 0, Math.PI * 2); ctx.fill();
+
+    // Broken feathered rune-light perimeter arcs (exact hitbox r, NOT a solid vector border!)
+    const segs = isHeavy ? 8 : 6;
+    const rot = isHeavy ? state.combatClock * 0.65 : state.combatClock * 0.35;
+    const segArc = (Math.PI * 2) / segs;
+    ctx.strokeStyle = isHeavy
+      ? `rgba(255, 224, 138, ${0.56 + urgent * 0.34})`
+      : `rgba(255, 212, 136, ${0.44 + urgent * 0.32})`;
+    ctx.lineWidth = isHeavy ? 2.8 : 2.0;
+    ctx.lineCap = "round";
+    for (let i = 0; i < segs; i++) {
+      const a0 = rot + i * segArc + segArc * 0.14;
+      const a1 = rot + (i + 1) * segArc - segArc * 0.14;
+      ctx.beginPath(); ctx.arc(tc.x, tc.y, r - 1, a0, a1); ctx.stroke();
     }
 
-    // 3. Soft sepia-crimson outer glow rim + crisp thin inner ring (replaces ugly dashed circle!)
-    const rimAlpha = outlineOnly ? (isHeavy ? 0.52 : 0.34) : (isHeavy ? 0.72 : 0.56);
-    ctx.strokeStyle = `rgba(98, 34, 24, ${rimAlpha * 0.72})`;
-    ctx.lineWidth = isHeavy ? 6.2 : 4.2;
-    ctx.beginPath(); ctx.arc(tc.x, tc.y, r, 0, Math.PI * 2); ctx.stroke();
-
-    ctx.strokeStyle = `rgba(${baseHue}, ${rimAlpha})`;
-    ctx.lineWidth = isHeavy ? 2.6 : 1.8;
-    ctx.beginPath(); ctx.arc(tc.x, tc.y, r, 0, Math.PI * 2); ctx.stroke();
-
-    ctx.strokeStyle = `rgba(${glowHue}, ${rimAlpha * (0.68 + urgent * 0.32)})`;
-    ctx.lineWidth = 1.0;
-    ctx.beginPath(); ctx.arc(tc.x, tc.y, r - (isHeavy ? 3.5 : 2.5), 0, Math.PI * 2); ctx.stroke();
-
-    // 4. Delicate painted compass/rune diamond ticks on the exact hitbox perimeter
-    if (!outlineOnly || isHeavy) {
-      const tickCount = isHeavy ? 8 : 4;
-      const rotOff = isHeavy ? state.combatClock * 0.55 : 0;
-      for (let i = 0; i < tickCount; i++) {
-        const a = rotOff + (i / tickCount) * Math.PI * 2;
-        const tx = tc.x + Math.cos(a) * r;
-        const ty = tc.y + Math.sin(a) * r;
-        ctx.save();
-        ctx.translate(tx, ty);
-        ctx.rotate(a);
-        const s = isHeavy && i % 2 === 0 ? 5.2 : 3.6;
-        ctx.fillStyle = `rgba(${glowHue}, ${0.72 + urgent * 0.25})`;
-        ctx.strokeStyle = `rgba(116, 36, 24, ${rimAlpha * 0.85})`;
-        ctx.lineWidth = 1.0;
-        ctx.beginPath();
-        ctx.moveTo(s, 0); ctx.lineTo(0, s * 0.6); ctx.lineTo(-s, 0); ctx.lineTo(0, -s * 0.6);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.restore();
-      }
+    // Orbiting tiny ember wisps along the exact hitbox boundary
+    const wisps = isHeavy ? 8 : 4;
+    for (let i = 0; i < wisps; i++) {
+      const a = -rot * 1.4 + (i / wisps) * Math.PI * 2;
+      const wx = tc.x + Math.cos(a) * r;
+      const wy = tc.y + Math.sin(a) * r;
+      const wr = (isHeavy ? 4.5 : 3.2) + urgent * 1.6;
+      const wg = ctx.createRadialGradient(wx, wy, 0.5, wx, wy, wr * 2.2);
+      wg.addColorStop(0, "rgba(255, 248, 216, 0.92)");
+      wg.addColorStop(0.5, "rgba(255, 148, 68, 0.55)");
+      wg.addColorStop(1, "rgba(255, 110, 48, 0)");
+      ctx.fillStyle = wg;
+      ctx.beginPath(); ctx.arc(wx, wy, wr * 2.2, 0, Math.PI * 2); ctx.fill();
     }
+    ctx.restore();
     ctx.restore();
   }
 
@@ -3250,13 +3250,7 @@
     const inTelegraphView = e.telegraph > 0 && isInView(tc.x, tc.y, tRad + 24);
     if (!inBodyView && !inTelegraphView) return;
     const isBoss = e.type === "giant_slime";
-    // 0R-A: Painted watercolor danger telegraph strictly matching foot-U circular hitbox (rx = ry = telegraphRadius)
-    if (e.telegraph > 0) {
-      const maxT = e.telegraphMax || 0.36;
-      const prog = Math.min(1, Math.max(0, 1 - e.telegraph / maxT));
-      const isHeavy = isBoss && e.attackKind === "heavy";
-      drawPaintedTelegraph(tc, tRad, prog, isHeavy, false);
-    }
+    // 0R-A: Telegraph is now drawn strictly on the ground layer below entities
     if (!inBodyView) return;
     ctx.save();
     if (e.type === "dew_wisp") {
@@ -3622,6 +3616,19 @@
       ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.48, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
 
+    // 0R-A: Draw ground-lit ember telegraph UNDER all sprites (never cuts over faces!)
+    for (const e of state.enemies) {
+      if (e.dead || e.telegraph <= 0) continue;
+      const tc = getTelegraphCenter(e);
+      const r = e.telegraphRadius || 52;
+      if (!isInView(tc.x, tc.y, r + 28)) continue;
+      const isBoss = e.type === "giant_slime";
+      const isHeavy = isBoss && e.attackKind === "heavy";
+      const maxT = e.telegraphMax || 0.36;
+      const prog = Math.min(1, Math.max(0, 1 - e.telegraph / maxT));
+      drawPaintedTelegraph(tc, r, prog, isHeavy);
+    }
+
     const drawList = [];
     PROPS.forEach((p, i) => drawList.push({ y: p.y, id: i, fn: () => drawProp(p) }));
     if (USE_TERRACE) {
@@ -3689,18 +3696,7 @@
     }
     if (!hazeDrawn) drawAerialHaze();
 
-    // R3-03 & 0R-A: Subtle painted outer rim re-stroke above crowded enemy bodies so boss rings stay readable
-    for (const e of state.enemies) {
-      if (e.dead || e.telegraph <= 0) continue;
-      const tc = getTelegraphCenter(e);
-      const r = e.telegraphRadius || 52;
-      if (!isInView(tc.x, tc.y, r + 24)) continue;
-      const isBoss = e.type === "giant_slime";
-      const isHeavy = isBoss && e.attackKind === "heavy";
-      const maxT = e.telegraphMax || 0.36;
-      const prog = Math.min(1, Math.max(0, 1 - e.telegraph / maxT));
-      drawPaintedTelegraph(tc, r, prog, isHeavy, true);
-    }
+    // (Removed top-layer red ring overlay that cut across enemy & player faces)
 
     for (const s of state.slashes) {
       const a = 1 - s.t / s.maxT;
