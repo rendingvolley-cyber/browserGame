@@ -42,7 +42,7 @@
 <canvas id="c" width="1920" height="1080"></canvas>
 <div class="hud">
   <h1>A少女 多関節2Dリグ試作（2-Bone IK）</h1>
-  <div>[A/D] 移動　[1 / Space / Click] 斬撃　[R] 敵リセット</div>
+  <div>[A/D・左スティック/十字] 移動　[1/Space/Click/A・X] 斬撃　[R/Y] 敵リセット</div>
   <div class="metrics" id="metrics">起動中…</div>
 </div>
 <div class="controls">
@@ -111,6 +111,37 @@
   const enemy = { x: 566, y: GROUND_Y, r: 26, hp: 100, maxHp: 100, hitFlash: 0, recoil: 0, dead: false };
   const log = [];
   let tick = 0;
+  let padPrevSlash = false, padPrevReset = false, padPrevBones = false;
+  let padConnectedName = "";
+
+  function pollGamepad() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const gp = Array.from(pads || []).find(Boolean);
+    if (!gp) {
+      padConnectedName = "";
+      return { dir: 0 };
+    }
+    padConnectedName = gp.id.slice(0, 20);
+    const dead = 0.2;
+    let lx = Math.abs(gp.axes[0] || 0) > dead ? gp.axes[0] : 0;
+    if (gp.buttons[14]?.pressed) lx = -1;
+    if (gp.buttons[15]?.pressed) lx = 1;
+    const dir = lx < -0.2 ? -1 : (lx > 0.2 ? 1 : 0);
+
+    const slashNow = Boolean(gp.buttons[0]?.pressed || gp.buttons[2]?.pressed || gp.buttons[5]?.pressed);
+    if (slashNow && !padPrevSlash) startSlash();
+    padPrevSlash = slashNow;
+
+    const resetNow = Boolean(gp.buttons[3]?.pressed || gp.buttons[9]?.pressed);
+    if (resetNow && !padPrevReset) resetEnemy();
+    padPrevReset = resetNow;
+
+    const bonesNow = Boolean(gp.buttons[8]?.pressed);
+    if (bonesNow && !padPrevBones) chkBones.checked = !chkBones.checked;
+    padPrevBones = bonesNow;
+
+    return { dir };
+  }
 
   function resetEnemy() {
     enemy.hp = enemy.maxHp; enemy.dead = false; enemy.hitFlash = 0; enemy.recoil = 0;
@@ -162,8 +193,10 @@
 
   function update(dt) {
     tick++;
-    // Movement driven strictly by keyboard input, clamped by visible stone walls
-    const dir = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
+    // Movement driven strictly by keyboard or gamepad, clamped by visible stone walls
+    const gpState = pollGamepad();
+    const kbDir = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
+    const dir = gpState.dir || kbDir;
     const prevX = hero.x;
     if (dir !== 0 && !hero.slashActive) {
       hero.facing = dir;
@@ -277,6 +310,7 @@
       `最大支持足滑り: <span class="${hero.maxSlipPx <= 2 ? "ok" : "warn"}">${hero.maxSlipPx.toFixed(2)} px</span> (基準 ≤ 2.0px)`,
       `足状態: L=${f0Slip} / R=${f1Slip}`,
       `敵HP: ${enemy.hp}/${enemy.maxHp} | 斬撃: ${hero.slashActive ? hero.slashT.toFixed(2) + "s" : "待機"}`,
+      `パッド: ${padConnectedName ? `<span class="ok">接続済 (${padConnectedName})</span>` : "未接続（どれかボタン押下）"}`,
     ].join("<br>");
   }
 
