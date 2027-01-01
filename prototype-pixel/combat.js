@@ -397,9 +397,10 @@ export class PixelCombat {
   }
 
   applySnapshot(s) {
-    // Seamless v1 -> v2 migration
+    // Seamless v1 -> v2 migration + auto-migrate old single-screen saves into seamless mossvale_valley
     this.revision = s.revision || 0;
-    this.areaId = AREAS[s.areaId] ? s.areaId : "heron_mill";
+    const isLegacyRoom = s.areaId === "heron_mill" || s.areaId === "canal_ridge" || s.areaId === "sluice_gate";
+    this.areaId = AREAS[s.areaId] && !isLegacyRoom ? s.areaId : "mossvale_valley";
     this.questStage = s.questStage || "intro";
     this.route = s.route === "ridge" ? "ridge" : "canal";
     this.relics = Array.isArray(s.relics) ? s.relics : [];
@@ -415,16 +416,19 @@ export class PixelCombat {
     this.capeIdx = (s.capeIdx ?? 0) % CAPES.length;
     this.defeatedIds = new Set(Array.isArray(s.defeatedIds) ? s.defeatedIds : []);
     this.cooldowns = { spin: s.cooldowns?.spin ?? 0, thrust: s.cooldowns?.thrust ?? 0, dodge: s.cooldowns?.dodge ?? 0 };
-    this.projectiles = Array.isArray(s.projectiles) ? s.projectiles.map(p => ({ ...p })) : [];
-    this.drops = Array.isArray(s.drops) ? s.drops.map(d => ({ ...d })) : [];
-    this.echoes = Array.isArray(s.echoes) ? s.echoes.map(e => ({ ...e })) : [];
+    this.projectiles = isLegacyRoom ? [] : (Array.isArray(s.projectiles) ? s.projectiles.map(p => ({ ...p })) : []);
+    this.drops = isLegacyRoom ? [] : (Array.isArray(s.drops) ? s.drops.map(d => ({ ...d })) : []);
+    this.echoes = isLegacyRoom ? [] : (Array.isArray(s.echoes) ? s.echoes.map(e => ({ ...e })) : []);
     this.applyCapeVisual();
-    if (Array.isArray(s.p)) {
+    if (!isLegacyRoom && Array.isArray(s.p)) {
       const c = this.w.ground.cell(s.p, 0.85);
+      if (c >= 0) this.w.p = this.w.ground.pos(c);
+    } else {
+      const c = this.w.ground.cell(AREAS.mossvale_valley.spawn, 0.85);
       if (c >= 0) this.w.p = this.w.ground.pos(c);
     }
     if (typeof s.dir === "number") this.w.dir = s.dir;
-    return Array.isArray(s.enemies) && s.enemies.length ? s.enemies.map(e => ({ ...e })) : null;
+    return !isLegacyRoom && Array.isArray(s.enemies) && s.enemies.length ? s.enemies.map(e => ({ ...e })) : null;
   }
 
   loadSave() {

@@ -160,7 +160,7 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=seamless2';
 import { CharacterRoster } from './character-composer.js';
 
 const view = document.getElementById('view');
@@ -228,7 +228,7 @@ function peekSavedAreaId() {
   for (const k of [SAVE_KEY, BACKUP_KEY]) {
     try {
       const s = JSON.parse(localStorage.getItem(k) || 'null');
-      if (s && (s.schemaVersion === 1 || s.schemaVersion === 2) && AREAS[s.areaId]) return s.areaId;
+      if (s && (s.schemaVersion === 1 || s.schemaVersion === 2) && s.areaId === 'mossvale_valley') return 'mossvale_valley';
     } catch {}
   }
   return 'mossvale_valley';
