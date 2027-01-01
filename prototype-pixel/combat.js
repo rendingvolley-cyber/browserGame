@@ -53,15 +53,15 @@ export const AREAS = {
 };
 
 export const WEAPONS = [
+  { id: "fox_frost", name: "白狐の氷剣", atk: 4, reachM: 0.15, core: "#f6fcff", edge: "#58dcff", spin: "#b8f6ff", spark: "#a8f0ff", blade: "#e8f8ff", bladeOut: "#2a567a" },
   { id: "iron", name: "鉄剣", atk: 0, reachM: 0.0, core: "#fff8d6", edge: "#ffd25a", spin: "#9efae6", spark: "#ffe88a", blade: "#e8f2ff", bladeOut: "#4c5a6c" },
-  { id: "frost", name: "蒼氷剣", atk: 8, reachM: 0.25, core: "#f0fcff", edge: "#58d4ff", spin: "#7ef0ff", spark: "#9cf2ff", blade: "#d6f6ff", bladeOut: "#2a5d7c" },
   { id: "gold", name: "黄金大剣", atk: 16, reachM: 0.45, core: "#fffef0", edge: "#ffaa2b", spin: "#ffe46a", spark: "#ffd64a", blade: "#fff0a8", bladeOut: "#7a4d12" },
 ];
 
 export const CAPES = [
+  { id: "ice", name: "氷狐マント", tint: [0.68, 0.94, 1.24] },
   { id: "crimson", name: "紅マント", tint: null },
   { id: "moss", name: "森マント", tint: [0.34, 1.05, 0.52] },
-  { id: "cobalt", name: "蒼マント", tint: [0.32, 0.68, 1.24] },
 ];
 
 export const RELICS = {
@@ -158,7 +158,7 @@ export class PixelCombat {
     this.baseSitSheet = walker.seats;
     this.walkMask = buildCapeMask(walker.sheet);
     this.sitMask = buildCapeMask(walker.seats);
-    this.capeCache = { walk: new Map([["crimson", walker.sheet]]), sit: new Map([["crimson", walker.seats]]) };
+    this.capeCache = { walk: new Map([["base", walker.sheet]]), sit: new Map([["base", walker.seats]]) };
     this.showPopups = false;
     this.showWalkGrid = false;
     this.walkGoal = null;
@@ -197,7 +197,7 @@ export class PixelCombat {
     this.relics = [];
     this.activeRelic = null;
     this.upgrades = { reach: false, hp: false };
-    this.lastSummary = "モスヴェール谷で出発準備";
+    this.lastSummary = "大苔を倒し、水門へ手紙を届ける";
     this.rngState = 20270101;
     this.hp = 100; this.maxHp = 100; this.xp = 0; this.nextXp = 80; this.lv = 1; this.atk = 24; this.gold = 0;
     this.kills = 0; this.weaponIdx = 0; this.capeIdx = 0;
@@ -253,7 +253,7 @@ export class PixelCombat {
   swapBaseSheets(walkBmp, sitBmp) {
     this.baseWalkSheet = walkBmp; this.baseSitSheet = sitBmp;
     this.walkMask = buildCapeMask(walkBmp); this.sitMask = buildCapeMask(sitBmp);
-    this.capeCache = { walk: new Map([["crimson", walkBmp]]), sit: new Map([["crimson", sitBmp]]) };
+    this.capeCache = { walk: new Map([["base", walkBmp]]), sit: new Map([["base", sitBmp]]) };
     this.applyCapeVisual();
     const [hu, hv] = this.w.px(this.w.p);
     this.spawnSparks(hu, hv - 16, 8, "#fff2b0");
@@ -262,8 +262,8 @@ export class PixelCombat {
   applyCapeVisual() {
     const cp = this.cape;
     if (!this.capeCache.walk.has(cp.id)) {
-      this.capeCache.walk.set(cp.id, applyPaletteWithMask(this.baseWalkSheet, this.walkMask, cp.tint));
-      this.capeCache.sit.set(cp.id, applyPaletteWithMask(this.baseSitSheet, this.sitMask, cp.tint));
+      this.capeCache.walk.set(cp.id, cp.tint ? applyPaletteWithMask(this.baseWalkSheet, this.walkMask, cp.tint) : this.baseWalkSheet);
+      this.capeCache.sit.set(cp.id, cp.tint ? applyPaletteWithMask(this.baseSitSheet, this.sitMask, cp.tint) : this.baseSitSheet);
     }
     this.w.sheet = this.capeCache.walk.get(cp.id);
     this.w.seats = this.capeCache.sit.get(cp.id);

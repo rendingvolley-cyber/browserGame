@@ -84,6 +84,17 @@
     background: #f4cc72; color: #2a1d26; border: 0; border-radius: 6px; padding: 5px 14px;
     font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; margin: 0 4px;
   }
+  @media (min-width: 1600px) {
+    .hud-tl { padding: 6px 12px; gap: 9px; font-size: 13px; }
+    .hud-tl .bar { width: 108px; height: 8px; }
+    .xp-bar { width: 108px; height: 3px; }
+    .hud-gold, .pip-wrap { font-size: 12px; }
+    .obj-chip { top: 48px; font-size: 12px; padding: 3px 10px; }
+    .menu-btn { font-size: 13px; padding: 6px 12px; }
+    .compass { font-size: 13px; padding: 4px 11px; }
+    .toast { font-size: 13px; bottom: 42px; }
+    .keys { font-size: 13px; padding: 4px 15px; }
+  }
   .toast {
     position: fixed; bottom: 36px; left: 50%; transform: translateX(-50%);
     background: rgba(24, 16, 28, 0.88); border: 1px solid rgba(255, 226, 170, 0.42);
@@ -176,7 +187,7 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=v3';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=holo1';
 import { CharacterRoster } from './character-composer.js?v=v3';
 
 const view = document.getElementById('view');
@@ -294,7 +305,7 @@ function syncPauseUI() {
   document.getElementById('pause-overlay').classList.toggle('open', open);
   if (open) {
     document.getElementById('pause-reason').textContent = combat.pauseReason || 'ポーズ中';
-    document.getElementById('pause-summary').textContent = `前回: ${combat.lastSummary}`;
+    document.getElementById('pause-summary').textContent = `目標: ${combat.objectiveText}`;
   }
 }
 function triggerPause(flag, reason = 'ポーズ中') {
@@ -518,8 +529,8 @@ function updateHud() {
       const cx = bx + bw / 2, cy = by + bh / 2;
       const sx = (tu - cx) / (bw / 2), sy = (tv - cy) / (bh / 2);
       const m = Math.max(Math.abs(sx), Math.abs(sy)) || 1;
-      const px = Math.round(((sx / m) * 0.44 + 0.5) * innerWidth);
-      const py = Math.round(((sy / m) * 0.40 + 0.5) * innerHeight);
+      const px = Math.round(((sx / m) * 0.47 + 0.5) * innerWidth);
+      const py = Math.round(((sy / m) * 0.42 + 0.5) * innerHeight);
       const arrow = Math.abs(sx) > Math.abs(sy) ? (sx > 0 ? '▶' : '◀') : (sy > 0 ? '▼' : '▲');
       cp.textContent = `${arrow} ${tgt.label}`;
       cp.style.left = `${Math.max(54, Math.min(innerWidth - 54, px))}px`;
