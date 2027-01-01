@@ -91,7 +91,11 @@
     logsB: ASSET_ROOT + "batch9/logs_b.webp",
     playerDoll: ASSET_ROOT + "batch9/player_doll_v2_b.webp",
     playerNbA: ASSET_ROOT + "batch13_hero_nb/player_nb_a.webp",
+    playerNbAWalk: ASSET_ROOT + "batch13_hero_nb/player_nb_a_walk.webp",
+    playerNbASlash: ASSET_ROOT + "batch13_hero_nb/player_nb_a_slash.webp",
     playerNbB: ASSET_ROOT + "batch13_hero_nb/player_nb_b.webp",
+    playerNbBWalk: ASSET_ROOT + "batch13_hero_nb/player_nb_b_walk.webp",
+    playerNbBSlash: ASSET_ROOT + "batch13_hero_nb/player_nb_b_slash.webp",
     mielDoll: ASSET_ROOT + "batch13_hero_nb/companion_miel_nb.webp",
   };
 

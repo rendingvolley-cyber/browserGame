@@ -1,6 +1,16 @@
 // MOSSVALE 2.5D Watercolor + Y-Sorted Vertical Slice (Astra Spec 1.0 compliant)
 (function () {
-  const { WORLD_W, WORLD_H, BRIDGE, PROPS, LANTERNS, riverCenterX, riverHalfW, loadAll, bakeTerrain, createPaperCanvas } = window.SCENE;
+  const USE_TERRACE = Boolean(window.TERRACE_WORLD) && !/(?:^|[?&])legacy=1(?:&|$)/i.test(String(window.location?.search || ""));
+  const TW = USE_TERRACE ? window.TERRACE_WORLD : null;
+  const WORLD_W = USE_TERRACE ? TW.WORLD_W : window.SCENE.WORLD_W;
+  const WORLD_H = USE_TERRACE ? TW.WORLD_H : window.SCENE.WORLD_H;
+  const BRIDGE = USE_TERRACE ? TW.WEST_BRIDGE : window.SCENE.BRIDGE;
+  const PROPS = USE_TERRACE ? TW.PROPS : window.SCENE.PROPS;
+  const LANTERNS = USE_TERRACE ? [] : window.SCENE.LANTERNS;
+  const riverCenterX = USE_TERRACE ? TW.westBrookCenterX : window.SCENE.riverCenterX;
+  const riverHalfW = USE_TERRACE ? (() => 28) : window.SCENE.riverHalfW;
+  const loadAll = USE_TERRACE ? TW.loadAll : window.SCENE.loadAll;
+  const { bakeTerrain, createPaperCanvas } = window.SCENE;
 
   // Common 16:9 World Viewport Contract (Astra §2)
   const VIEW_W = 1280;
@@ -86,8 +96,18 @@
   ];
 
   const HERO_VARIANTS = {
-    a: { id: "a", label: "A少女", assetKey: "playerNbA", h: 94, anchorY: 0.9688 },
-    b: { id: "b", label: "B少年", assetKey: "playerNbB", h: 94, anchorY: 0.9688 },
+    a: {
+      id: "a", label: "A少女", assetKey: "playerNbA",
+      walkKeys: ["playerNbAWalk"],
+      slashKey: "playerNbASlash",
+      h: 94, anchorY: 0.9688,
+    },
+    b: {
+      id: "b", label: "B少年", assetKey: "playerNbB",
+      walkKeys: ["playerNbBWalk"],
+      slashKey: "playerNbBSlash",
+      h: 94, anchorY: 0.9688,
+    },
     old: { id: "old", label: "旧", assetKey: "playerDoll", h: 82, anchorY: 0.9688 },
   };
 
@@ -109,11 +129,12 @@
     { tier: 3, name: "苔石の大剣", atkBonus: 24, copper: 8, jelly: 0, herbs: 5, gold: 420 },
   ];
 
-  const SIGNPOST = { x: 716, y: 604, radius: 84 };
-  const CHESTS = [
+  const SIGNPOST = USE_TERRACE ? TW.SIGNPOST : { x: 716, y: 604, radius: 84 };
+  const CHESTS = USE_TERRACE ? TW.CHESTS : [
     { id: "windmill_chest_1", name: "古い宝箱", x: 1354, y: 526, radius: 84 },
   ];
-  const GATE_PREVIEW = { x: 1628, y: 560, radius: 84 };
+  const GATE_PREVIEW = USE_TERRACE ? TW.GATE_PREVIEW : { x: 1628, y: 560, radius: 84 };
+  const WORKSHOP_POS = USE_TERRACE ? TW.WORKSHOP_POS : { x: 520, y: 520, radius: 90 };
 
   function defaultQuests() {
     return [
@@ -149,9 +170,9 @@
     shake: 0,
     bladeAngle: 0,
     logOpen: true,
-    cam: { x: 696, y: 644 }, // Start cleanly on (player.x, player.y - 24)
+    cam: USE_TERRACE ? { x: TW.SPAWN.x, y: TW.SPAWN.y } : { x: 696, y: 644 },
     player: {
-      x: 696, y: 668,
+      x: USE_TERRACE ? TW.SPAWN.x : 696, y: USE_TERRACE ? TW.SPAWN.y : 668,
       dir: "e", facing: "se", walkTime: 0, moving: false,
       lv: 1, xp: 0, nextXp: 140,
       hp: 128, maxHp: 128, mp: 60, maxMp: 60,
@@ -167,7 +188,7 @@
     },
     companion: {
       name: "ミエル", title: "ミエル・風の運び手", lv: 1,
-      x: 626, y: 618, dir: "se", joined: false, moving: false, walkTime: 0,
+      x: USE_TERRACE ? TW.MIEL_HOME.x : 626, y: USE_TERRACE ? TW.MIEL_HOME.y : 618, dir: "se", joined: false, moving: false, walkTime: 0,
       attackCd: 0, healCd: 0, manualHealCd: 0, bob: 0,
     },
     enemies: [],
@@ -818,22 +839,41 @@
   }
 
   function initWorldEntities() {
-    state.enemies = [
-      spawnEnemy("moss_slime", 1148, 694, "enemy_0"),
-      spawnEnemy("moss_slime", 1266, 616, "enemy_1"),
-      spawnEnemy("moss_slime", 1364, 728, "enemy_2"),
-      spawnEnemy("dew_wisp",   1436, 578, "enemy_3"),
-      spawnEnemy("moss_slime", 1292, 834, "enemy_4"),
-      spawnEnemy("dew_wisp",   1526, 772, "enemy_5"),
-      spawnEnemy("giant_slime", 1240, 505, "enemy_6"),
-    ];
-    state.gatherNodes = [
-      { id: "h1", kind: "herb", name: "川辺の露草", x: 742, y: 748, active: true, respawn: 0 },
-      { id: "h2", kind: "herb", name: "川辺の露草", x: 1094, y: 556, active: true, respawn: 0 },
-      { id: "h3", kind: "herb", name: "川辺の露草", x: 1054, y: 786, active: true, respawn: 0 },
-      { id: "o1", kind: "ore",  name: "銅鉱脈",     x: 1126, y: 516, active: true, respawn: 0 },
-      { id: "o2", kind: "ore",  name: "銅鉱脈",     x: 1472, y: 632, active: true, respawn: 0 },
-    ];
+    if (USE_TERRACE) {
+      state.enemies = [
+        spawnEnemy("moss_slime", 1568, 1344, "enemy_0"),
+        spawnEnemy("moss_slime", 1664, 1304, "enemy_1"),
+        spawnEnemy("moss_slime", 1848, 1318, "enemy_2"),
+        spawnEnemy("dew_wisp",   1928, 1286, "enemy_3"),
+        spawnEnemy("moss_slime", 2046, 1342, "enemy_4"),
+        spawnEnemy("dew_wisp",   2116, 1296, "enemy_5"),
+        spawnEnemy("giant_slime", 1978, 1326, "enemy_6"),
+      ];
+      state.gatherNodes = [
+        { id: "h1", kind: "herb", name: "川辺の露草", x: 794, y: 1510, active: true, respawn: 0 },
+        { id: "h2", kind: "herb", name: "川辺の露草", x: 1272, y: 1418, active: true, respawn: 0 },
+        { id: "h3", kind: "herb", name: "川辺の露草", x: 1624, y: 1396, active: true, respawn: 0 },
+        { id: "o1", kind: "ore",  name: "銅鉱脈",     x: 1682, y: 1196, active: true, respawn: 0 },
+        { id: "o2", kind: "ore",  name: "銅鉱脈",     x: 2106, y: 1226, active: true, respawn: 0 },
+      ];
+    } else {
+      state.enemies = [
+        spawnEnemy("moss_slime", 1148, 694, "enemy_0"),
+        spawnEnemy("moss_slime", 1266, 616, "enemy_1"),
+        spawnEnemy("moss_slime", 1364, 728, "enemy_2"),
+        spawnEnemy("dew_wisp",   1436, 578, "enemy_3"),
+        spawnEnemy("moss_slime", 1292, 834, "enemy_4"),
+        spawnEnemy("dew_wisp",   1526, 772, "enemy_5"),
+        spawnEnemy("giant_slime", 1240, 505, "enemy_6"),
+      ];
+      state.gatherNodes = [
+        { id: "h1", kind: "herb", name: "川辺の露草", x: 742, y: 748, active: true, respawn: 0 },
+        { id: "h2", kind: "herb", name: "川辺の露草", x: 1094, y: 556, active: true, respawn: 0 },
+        { id: "h3", kind: "herb", name: "川辺の露草", x: 1054, y: 786, active: true, respawn: 0 },
+        { id: "o1", kind: "ore",  name: "銅鉱脈",     x: 1126, y: 516, active: true, respawn: 0 },
+        { id: "o2", kind: "ore",  name: "銅鉱脈",     x: 1472, y: 632, active: true, respawn: 0 },
+      ];
+    }
     state.motes = [];
     for (let i = 0; i < 44; i++) {
       state.motes.push({
@@ -951,10 +991,12 @@
   }
 
   function onBridge(x, y) {
+    if (USE_TERRACE) return TW.onBridge(x, y);
     return x >= BRIDGE.xLeft - 4 && x <= BRIDGE.xRight + 4 && y >= BRIDGE.yTop + 20 && y <= BRIDGE.yBottom - 16;
   }
 
   function isBlocked(x, y, radius = 16) {
+    if (USE_TERRACE) return TW.isBlocked(x, y, radius);
     if (x < 90 || x > WORLD_W - 90 || y < 120 || y > WORLD_H - 90) return true;
     if (!onBridge(x, y)) {
       const rc = riverCenterX(y), rw = riverHalfW(y);
@@ -976,6 +1018,13 @@
   }
 
   function clampCam(x, y) {
+    if (USE_TERRACE) {
+      const b = TW.VIEW_BOUNDS;
+      return {
+        x: Math.max(b.xMin + HALF_W, Math.min(b.xMax - HALF_W, x)),
+        y: Math.max(b.yMin + HALF_H, Math.min(b.yMax - HALF_H, y)),
+      };
+    }
     const cx = WORLD_W <= VIEW_W ? WORLD_W / 2 : Math.max(HALF_W, Math.min(WORLD_W - HALF_W, x));
     const cy = WORLD_H <= VIEW_H ? WORLD_H / 2 : Math.max(HALF_H, Math.min(WORLD_H - HALF_H, y));
     return { x: cx, y: cy };
@@ -2399,7 +2448,7 @@
       if (isBoss) e.heavyCd = Math.max(0, e.heavyCd - dt);
 
       const d = Math.hypot(p.x - e.x, p.y - e.y);
-      const inBridgeSafeZone = onBridge(p.x, p.y) || p.x < BRIDGE.xRight + 24;
+      const inBridgeSafeZone = USE_TERRACE ? TW.isSafeZone(p.x, p.y) : (onBridge(p.x, p.y) || p.x < BRIDGE.xRight + 24);
       const canStartAggro = !inBridgeSafeZone || e.hp < e.maxHp;
       const bossTrailEntered = !isBoss || e.hp < e.maxHp || (p.y < 575 && d < 210);
       if (e.telegraph > 0) {
@@ -2534,8 +2583,8 @@
         bestD = dGate;
       }
     }
-    const dHut = Math.hypot(520 - p.x, 520 - p.y);
-    if (p.downTimer <= 0 && dHut <= 90 && (c.joined || !best || dHut < bestD)) {
+    const dHut = Math.hypot(WORKSHOP_POS.x - p.x, WORKSHOP_POS.y - p.y);
+    if (p.downTimer <= 0 && dHut <= (WORKSHOP_POS.radius || 90) && (c.joined || !best || dHut < bestD)) {
       best = { type: "workshop", label: "[F] 小屋の工房を使う" };
       bestD = dHut;
     }
@@ -2899,9 +2948,20 @@
     ctx.save(); ctx.globalAlpha = alpha; ctx.translate(p.x, p.y);
     if (p.sway) ctx.transform(1, 0, Math.sin(state.combatClock * 1.15 + p.x * 0.015) * 0.018 * p.sway, 1, 0, 0);
     ctx.drawImage(img, -dw * 0.5, -dh * p.anchorY, dw, dh);
-    if (p.type === "windmill" && assets.blades) {
-      ctx.save(); ctx.translate(2, -dh * 0.62); ctx.rotate(state.bladeAngle);
-      const bs = dh * 0.90; ctx.drawImage(assets.blades, -bs * 0.5, -bs * 0.5, bs, bs); ctx.restore();
+    if (p.type === "collection_tower" || p.type === "windmill") {
+      const sailImg = USE_TERRACE ? assets.terraceWindmillSailWhite : assets.blades;
+      if (sailImg) {
+        ctx.save(); ctx.translate(2, -dh * 0.62); ctx.rotate(state.bladeAngle);
+        const bs = p.type === "collection_tower" ? 316 : dh * 0.90;
+        ctx.drawImage(sailImg, -bs * 0.5, -bs * 0.5, bs, bs); ctx.restore();
+      }
+    }
+    if (p.label) {
+      ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
+      const tw = ctx.measureText(p.label).width + 12;
+      ctx.fillStyle = "rgba(251, 246, 234, 0.90)"; ctx.strokeStyle = "#342921"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.roundRect(-tw * 0.5, -dh - 18, tw, 17, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#342921"; ctx.fillText(p.label, 0, -dh - 6);
     }
     ctx.restore();
   }
@@ -2916,18 +2976,33 @@
   function drawPlayer() {
     const p = state.player;
     const heroDef = HERO_VARIANTS[state.heroVariant] || HERO_VARIANTS.a;
-    const doll = assets[heroDef.assetKey] || assets.playerNbA || assets.playerNbB || assets.playerDoll;
+    // Dynamic pose selection: slash -> walk stride cycle -> idle!
+    let doll = null;
+    let isSlashPose = false;
+    if (p.attackAnim > 0.12 && heroDef.slashKey && assets[heroDef.slashKey]) {
+      doll = assets[heroDef.slashKey];
+      isSlashPose = true;
+    } else if (p.moving && heroDef.walkKeys) {
+      const availWalks = heroDef.walkKeys.map(k => assets[k]).filter(Boolean);
+      if (availWalks.length >= 2) {
+        doll = availWalks[Math.floor(p.walkTime * 1.15) % availWalks.length];
+      } else if (availWalks.length === 1) {
+        doll = Math.sin(p.walkTime * Math.PI) >= 0 ? availWalks[0] : (assets[heroDef.assetKey] || availWalks[0]);
+      }
+    }
+    if (!doll) doll = assets[heroDef.assetKey] || assets.playerNbA || assets.playerNbB || assets.playerDoll;
     ctx.save();
-    drawGroundContactShadow(p.x, p.y - 1, 17, 6, 0.24, 0.44);
+    drawGroundContactShadow(p.x, p.y - 1, 18, 6.2, 0.24, 0.44);
 
     if (doll) {
       const h = (doll === assets.playerDoll) ? 82 : heroDef.h;
       const scale = h / doll.height, dw = doll.width * scale;
       const flip = p.dir === "e" || (p.dir !== "w" && p.facing.includes("e"));
       const breathPhase = state.combatClock * 2.4;
-      const bob = p.moving ? Math.abs(Math.sin(p.walkTime * Math.PI)) * 3.0 : Math.sin(breathPhase) * 0.9;
-      const tilt = p.moving ? Math.sin(p.walkTime * Math.PI) * 0.055 : 0;
-      const sy = p.moving ? 1 + Math.cos(p.walkTime * Math.PI * 2) * 0.025 : 1 + Math.sin(breathPhase) * 0.014;
+      const hasRealWalk = Boolean(heroDef.walkKeys && heroDef.walkKeys.some(k => assets[k]));
+      const bob = p.moving ? Math.abs(Math.sin(p.walkTime * Math.PI)) * (hasRealWalk ? 2.4 : 3.0) : Math.sin(breathPhase) * 0.9;
+      const tilt = p.moving ? Math.sin(p.walkTime * Math.PI) * (hasRealWalk ? 0.025 : 0.055) : 0;
+      const sy = p.moving ? 1 + Math.cos(p.walkTime * Math.PI * 2) * (hasRealWalk ? 0.015 : 0.025) : 1 + Math.sin(breathPhase) * 0.014;
       const sx = 1 / Math.sqrt(sy);
 
       ctx.translate(p.x, p.y - bob);
@@ -2938,7 +3013,8 @@
         ctx.globalAlpha = 0.65;
       }
       if (flip) ctx.scale(-1, 1);
-      ctx.rotate(tilt + (p.attackAnim > 0 ? p.attackAnim * 0.45 : 0));
+      // When using a dedicated hand-drawn slash pose, keep subtle recoil instead of extreme tipping!
+      ctx.rotate(tilt + (p.attackAnim > 0 ? p.attackAnim * (isSlashPose ? -0.10 : 0.45) : 0));
       ctx.scale(sx, sy);
       if (p.hurtFlash > 0) ctx.filter = "brightness(1.5)";
       ctx.drawImage(doll, -dw * 0.5, -h * heroDef.anchorY, dw, h);
@@ -3349,10 +3425,53 @@
     ctx.save();
     ctx.translate(ox, oy);
 
-    // 512U padded terrain tiles with LRU cache (seam-free 1:1 match with baked terrain)
-    terrainTiles.drawVisible(ctx, -ox - 2, -oy - 2, VIEW_W + 4, VIEW_H + 4);
-    drawAnimatedRiver();
-    drawBridgeUnderAndDeck();
+    if (USE_TERRACE) {
+      // L1: Integrated hand-painted watercolor plates (F-plaza + feathered East shrine clearing)
+      if (assets.bgMain) {
+        ctx.drawImage(assets.bgMain, TW.MAIN_PLATE.xMin, TW.MAIN_PLATE.yMin, TW.MAIN_PLATE.w, TW.MAIN_PLATE.h);
+      }
+      if (assets.bgEast) {
+        const maskedEast = TW.buildMaskedEast(assets.bgEast);
+        if (maskedEast) ctx.drawImage(maskedEast, TW.EAST_PLATE.xMin, TW.EAST_PLATE.yMin, TW.EAST_PLATE.w, TW.EAST_PLATE.h);
+      }
+      // L2b: Subtle glowing mossy waystone circle at East shrine clearing
+      const pulse = 0.55 + Math.sin(state.combatClock * 2.2) * 0.2;
+      ctx.save();
+      const rg = ctx.createRadialGradient(1960, 1316, 10, 1960, 1316, 78);
+      rg.addColorStop(0, `rgba(130, 224, 212, ${0.22 * pulse})`);
+      rg.addColorStop(0.55, `rgba(214, 244, 196, ${0.12 * pulse})`);
+      rg.addColorStop(1, "rgba(130, 224, 212, 0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.ellipse(1960, 1316, 78, 36, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      // L3: Animated brook shimmer, flume splash & ripples
+      ctx.save();
+      const t = state.combatClock * 8.5;
+      const fl = TW.LANDMARKS.FLUME;
+      ctx.strokeStyle = "rgba(232, 249, 255, 0.72)"; ctx.lineWidth = 2.6; ctx.lineCap = "round";
+      for (let i = 0; i < 3; i++) {
+        const off = ((t + i * 1.35) % 4) / 4;
+        const y0 = fl.splashTopY + off * 40;
+        ctx.beginPath(); ctx.moveTo(fl.x - 4 + i * 4, y0); ctx.lineTo(fl.x - 5 + i * 4, Math.min(fl.splashBotY, y0 + 13)); ctx.stroke();
+      }
+      const sr = 11 + Math.sin(state.combatClock * 5.2) * 3.2;
+      ctx.strokeStyle = "rgba(244, 253, 255, 0.68)"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(fl.x, fl.splashBotY, sr, sr * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "rgba(232, 249, 255, 0.36)"; ctx.lineWidth = 1.4;
+      for (let i = 0; i < 6; i++) {
+        const ph = (state.combatClock * 0.30 + i * 0.17) % 1;
+        const by = 1140 + ph * 470;
+        if (by > BRIDGE.yTop - 6 && by < BRIDGE.yBottom + 6) continue;
+        const bx = TW.westBrookCenterX(by) + Math.sin(i * 2.1) * 7;
+        ctx.beginPath(); ctx.moveTo(bx - 3, by - 7); ctx.quadraticCurveTo(bx + 2, by, bx - 2, by + 8); ctx.stroke();
+      }
+      ctx.restore();
+    } else {
+      // 512U padded terrain tiles with LRU cache (legacy Wind Canal)
+      terrainTiles.drawVisible(ctx, -ox - 2, -oy - 2, VIEW_W + 4, VIEW_H + 4);
+      drawAnimatedRiver();
+      drawBridgeUnderAndDeck();
+    }
 
     for (const r of state.ripples) {
       ctx.save(); ctx.strokeStyle = r.color; ctx.globalAlpha = Math.max(0, r.life / r.maxLife) * 0.7; ctx.lineWidth = 2;
@@ -3361,10 +3480,40 @@
 
     const drawList = [];
     PROPS.forEach((p, i) => drawList.push({ y: p.y, id: i, fn: () => drawProp(p) }));
-    drawList.push({ y: LANTERNS[1].y, id: 8901, fn: () => drawBridgeLantern(LANTERNS[1]) });
-    drawList.push({ y: LANTERNS[2].y, id: 8902, fn: () => drawBridgeLantern(LANTERNS[2]) });
-    drawList.push({ y: BRIDGE.yTop + 19, id: 8999, fn: () => drawBridgeRailing(BRIDGE.yTop + 32, false) });
-    drawList.push({ y: BRIDGE.yBottom - 1, id: 9000, fn: () => drawBridgeRailing(BRIDGE.yBottom - 4, true) });
+    if (USE_TERRACE) {
+      // Wind banner, water flume & bobbing red boat
+      const lm = TW.LANDMARKS;
+      drawList.push({ y: lm.WIND_BANNER.y, id: 8901, fn: () => {
+        const img = assets.terraceSplitFlag;
+        if (!img) return;
+        const h = 156, dw = img.width * (h / img.height);
+        ctx.save(); drawGroundContactShadow(lm.WIND_BANNER.x + 8, lm.WIND_BANNER.y + 2, 18, 6, 0.22, 0.34);
+        ctx.translate(lm.WIND_BANNER.x, lm.WIND_BANNER.y);
+        ctx.transform(1, 0, 0.016 + Math.sin(state.combatClock * 3.2) * 0.015, 1, 0, 0);
+        ctx.drawImage(img, -dw * 0.5, -h * 0.9688, dw, h); ctx.restore();
+      }});
+      drawList.push({ y: lm.FLUME.y, id: 8902, fn: () => {
+        const img = assets.terraceWaterFlume;
+        if (!img) return;
+        const dw = img.width * (lm.FLUME.h / img.height);
+        ctx.drawImage(img, lm.FLUME.x - dw * 0.5, lm.FLUME.y - lm.FLUME.h * 0.9688, dw, lm.FLUME.h);
+      }});
+      drawList.push({ y: lm.BOAT.y, id: 8903, fn: () => {
+        const img = assets.terraceBoatHull;
+        if (!img) return;
+        const bob = Math.sin(state.combatClock * 2.1) * 1.8;
+        const dw = img.width * (lm.BOAT.h / img.height);
+        ctx.save(); ctx.translate(lm.BOAT.x, lm.BOAT.y + bob);
+        ctx.fillStyle = "rgba(28, 48, 56, 0.32)";
+        ctx.beginPath(); ctx.ellipse(2, -8, 40, 12.5, -0.15, 0, Math.PI * 2); ctx.fill();
+        ctx.drawImage(img, -dw * 0.5, -lm.BOAT.h * 0.9688, dw, lm.BOAT.h); ctx.restore();
+      }});
+    } else {
+      drawList.push({ y: LANTERNS[1].y, id: 8901, fn: () => drawBridgeLantern(LANTERNS[1]) });
+      drawList.push({ y: LANTERNS[2].y, id: 8902, fn: () => drawBridgeLantern(LANTERNS[2]) });
+      drawList.push({ y: BRIDGE.yTop + 19, id: 8999, fn: () => drawBridgeRailing(BRIDGE.yTop + 32, false) });
+      drawList.push({ y: BRIDGE.yBottom - 1, id: 9000, fn: () => drawBridgeRailing(BRIDGE.yBottom - 4, true) });
+    }
     state.gatherNodes.forEach((n, i) => { if (n.active) drawList.push({ y: n.y, id: 1000 + i, fn: () => drawGatherNode(n) }); });
     CHESTS.forEach((ch, i) => drawList.push({ y: ch.y, id: 1500 + i, fn: () => drawChest(ch) }));
     drawList.push({ y: GATE_PREVIEW.y, id: 1600, fn: () => drawGatePreview(GATE_PREVIEW) });
@@ -3442,12 +3591,29 @@
     }
     const mode = TIME_MODES[state.timeIdx].id;
     const lampAlpha = mode === "night" ? 0.68 : mode === "dusk" ? 0.44 : 0.14;
-    for (const l of LANTERNS) {
-      const ly = l.y - (l === LANTERNS[1] || l === LANTERNS[2] ? 62 : 0);
-      const r = mode === "night" ? 132 : 84;
-      const g = ctx.createRadialGradient(l.x, ly, 4, l.x, ly, r);
-      g.addColorStop(0, `rgba(255, 224, 140, ${lampAlpha})`); g.addColorStop(0.55, `rgba(248, 178, 86, ${lampAlpha * 0.42})`); g.addColorStop(1, "rgba(248, 178, 86, 0)");
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(l.x, ly, r, 0, Math.PI * 2); ctx.fill();
+    if (USE_TERRACE) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (const p of PROPS) {
+        if (!p.light) continue;
+        const flick = 0.9 + Math.sin(state.combatClock * 4.2 + p.x * 0.1) * 0.1;
+        const ly = p.y + p.light.oy;
+        const boost = mode === "night" ? 1.45 : mode === "dusk" ? 1.25 : 1.0;
+        const g = ctx.createRadialGradient(p.x, ly, 4, p.x, ly, p.light.r * flick * boost);
+        g.addColorStop(0, p.light.color);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(p.x, ly, p.light.r * flick * boost, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    } else {
+      for (const l of LANTERNS) {
+        const ly = l.y - (l === LANTERNS[1] || l === LANTERNS[2] ? 62 : 0);
+        const r = mode === "night" ? 132 : 84;
+        const g = ctx.createRadialGradient(l.x, ly, 4, l.x, ly, r);
+        g.addColorStop(0, `rgba(255, 224, 140, ${lampAlpha})`); g.addColorStop(0.55, `rgba(248, 178, 86, ${lampAlpha * 0.42})`); g.addColorStop(1, "rgba(248, 178, 86, 0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(l.x, ly, r, 0, Math.PI * 2); ctx.fill();
+      }
     }
     for (const f of state.floats) {
       ctx.save(); ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
@@ -3582,28 +3748,52 @@
     ui.loadFill.style.width = `${Math.round(8 + prog * 82)}%`;
   }).then((loaded) => {
     assets = loaded;
-    const terrainDensity = display.compact ? 1.25 : 1.5;
-    ui.loadText.textContent = `高精細な水彩の地面（${terrainDensity}px/U）を紙に染めています…`;
-    terrainCanvas = bakeTerrain(assets, terrainDensity);
-    // NOTE: Future 3840x2160+ map expansion should replace terrainCanvas with a per-tile generator function
-    // passed to TERRAIN_TILES.createManager so full-map offscreen backing memory is avoided.
-    terrainTiles = window.TERRAIN_TILES.createManager(terrainCanvas, WORLD_W, WORLD_H, {
-      density: terrainDensity,
-      maxTiles: display.compact ? 16 : 20,
-    });
-    paperPattern = ctx.createPattern(createPaperCanvas(), "repeat");
-    waterPattern = ctx.createPattern(assets.water, "repeat");
-    bridgeDeckPattern = ctx.createPattern(assets.bridgeWood, "repeat");
-    initVisualCaches();
-    bridgeDeckPattern.setTransform(new DOMMatrix().scale(0.32, 0.32));
-    riverMaskPath = buildRiverPath();
-    initWorldEntities();
+    if (USE_TERRACE) {
+      ui.loadText.textContent = "風継ぎの段丘の水彩背景を展開しています…";
+      paperPattern = ctx.createPattern(createPaperCanvas(), "repeat");
+      fgCanopyCanvas = assets.terraceFgFoliage || null;
+      fgLeafCanvas = null;
+      initVisualCaches();
+      initWorldEntities();
+    } else {
+      const terrainDensity = display.compact ? 1.25 : 1.5;
+      ui.loadText.textContent = `高精細な水彩の地面（${terrainDensity}px/U）を紙に染めています…`;
+      terrainCanvas = bakeTerrain(assets, terrainDensity);
+      terrainTiles = window.TERRAIN_TILES.createManager(terrainCanvas, WORLD_W, WORLD_H, {
+        density: terrainDensity,
+        maxTiles: display.compact ? 16 : 20,
+      });
+      paperPattern = ctx.createPattern(createPaperCanvas(), "repeat");
+      waterPattern = ctx.createPattern(assets.water, "repeat");
+      bridgeDeckPattern = ctx.createPattern(assets.bridgeWood, "repeat");
+      initVisualCaches();
+      bridgeDeckPattern.setTransform(new DOMMatrix().scale(0.32, 0.32));
+      riverMaskPath = buildRiverPath();
+      initWorldEntities();
+    }
 
     const loadRes = loadGame();
+    let migratedFromLegacy = false;
+    if (USE_TERRACE && loadRes.ok && isBlocked(state.player.x, state.player.y, 16)) {
+      state.player.x = TW.SPAWN.x;
+      state.player.y = TW.SPAWN.y;
+      state.player.dest = null;
+      if (!state.companion.joined) {
+        state.companion.x = TW.MIEL_HOME.x;
+        state.companion.y = TW.MIEL_HOME.y;
+      } else {
+        state.companion.x = TW.SPAWN.x - 54;
+        state.companion.y = TW.SPAWN.y - 12;
+      }
+      migratedFromLegacy = true;
+    }
     state.cam = clampCam(state.player.x, state.player.y - 24);
     ui.loadFill.style.width = "100%";
-    addLog(loadRes.ok ? "システム: 前回の続きから再開しました。" : "システム: 風見の水路へようこそ。木橋を渡って冒険を始めよう。");
-    addLog("ミエル: 橋の向こう、苔スライムが少し増えてきたみたいです。[F]で一緒に行きましょう！", "npc");
+    addLog(loadRes.ok ? "システム: 前回の続きから再開しました。" : "システム: 風継ぎの段丘へようこそ。東の古石門や北尾根を巡ろう。");
+    if (migratedFromLegacy) {
+      toast("新マップ「風継ぎの段丘」へ移動しました！", "rare");
+    }
+    addLog("ミエル: 東の古石門のあたり、苔スライムが増えています。[F]で一緒に行きましょう！", "npc");
     syncHeroUi();
     syncHud();
     state.started = true;

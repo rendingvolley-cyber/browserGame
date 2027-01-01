@@ -1,31 +1,29 @@
 # MOSSVALE 進捗・残課題ボード（`feat/prototype-2d-watercolor`）
 
-最終更新: 2027-01-01 / 最新コード: 更新直前コミット
+最終更新: 2027-01-01 / `UNIFY-01` 統合・動作ポーズ追加済（実画面再確認待ち）
 
-## 完了・実画面検証済み
+## 完了済み
 - **`0R` 基盤**: 判定・中断保存 v2
 - **スキル導入（`1042f74`）**: `.agents/skills/` エンジン非依存13スキル（`AGENTS.md` 優先）
 - **背景ハイブリッド（`04A` / `04C`）**: `terrace04a_bg_a.webp`（F）＋ `terrace04c_bg_east.webp`（東）シームレス接続
-- **新主人公＋統一ミエル（`9807684` → 本コミット）**:
-  - `player_nb_a.webp`（A少女・既定）/`player_nb_b.webp`（B少年）
-  - `companion_miel_nb.webp`（`512×512 RGBA`、瞳・頭身・線幅・塗りを `A少女`/`B少年` に完全統一。`terrace/`・本編両方 `h=94` で実画面確認済）
-- **`0V-SLICE`（`0b4a5fd` → 本コミット）**:
-  - `04C` 東広場ランドマーク **`east_waystone_shrine.webp`**（苔むした古石門＋青白い精霊ランタン）＋暖色ランタン・荷袋・薪・`東の古道` 道標・光輪・日差し・蝶・鳥
-  - 実戦稼働（`E1`・敵分離 `minSep=48`・3段コンボ・ヒットストップ `44/75ms`・トラウマシェイク・多層斬撃弧・回避残像・Web Audio SFX）
-  - 検証: `terrace?mode=04c`（`1920×1080`, 0 error / 想定404=1）、本編 `index.html`（`1280×720`, 0 error / 0 404）
-- **本編 RPG ビルド・経済拡張（`rpg` スキル）**:
-  - `CARD_DEFS` を 2種 → **4種**（`moss_slime` / `dew_wisp` / `wind_gale` / `stone_ward`、最大2枠で6通り）
-  - `WEAPON_TIERS` を Tier 0〜3（計 `840G` 消費先＋霊薬 `45G` 購入）へ拡張、`SAVE_VERSION=2` 互換維持
-- **北側下図（`792acd0`）**: `terrace05_north_layout.png`＋縦パン `cam.y: 880..1350` 実装済
+- **統一キャラ群（`batch13_hero_nb/`、すべて `512×512 RGBA WebP`, `anchorY=0.9688`）**:
+  - `player_nb_a.webp` / `player_nb_a_walk.webp` / `player_nb_a_slash.webp`（A少女）
+  - `player_nb_b.webp` / `player_nb_b_walk.webp` / `player_nb_b_slash.webp`（B少年）
+  - `companion_miel_nb.webp`（統一ミエル・実画面検証済）
+  - `east_waystone_shrine.webp`（東広場の古石門・実画面検証済）
+- **本編 RPG ビルド・経済拡張（`7db1db6`）**: カード4種・武器Tier 0〜3（計840G＋霊薬45G）
+- **`UNIFY-01` 本編一本化（本コミット・構文OK / 実ブラウザ未確認）**:
+  - [terrace-world.js](file:///c:/work/browserGame/prototype-2d/src/terrace-world.js) を新設し、`prototype-2d/index.html` の既定ワールドを「風継ぎの段丘（水彩背景＋古石門＋全RPG機能＋歩行/斬撃ポーズ）」へ統合（旧 `風見の水路` は `?legacy=1` 退避）
+  - 旧セーブ読込時は `分岐広場 F (950, 1350)` へ安全移送
 
-## 未完了・次タスク（優先順）
-1. **【P1 キャラ動作】`A少女`/`B少年` の一枚絵スライド解消**（待機・歩行・斬撃・回避の描き分け or `CHARACTER_RIG_SPEC.md` パーツ分割リグ）
-2. **【P1 本編統合・世界変化】`1A` 配達→浄化→橋に人が戻る** ＋ 本編 `prototype-2d/index.html` の地面統合（現在は旧 `bakeTerrain()`）
-3. **【P2 仕上げ】東の古石門の足元馴染ませ**（わずかな草スカート/暖色トーン調整）
-4. **【P2 マップ】`Batch14`（北側 `N1`）ZIP 回収**（Muse 生成済・推奨: 案A）
+## 未完了・次タスク
+1. **【P0】`UNIFY-01` の実ブラウザ最終検証**（`http://127.0.0.1:4175/prototype-2d/index.html` / `0 error・0 404`、歩行・斬撃ポーズ・古石門・ミエル同行）
+2. **【P1】Muse `Batch15` 追加ポーズ制作**（反対足 `walk2`・回避 `dodge`・ミエル歩行/回復詠唱。Nano Banana `429` 到達中のため Muse へ移行）
+3. **【P2】Muse `Batch14`（北側 `N1`）ZIP 回収**（推奨: 案A）
+4. **【P2】本編 `game.js` へ `0V-SLICE` 演出移植**（多層斬撃弧・回避残像・蝶/鳥/日差し）
 
 ## 未検証ゲート（AI単独で合格判定しない）
-- 人の試遊（`0V-SLICE` 手触り・面白さ）
-- 実機ゲームパッド（切断・2台接続）
-- 実機スマホ（回転・マルチタッチ）
+- `UNIFY-01` 実ブラウザ表示・操作検証（途中キャンセル）
+- 人の試遊・面白さ判定
+- 実機ゲームパッド / スマホ検証
 - 正式な美術合格判定
