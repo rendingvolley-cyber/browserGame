@@ -65,7 +65,7 @@
   const SIGNPOST = { x: 896, y: 1258, radius: 84 };
   const GATE_PREVIEW = { x: 1966, y: 1288, radius: 98 };
   const CHESTS = [
-    { id: "windmill_chest_1", name: "古い宝箱", x: 1456, y: 1368, radius: 86 },
+    { id: "windmill_chest_1", name: "古い宝箱", x: 1476, y: 1388, radius: 92 },
   ];
 
   // Key bridge & cliff geometry (identical to verified terrace.js 04C)
@@ -255,11 +255,12 @@
   }
 
   function computeCam(px, py, halfW, halfH) {
-    // Keep L-shape cleanly framed inside painted plates (never show blank outside north-east void!)
+    // Strictly keep the entire 1280x720 viewport inside painted plates (zero northeast blank void!)
     const inNorth = py < 1105;
     const maxX = inNorth ? (MAIN_PLATE.xMax - halfW) : (VIEW_BOUNDS.xMax - halfW);
-    const minY = px > 1560 ? (MAIN_PLATE.yMin + halfH) : (VIEW_BOUNDS.yMin + halfH);
     const cx = clamp(px, VIEW_BOUNDS.xMin + halfW, maxX);
+    const eastVisible = cx > (MAIN_PLATE.xMax - halfW + 1);
+    const minY = eastVisible ? (MAIN_PLATE.yMin + halfH) : (VIEW_BOUNDS.yMin + halfH);
     const cy = clamp(py, minY, VIEW_BOUNDS.yMax - halfH);
     return { x: cx, y: cy };
   }

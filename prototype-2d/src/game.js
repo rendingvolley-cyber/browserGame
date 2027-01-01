@@ -942,7 +942,7 @@
       xp: isBoss ? 120 : isWisp ? 26 : 18,
       gold: isBoss ? 110 : isWisp ? 16 : 10,
       radius: isBoss ? 58 : isWisp ? 19 : 21,
-      hitFlash: 0, knockX: 0, knockY: 0, dewMark: 0,
+      hitFlash: 0, knockX: 0, knockY: 0, dewMark: 0, vulnerableTimer: 0,
       hop: nextRand() * Math.PI * 2,
       attackCd: 1.2 + nextRand(),
       heavyCd: 2.0,
@@ -1839,8 +1839,9 @@
     for (const cid of state.player.equippedCards) {
       if (CARD_DEFS[cid]?.crit) critBonus += CARD_DEFS[cid].crit;
     }
+    const isVuln = (e.vulnerableTimer || 0) > 0;
     const crit = forceCrit || nextRand() < Math.min(0.65, 0.16 + critBonus);
-    const total = Math.round(dmg * (crit && !forceCrit ? 1.55 : 1));
+    const total = Math.round(dmg * (crit && !forceCrit ? 1.55 : 1) * (isVuln ? 1.5 : 1));
     e.hp -= total; e.hitFlash = 0.16; state.targetId = e.id;
     // Cancel normal enemy charge on heavy hit or crit -> feels crisp & fair!
     if (e.type !== "giant_slime" && e.telegraph > 0 && (heavy || crit)) {
@@ -2372,15 +2373,22 @@
       p.dest = null;
       if (p.downTimer <= 0) {
         p.downTimer = 0;
-        p.x = 696; p.y = 668;
+        const respawnPt = USE_TERRACE ? TW.SPAWN : { x: 696, y: 668 };
+        p.x = respawnPt.x; p.y = respawnPt.y;
         p.dir = "e"; p.facing = "se";
+        if (state.companion.joined) {
+          state.companion.x = p.x - 54;
+          state.companion.y = p.y - 6;
+        }
         const lostGold = Math.floor(p.gold * 0.1);
         p.gold = Math.max(0, p.gold - lostGold);
         p.hp = p.maxHp; p.mp = p.maxMp;
         p.invuln = 1.5;
+        state.cam = clampCam(p.x, p.y - 24);
+        const homeLabel = USE_TERRACE ? "分岐広場 F" : "橋の西詰";
         spawnRipple(p.x, p.y - 6, "#f7df8a", 64);
-        addLog(lostGold > 0 ? `橋の西詰へ復帰しました（所持金 -${lostGold} G）。` : "橋の西詰へ復帰しました。", "quest");
-        toast(lostGold > 0 ? `🏕 橋の西詰へ復帰（-${lostGold} G）` : "🏕 橋の西詰へ復帰");
+        addLog(lostGold > 0 ? `${homeLabel}へ復帰しました（所持金 -${lostGold} G）。` : `${homeLabel}へ復帰しました。`, "quest");
+        toast(lostGold > 0 ? `🏕 ${homeLabel}へ復帰（-${lostGold} G）` : `🏕 ${homeLabel}へ復帰`);
         saveGame(false);
       }
     } else {
@@ -2516,6 +2524,9 @@
       }
     }
 
+    // Limit simultaneous active telegraphs from regular enemies so packs stagger cleanly
+    let activeRegularTelegraphs = state.enemies.filter(o => !o.dead && o.type !== "giant_slime" && o.telegraph > 0).length;
+
     // Enemy AI with brief readable danger telegraph ring before melee strike (Astra §2!)
     for (const e of state.enemies) {
       if (e.dead) {
@@ -2533,6 +2544,7 @@
       e.hop += dt * (isBoss ? 2.8 : e.type === "dew_wisp" ? 3.2 : 4.2);
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.dewMark = Math.max(0, (e.dewMark || 0) - dt);
+      e.vulnerableTimer = Math.max(0, (e.vulnerableTimer || 0) - dt);
       e.knockX *= Math.pow(0.001, dt); e.knockY *= Math.pow(0.001, dt);
       const kx = e.x + e.knockX * dt, ky = e.y + e.knockY * dt;
       if (!isBlocked(kx, e.y, isBoss ? 36 : 14)) e.x = kx;
@@ -2549,12 +2561,14 @@
         if (e.telegraph <= 0) {
           const tc = getTelegraphCenter(e);
           if (isBoss && e.attackKind === "heavy") {
-            state.shake = Math.max(state.shake, 6);
+            state.shake = Math.max(state.shake, 7);
             spawnRipple(tc.x, tc.y, "#c47c38", 144);
+            e.vulnerableTimer = 2.4;
+            addFloat(e.x, enemyHitCenterY(e) - 96, "チャンス!", "#e69a1e", 16);
           }
           const hitCheck = evaluateTelegraphHit(e.telegraphRadius, p.x - tc.x, p.y - tc.y);
           if (hitCheck.hit && p.invuln <= 0 && p.downTimer <= 0) {
-            const rawAtk = isBoss && e.attackKind === "heavy" ? Math.round(e.atk * 1.4) : e.atk;
+            const rawAtk = isBoss && e.attackKind === "heavy" ? Math.round(e.atk * 1.75) : e.atk;
             const dmg = Math.max(2, rawAtk - Math.round(getDef() * 0.3));
             p.hp = Math.max(0, p.hp - dmg);
             p.hurtFlash = 0.2;
@@ -2581,7 +2595,7 @@
         e.telegraphY = e.y;
         e.attackCd = 2.6;
         e.heavyCd = 5.5;
-      } else if (canStartAggro && bossTrailEntered && p.downTimer <= 0 && d <= (isBoss ? 86 : 48) && e.attackCd <= 0) {
+      } else if (canStartAggro && bossTrailEntered && p.downTimer <= 0 && d <= (isBoss ? 86 : 48) && e.attackCd <= 0 && (isBoss || activeRegularTelegraphs < 2)) {
         e.attackKind = "normal";
         e.telegraphMax = isBoss ? 0.72 : 0.62;
         e.telegraph = e.telegraphMax;
@@ -2589,6 +2603,7 @@
         e.telegraphX = e.x;
         e.telegraphY = e.y;
         e.attackCd = isBoss ? 2.2 : 2.15;
+        if (!isBoss) activeRegularTelegraphs++;
       } else if (canStartAggro && bossTrailEntered && p.downTimer <= 0 && d < (isBoss ? 210 : 290) && d > (isBoss ? 78 : 40)) {
         const spd = isBoss ? 52 : e.type === "dew_wisp" ? 56 : 64;
         const nx = e.x + ((p.x - e.x) / d) * spd * dt;
@@ -3239,13 +3254,13 @@
     const fillGrad = ctx.createRadialGradient(tc.x, tc.y, 0, tc.x, tc.y, r);
     if (isHeavy) {
       fillGrad.addColorStop(0, `rgba(255, 198, 92, ${0.06 + p * 0.14})`);
-      fillGrad.addColorStop(0.68, `rgba(224, 92, 42, ${0.10 + p * 0.18})`);
-      fillGrad.addColorStop(0.95, `rgba(208, 58, 32, ${0.28 + urgent * 0.22})`);
+      fillGrad.addColorStop(0.68, `rgba(224, 92, 42, ${0.18 + p * 0.16})`);
+      fillGrad.addColorStop(0.95, `rgba(208, 58, 32, ${0.38 + urgent * 0.22})`);
       fillGrad.addColorStop(1, "rgba(208, 58, 32, 0)");
     } else {
-      fillGrad.addColorStop(0, `rgba(255, 226, 138, ${0.04 + p * 0.08})`);
-      fillGrad.addColorStop(0.75, `rgba(232, 118, 62, ${0.08 + p * 0.16})`);
-      fillGrad.addColorStop(0.97, `rgba(214, 72, 44, ${0.22 + urgent * 0.18})`);
+      fillGrad.addColorStop(0, `rgba(255, 226, 138, ${0.08 + p * 0.08})`);
+      fillGrad.addColorStop(0.75, `rgba(232, 118, 62, ${0.18 + p * 0.14})`);
+      fillGrad.addColorStop(0.97, `rgba(214, 72, 44, ${0.34 + urgent * 0.18})`);
       fillGrad.addColorStop(1, "rgba(214, 72, 44, 0)");
     }
     ctx.fillStyle = fillGrad;
