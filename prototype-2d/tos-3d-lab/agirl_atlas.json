@@ -1,0 +1,39 @@
+{
+  "cell": 192,
+  "cols": 16,
+  "rows": 8,
+  "dirs": [
+    "S",
+    "SE",
+    "E",
+    "NE",
+    "N",
+    "NW",
+    "W",
+    "SW"
+  ],
+  "anchorX": 0.5,
+  "anchorY": 0.849,
+  "clips": {
+    "idle": {
+      "startCol": 0,
+      "count": 2
+    },
+    "walk": {
+      "startCol": 2,
+      "count": 4
+    },
+    "slash": {
+      "startCol": 6,
+      "count": 3
+    },
+    "thrust": {
+      "startCol": 9,
+      "count": 3
+    },
+    "spin": {
+      "startCol": 12,
+      "count": 4
+    }
+  }
+}
