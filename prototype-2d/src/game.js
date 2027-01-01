@@ -757,8 +757,21 @@
         for (const e of state.enemies) {
           const se = d.enemies.find(item => item.id === e.id);
           if (!se) continue;
-          e.homeX = se.homeX; e.homeY = se.homeY;
-          e.x = se.x; e.y = se.y;
+          const er = e.type === "giant_slime" ? 28 : 12;
+          const staleOrBlocked =
+            !Number.isFinite(se.x) || !Number.isFinite(se.y) ||
+            !Number.isFinite(se.homeX) || !Number.isFinite(se.homeY) ||
+            (USE_TERRACE && (
+              Math.hypot(se.homeX - e.homeX, se.homeY - e.homeY) > 64 ||
+              isBlocked(se.x, se.y, er) ||
+              isBlocked(se.homeX, se.homeY, er)
+            ));
+          if (!staleOrBlocked) {
+            e.homeX = se.homeX; e.homeY = se.homeY;
+            e.x = se.x; e.y = se.y;
+          } else {
+            e.x = e.homeX; e.y = e.homeY;
+          }
           e.maxHp = Math.floor(clampNum(se.maxHp, e.maxHp, 1, 99999));
           e.hp = clampNum(se.hp, e.maxHp, 0, e.maxHp);
           e.dead = !!se.dead || e.hp <= 0;

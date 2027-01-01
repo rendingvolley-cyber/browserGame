@@ -111,7 +111,7 @@
     { type: "lantern", img: "bridgeLantern", x: 2028, y: 1376, h: 98, anchorY: 0.96, light: { r: 94, color: "rgba(255, 218, 138, 0.26)", oy: -72 } },
     { type: "cargo_sacks", img: "terraceCargoSacks", x: 1796, y: 1266, h: 70, anchorY: 0.9688 },
     { type: "logs", img: "logsA", x: 1764, y: 1296, h: 54, anchorY: 0.96 },
-    { type: "logs", img: "logsB", x: 1862, y: 1398, h: 60, anchorY: 0.96 },
+    { type: "logs", img: "logsB", x: 1796, y: 1412, h: 60, anchorY: 0.96 },
     { type: "stump", img: "stump", x: 1924, y: 1228, h: 50, anchorY: 0.96 },
     { type: "sign", img: "sign", x: 2158, y: 1272, h: 80, anchorY: 0.94, label: "東の古道" },
     // North N1 high terrace subtle signpost & camp lantern
