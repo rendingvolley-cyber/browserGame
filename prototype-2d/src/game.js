@@ -151,6 +151,10 @@
       { id: "chest", title: "風車小屋の忘れ物", objectives: [
         { key: "chest", label: "古い宝箱を見つける", cur: 0, req: 1 },
       ], done: false, rewardGold: 60, rewardXp: 40 },
+      { id: "delivery", title: "トーマの届け物", objectives: [
+        { key: "pickup", label: "トーマから荷物を受け取る", cur: 0, req: 1 },
+        { key: "deliver", label: "東の古石門へ届ける", cur: 0, req: 1 },
+      ], done: false, rewardGold: 120, rewardXp: 60 },
     ];
   }
 
@@ -614,6 +618,7 @@
     const baseQuests = defaultQuests();
     for (const bq of baseQuests) {
       const sq = d.quests.find(q => q && typeof q === "object" && q.id === bq.id);
+      if (!sq && bq.id === "delivery") continue; // Forward-compatible: newly added delivery quest
       if (!sq || typeof sq.done !== "boolean") {
         return { ok: false, message: `依頼項目（${bq.id}）が不正または欠損しています。` };
       }
@@ -885,10 +890,12 @@
         { id: "h3", kind: "herb", name: "川辺の露草", x: 1624, y: 1396, active: true, respawn: 0 },
         { id: "h4", kind: "herb", name: "川辺の露草", x: 1084, y: 806, active: true, respawn: 0 },
         { id: "h5", kind: "herb", name: "川辺の露草", x: 766, y: 1894, active: true, respawn: 0 },
+        { id: "h6", kind: "herb", name: "川辺の露草", x: -168, y: 1478, active: true, respawn: 0 },
         { id: "o1", kind: "ore",  name: "銅鉱脈",     x: 1682, y: 1196, active: true, respawn: 0 },
         { id: "o2", kind: "ore",  name: "銅鉱脈",     x: 2106, y: 1226, active: true, respawn: 0 },
         { id: "o3", kind: "ore",  name: "銅鉱脈",     x: 1418, y: 716, active: true, respawn: 0 },
         { id: "o4", kind: "ore",  name: "銅鉱脈",     x: 1142, y: 1852, active: true, respawn: 0 },
+        { id: "o5", kind: "ore",  name: "銅鉱脈",     x: -362, y: 1424, active: true, respawn: 0 },
       ];
       state.butterflies = [];
       for (let i = 0; i < 12; i++) {
@@ -2060,10 +2067,27 @@
       saveGame(false);
       syncHud();
     } else if (inter.type === "courier") {
-      window.AUDIO.play("ui");
-      const msg = "風車小屋への荷物を運んでいるところだ。南の階段の先にも広い狩場が続いているよ！";
-      addLog(`配達人トーマ：${msg}`, "npc");
-      toast(`📦 ${msg}`);
+      const dq = state.quests.find(q => q.id === "delivery");
+      const pickupObj = dq?.objectives?.find(o => o.key === "pickup");
+      if (dq && !dq.done && pickupObj && pickupObj.cur < pickupObj.req) {
+        pickupObj.cur = 1;
+        window.AUDIO.play("rare");
+        spawnRipple(state.courier.x, state.courier.y - 6, "#f5d76e", 64);
+        addLog("配達人トーマ：東の古石門までこの荷物を届けてくれないか？お礼に霊薬と小遣いを渡すよ！", "quest");
+        toast("📦 荷物を預かった！東の古石門へ届けよう");
+        saveGame(false);
+        syncHud();
+      } else if (dq && !dq.done) {
+        window.AUDIO.play("ui");
+        const msg = "荷物は東の古石門（風車のさらに東）で [F] を押せば届けられるよ！";
+        addLog(`配達人トーマ：${msg}`, "npc");
+        toast(`📦 ${msg}`);
+      } else {
+        window.AUDIO.play("ui");
+        const msg = "届けてくれてありがとう！南の階段の先にも広い狩場が続いているよ。";
+        addLog(`配達人トーマ：${msg}`, "npc");
+        toast(`📦 ${msg}`);
+      }
     } else if (inter.type === "sign") {
       window.AUDIO.play("ui");
       const msg = USE_TERRACE
@@ -2107,6 +2131,19 @@
         syncHud();
       }
     } else if (inter.type === "gate") {
+      const dq = state.quests.find(q => q.id === "delivery");
+      const pObj = dq?.objectives?.find(o => o.key === "pickup");
+      const dObj = dq?.objectives?.find(o => o.key === "deliver");
+      if (dq && !dq.done && pObj && pObj.cur >= 1 && dObj && dObj.cur < 1) {
+        dObj.cur = 1;
+        state.player.potions += 1;
+        window.AUDIO.play("rare");
+        spawnRipple(1960, 1316, "#f5d76e", 118);
+        addLog("古石門に荷物を届けました！霊薬を 1個 獲得。", "loot");
+        completeQuest(dq);
+        syncHud();
+        return;
+      }
       window.AUDIO.play("ui");
       const bossDefeated = Boolean(
         state.quests.find(q => q.id === "windmill")?.done ||
@@ -2783,7 +2820,12 @@
     if (USE_TERRACE && state.courier && p.downTimer <= 0) {
       const dc = Math.hypot(state.courier.x - p.x, state.courier.y - p.y);
       if (dc < bestD) {
-        best = { type: "courier", label: `[F] ${state.courier.name}と話す`, ref: state.courier };
+        const dq = state.quests.find(q => q.id === "delivery");
+        const pObj = dq?.objectives?.find(o => o.key === "pickup");
+        const label = (dq && !dq.done && pObj && pObj.cur < 1)
+          ? `[F] ${state.courier.name}の荷物を受け取る`
+          : `[F] ${state.courier.name}と話す`;
+        best = { type: "courier", label, ref: state.courier };
         bestD = dc;
       }
     }
@@ -3346,6 +3388,17 @@
       ctx.fillStyle = "#342921"; ctx.fillText(cr.name, cr.x, cr.y - 94);
       ctx.restore();
     }
+    const dq = state.quests.find(q => q.id === "delivery");
+    const pObj = dq?.objectives?.find(o => o.key === "pickup");
+    if (dq && !dq.done && pObj && pObj.cur < 1) {
+      const bounce = Math.sin(state.combatClock * 5.2) * 3.0;
+      ctx.save();
+      ctx.fillStyle = "#f7cf54"; ctx.strokeStyle = "#5c3b14"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(cr.x, cr.y - 122 + bounce, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#4d2f0e"; ctx.font = "bold 13px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("!", cr.x, cr.y - 117.5 + bounce);
+      ctx.restore();
+    }
   }
 
   function drawCompanion() {
@@ -3820,13 +3873,17 @@
     ctx.translate(ox, oy);
 
     if (USE_TERRACE) {
-      // L1: Integrated hand-painted watercolor plates (F-plaza + feathered East shrine + North N1 + South S1)
+      // L1: Integrated hand-painted watercolor plates (5-plate cross: Center F + East + West A + North N1 + South S1)
       if (assets.bgMain) {
         ctx.drawImage(assets.bgMain, TW.MAIN_PLATE.xMin, TW.MAIN_PLATE.yMin, TW.MAIN_PLATE.w, TW.MAIN_PLATE.h);
       }
-      if (assets.bgEast && state.cam.y >= 1120 && state.cam.y <= 1580) {
+      if (assets.bgEast && state.cam.x > TW.MAIN_PLATE.xMin + HALF_W - 2 && state.cam.y >= 1120 && state.cam.y <= 1580) {
         const maskedEast = TW.buildMaskedEast(assets.bgEast);
         if (maskedEast) ctx.drawImage(maskedEast, TW.EAST_PLATE.xMin, TW.EAST_PLATE.yMin, TW.EAST_PLATE.w, TW.EAST_PLATE.h);
+      }
+      if (assets.bgWest && state.cam.x - HALF_W < TW.WEST_PLATE.xMax && state.cam.y >= 1120 && state.cam.y <= 1580) {
+        const maskedWest = TW.buildMaskedWest(assets.bgWest);
+        if (maskedWest) ctx.drawImage(maskedWest, TW.WEST_PLATE.xMin, TW.WEST_PLATE.yMin, TW.WEST_PLATE.w, TW.WEST_PLATE.h);
       }
       if (assets.bgNorth && state.cam.y - HALF_H < TW.NORTH_PLATE.yMax) {
         const maskedNorth = TW.buildMaskedNorth(assets.bgNorth);
