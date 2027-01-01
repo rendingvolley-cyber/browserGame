@@ -574,18 +574,23 @@ export class PixelCombat {
 
   killEnemy(e, eu, ev) {
     e.dead = true; this.defeatedIds.add(e.id); this.kills++;
+    const goldGain = e.boss ? 30 : 12;
+    const xpGain = e.boss ? 80 : 28;
+    this.gold += goldGain;
     this.sfx.play("kill");
     this.spawnSparks(eu, ev - 6, e.boss ? 20 : 9, "#a8ea82");
-    this.drops.push({ x: e.x, y: e.y, z: e.z, gold: e.boss ? 30 : 12, xp: e.boss ? 80 : 28, life: 30 });
     if (e.boss) {
       const rid = this.route === "ridge" ? "clasp" : "bell";
       if (!this.relics.includes(rid)) this.relics.push(rid);
       this.activeRelic = rid;
       this.questStage = "boss_down";
       this.lastSummary = `大苔を退け、${RELICS[rid].name}を手に入れた`;
-      this.notify(`大苔撃破！装具「${RELICS[rid].name}」獲得！`, 3.4);
+      this.notify(`大苔撃破！ +${goldGain}G / +${xpGain}XP ・ 装具「${RELICS[rid].name}」獲得！`, 3.4);
       this.sfx.play("quest");
+    } else {
+      this.notify(`+${goldGain}G / +${xpGain}XP`, 1.4);
     }
+    this.grantXp(xpGain);
     this.saveNow();
   }
 
