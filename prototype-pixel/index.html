@@ -132,7 +132,7 @@
       <button id="btn-walkgrid" aria-pressed="false">道[G]</button>
       <button id="btn-pop" aria-pressed="false">数値OFF</button>
       <button id="btn-mute">音ON</button>
-      <button id="btn-zoom">拡大</button>
+      <button id="btn-zoom">自動</button>
     </div>
   </div>
   <div class="menu-sep">テスト・保存</div>
@@ -365,9 +365,13 @@ document.getElementById('btn-pop').onclick = (e) => {
   e.target.textContent = combat.showPopups ? '数値ON' : '数値OFF'; e.target.setAttribute('aria-pressed', combat.showPopups);
 };
 document.getElementById('btn-mute').onclick = (e) => { if (!combat) return; combat.sfx.muted = !combat.sfx.muted; e.target.textContent = combat.sfx.muted ? '音OFF' : '音ON'; };
+const ZOOM_PRESETS = [0, 1.5, 1, 2];
+const ZOOM_LABELS = ['自動', '精細', '全体', '拡大'];
+let zoomPresetIdx = 0;
 document.getElementById('btn-zoom').onclick = () => {
-  const fit = Math.min(view.width / scene.w, view.height / scene.h);
-  S.zoom = !S.zoom ? Math.min(4, Math.ceil(fit) + (Math.ceil(fit) <= fit + 0.1 ? 1 : 0)) : (S.zoom >= 4 ? 0 : S.zoom + 1);
+  zoomPresetIdx = (zoomPresetIdx + 1) % ZOOM_PRESETS.length;
+  S.zoom = ZOOM_PRESETS[zoomPresetIdx];
+  document.getElementById('btn-zoom').textContent = ZOOM_LABELS[zoomPresetIdx];
 };
 document.getElementById('btn-export').onclick = downloadJson;
 document.getElementById('btn-pause').onclick = () => triggerPause(true, '手動一時停止');
@@ -454,11 +458,14 @@ async function boot() {
 
 function zoom() {
   if (S.zoom) return S.zoom;
-  // Seamless scrolling valley: frame a cozy ~640x360 JRPG window following the player across the 1440x810 world!
+  // Crisp high-detail framing: ~960x540 window (exact 2x on 1920x1080, 1.5x on 1280x720) — sharp pixels + wide sightlines + smooth scroll!
   if (scene.w > 700) {
-    return Math.max(1, Math.min(4, Math.max(view.width / 640, view.height / 360)));
+    const raw = Math.max(view.width / 960, view.height / 540);
+    const nearInt = Math.round(raw);
+    const z = Math.abs(raw - nearInt) < 0.12 ? nearInt : Math.round(raw * 2) / 2;
+    return Math.max(1, Math.min(3, z));
   }
-  return Math.max(1, Math.min(4, Math.min(view.width / scene.w, view.height / scene.h)));
+  return Math.max(1, Math.min(3, Math.min(view.width / scene.w, view.height / scene.h)));
 }
 function pollPad() {
   const gp = Array.from(navigator.getGamepads?.() || []).find(Boolean);
@@ -565,7 +572,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && !isUnloading && combat && !combat.paused) triggerPause(true, 'タブ非表示のため自動停止');
 });
 addEventListener('gamepaddisconnected', (e) => { if (combat && (activePadIdx === null || e.gamepad.index === activePadIdx)) triggerPause(true, 'コントローラーが切断されました'); });
-view.addEventListener('wheel', (e) => { e.preventDefault(); S.zoom = Math.min(6, Math.max(1, zoom() - Math.sign(e.deltaY))); }, { passive: false });
+view.addEventListener('wheel', (e) => { e.preventDefault(); S.zoom = Math.min(3, Math.max(1, Math.round((zoom() - Math.sign(e.deltaY) * 0.5) * 2) / 2)); }, { passive: false });
 view.addEventListener('pointerdown', (e) => {
   if (!walker || !combat || combat.paused) return;
   const p = view.at(e.clientX, e.clientY);
