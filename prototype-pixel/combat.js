@@ -930,14 +930,41 @@ export class PixelCombat {
           const by = Math.round(oy + Math.sin(ang + 0.65 - p * 0.4) * (15 + Math.round(wr * 0.5)));
           g.fillStyle = wp.bladeOut; g.fillRect(bx - 1, by - 1, 3, 3);
           g.fillStyle = wp.blade; g.fillRect(bx, by, 2, 2);
-        } else if (a.kind === "thrust" && a.t >= 0.10 && a.t <= 0.30) {
-          const len = Math.round(28 + wr + a.charge * 18);
+        } else if (a.kind === "thrust" && a.t >= 0.08 && a.t <= 0.30) {
+          // Crisp tapered piercing blade lunge + chevron wind cone (no flat "Nyoi-bo" pole!)
           const stepX = Math.cos(ang), stepY = Math.sin(ang);
-          for (let i = 4; i <= len; i++) {
+          const nx = -stepY, ny = stepX;
+          const tp = Math.min(1, (a.t - 0.08) / 0.16);
+          const reachPx = Math.round(14 + Math.min(14, wr) + tp * (10 + a.charge * 10));
+          // Short rigid blade core near the hand (max 12px long!)
+          const hiltX = Math.round(ox + stepX * 5), hiltY = Math.round(oy + stepY * 5);
+          g.fillStyle = "#3a281c"; g.fillRect(hiltX + Math.round(nx * -3), hiltY + Math.round(ny * -3), 2, 2);
+          g.fillRect(hiltX + Math.round(nx * 3), hiltY + Math.round(ny * 3), 2, 2);
+          for (let i = 6; i <= Math.min(18, reachPx); i++) {
             const px = Math.round(ox + stepX * i), py = Math.round(oy + stepY * i);
-            g.fillStyle = i > len - 6 ? "#fffef0" : (a.charge >= 0.65 ? wp.edge : wp.blade);
-            g.fillRect(px, py - 1, 2, 3);
+            g.fillStyle = "#2b1c14"; g.fillRect(px - 1, py - 1, 3, 3);
+            g.fillStyle = i > 14 ? "#fffef4" : wp.blade; g.fillRect(px, py, 2, 2);
           }
+          // Tapered piercing chevron tip + wind needles streaking forward!
+          const tipX = ox + stepX * reachPx, tipY = oy + stepY * reachPx;
+          const spread = 6 + Math.round(a.charge * 4);
+          const drawLine = (x0, y0, x1, y1, col, sz = 1) => {
+            const n = Math.max(4, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+            g.fillStyle = col;
+            for (let k = 0; k <= n; k++) {
+              g.fillRect(Math.round(x0 + (x1 - x0) * k / n), Math.round(y0 + (y1 - y0) * k / n), sz, sz);
+            }
+          };
+          drawLine(tipX + stepX * 4, tipY + stepY * 4, tipX - stepX * 12 + nx * spread, tipY - stepY * 12 + ny * spread, "#2b1c14", 2);
+          drawLine(tipX + stepX * 4, tipY + stepY * 4, tipX - stepX * 12 - nx * spread, tipY - stepY * 12 - ny * spread, "#2b1c14", 2);
+          drawLine(tipX + stepX * 3, tipY + stepY * 3, tipX - stepX * 10 + nx * (spread - 1), tipY - stepY * 10 + ny * (spread - 1), a.charge >= 0.65 ? wp.edge : wp.core, 2);
+          drawLine(tipX + stepX * 3, tipY + stepY * 3, tipX - stepX * 10 - nx * (spread - 1), tipY - stepY * 10 - ny * (spread - 1), a.charge >= 0.65 ? wp.edge : wp.core, 2);
+          // Thin translucent speed streaks
+          drawLine(ox + stepX * 6 + nx * 4, oy + stepY * 6 + ny * 4, tipX - stepX * 4 + nx * 3, tipY - stepY * 4 + ny * 3, wp.edge, 1);
+          drawLine(ox + stepX * 6 - nx * 4, oy + stepY * 6 - ny * 4, tipX - stepX * 4 - nx * 3, tipY - stepY * 4 - ny * 3, wp.edge, 1);
+          // Bright pixel star flash at tip
+          g.fillStyle = "#fffef4";
+          g.fillRect(Math.round(tipX + stepX * 3) - 1, Math.round(tipY + stepY * 3) - 1, 3, 3);
         } else if (a.kind === "spin") {
           const aStart = -Math.PI + p * Math.PI * 0.6;
           const aEnd = -Math.PI + p * Math.PI * 2.35;
