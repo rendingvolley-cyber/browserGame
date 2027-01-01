@@ -59,14 +59,18 @@ b = MB('Quay', 'Ground')
 b.box(MILL[0], MILL[1] - .08, LOW - 2, MILL[2] + .10, MILL[3] + 1.6, YARD + .02, P['rampart'], P['stone_lt'])
 b.done()
 
-# Continuous cobblestone path: Mill -> West Yard -> Bridge -> East Garden -> Sluice Gate Boss Arena!
+# Continuous bright cobblestone routes: Village -> West/East Terrace Stairs -> Arched Bridge -> Boss Arena!
 b = MB('Path', 'Ground')
-path_ribbon(b, [(-.75, -4.1), (-.8, -5.6), (-1.3, -7.6), (-2.2, -10.5), (-2.6, -16)], 1.5, YARD + .03, P['pave_warm'])
-path_ribbon(b, [(-4.0, -5.9), (-2.6, -6.2), (-1.0, -6.6), (1.55, -6.7)], 1.3, YARD + .025, P['pave_warm'])
-# Path linking Mill front door north along quay directly onto the arched wooden Bridge!
+path_ribbon(b, [(-.75, -4.1), (-.8, -5.6), (-1.3, -7.6), (-2.2, -10.5), (-2.6, -13.0)], 1.55, YARD + .03, P['pave_warm'])
+path_ribbon(b, [(-4.0, -5.9), (-2.6, -6.2), (-1.0, -6.6), (1.55, -6.7)], 1.4, YARD + .025, P['pave_warm'])
+# Bright sunny top-of-terrace promenade linking West Stairs directly to new East Stairs!
+path_ribbon(b, [(-7.0, -5.9), (-7.2, -1.0), (-7.0, 4.8), (-5.5, 4.8)], 1.45, TER + .025, P['pave_warm'])
+# Wide east exit directly from East Stairs to Arched Wooden Bridge!
+path_ribbon(b, [(-4.0, 4.8), (-1.2, 4.9), (1.6, 5.25)], 1.65, YARD + .028, P['pave_warm'])
+# Back quay path linking Mill front door north along quay onto the Bridge (secondary shortcut)
 path_ribbon(b, [(-0.75, -4.0), (-0.8, 1.5), (-0.6, 4.4), (1.6, 5.25)], 1.45, YARD + .025, P['pave_warm'])
 # Path continuing from east bridge landing directly into the Sluice Gate Boss Arena!
-path_ribbon(b, [(5.9, 5.25), (7.6, 5.25), (9.8, 5.4), (10.8, 7.2)], 1.65, YARD + .028, P['pave_warm'])
+path_ribbon(b, [(5.9, 5.25), (7.6, 5.25), (9.8, 5.4), (10.8, 7.2)], 1.75, YARD + .028, P['pave_warm'])
 b.done()
 
 b = MB('Terrace', 'Ground')
@@ -76,8 +80,11 @@ b.done()
 b = MB('Stairs', 'Ground')
 stairs(b, P, -5.5, -6.8, -4.0, -5.0, YARD, TER, '-x')
 b.done()
+b = MB('Stairs_E', 'Ground')
+stairs(b, P, -5.5, 3.8, -4.0, 5.8, YARD, TER, '-x')
+b.done()
 b = MB('Fence', 'Ground')
-for y0, y1 in ((-16, -7.0), (-4.8, 16)):
+for y0, y1 in ((-16, -7.0), (-4.8, 3.6), (6.0, 16)):
     for i in range(int((y1 - y0) / 1.3) + 1):
         y = y0 + 1.3 * i if y0 > -10 else y1 - 1.3 * i
         b.box(-5.79, y - .07, TER, -5.65, y + .07, TER + .92, P['wood'])

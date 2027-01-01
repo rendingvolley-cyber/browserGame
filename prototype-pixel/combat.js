@@ -15,12 +15,12 @@ export const AREAS = {
     id: "mossvale_valley", name: "モスヴェール谷", mood: "morning", seamless: true,
     spawn: [1.45, -7.25, 0.03], portalEast: null, portalWest: null,
     enemies: [
-      { id: "mv_slime_jetty", kind: "slime", x: 3.35, y: -6.45, z: -0.18, hp: 60 },
-      { id: "mv_slime_terrace", kind: "slime", x: -5.15, y: -2.85, z: 0.0, hp: 60 },
-      { id: "mv_slime_bridge", kind: "slime", x: 3.7, y: 5.2, z: 0.45, hp: 60 },
-      { id: "mv_shield_east", kind: "shield", x: 8.8, y: 6.2, z: 0.0, hp: 84 },
-      { id: "mv_shooter_east", kind: "shooter", x: 13.4, y: 8.8, z: 0.0, hp: 48 },
-      { id: "mv_boss", kind: "boss", x: 11.0, y: 11.4, z: 0.0, hp: 520 },
+      { id: "mv_slime_jetty", kind: "slime", x: 0.4, y: -7.2, z: 0.0, hp: 60 },
+      { id: "mv_slime_terrace", kind: "slime", x: -7.0, y: 0.8, z: 1.0, hp: 60 },
+      { id: "mv_slime_bridge", kind: "slime", x: 7.4, y: 5.2, z: 0.0, hp: 60 },
+      { id: "mv_shield_east", kind: "shield", x: 9.2, y: 8.6, z: 0.0, hp: 84 },
+      { id: "mv_shooter_east", kind: "shooter", x: 13.4, y: 9.2, z: 0.0, hp: 48 },
+      { id: "mv_boss", kind: "boss", x: 11.0, y: 11.6, z: 0.0, hp: 520 },
     ],
   },
   heron_mill: {
@@ -225,10 +225,15 @@ export class PixelCombat {
   get cape() { return CAPES[this.capeIdx]; }
   get area() { return AREAS[this.areaId] || AREAS.mossvale_valley; }
   get objectiveText() {
-    if (this.questStage === "intro") return "ミエルと話す（東へ出発）";
-    if (this.questStage === "carry") return "水門前の大苔を倒す";
-    if (this.questStage === "boss_down") return "西の水車村へ戻る";
-    return "配達完了！自由に探索";
+    if (this.questStage === "intro") return "ミエルと話す";
+    if (this.questStage === "carry") return "大苔を倒し水門へ";
+    if (this.questStage === "boss_down") return "ミエルへ報告";
+    return "配達完了！自由探索";
+  }
+  get objectiveTarget() {
+    if (this.questStage === "intro" || this.questStage === "boss_down") return { pos: [-1.45, -7.25, 0.03], label: "ミエル" };
+    if (this.questStage === "carry") return { pos: [11.0, 11.6, 0.0], label: "大苔・水門" };
+    return null;
   }
   get activeBoss() {
     const b = this.enemies.find(e => e.boss && !e.dead);
@@ -315,8 +320,8 @@ export class PixelCombat {
       if (this.questStage === "intro") {
         this.questStage = "carry";
         this.sfx.play("quest");
-        this.lastSummary = "ミエルから水門への手紙を預かった";
-        this.notify("ミエル「水門へ手紙を届けてね！（右の木橋の先）」", 3.4);
+        this.lastSummary = "大苔を倒し、水門へ手紙を届ける";
+        this.notify("ミエル「大苔を倒して、水門へ手紙を届けてね！（階段→上の道→橋の先）」", 3.6);
         this.saveNow();
         return;
       }
@@ -345,7 +350,7 @@ export class PixelCombat {
   buildSnapshot() {
     this.revision++;
     return {
-      schemaVersion: SAVE_SCHEMA, mapRev: 2, revision: this.revision,
+      schemaVersion: SAVE_SCHEMA, mapRev: 3, revision: this.revision,
       areaId: this.areaId, questStage: this.questStage, route: this.route,
       relics: [...this.relics], activeRelic: this.activeRelic, upgrades: { ...this.upgrades },
       lastSummary: this.lastSummary, rngState: this.rngState,
@@ -398,7 +403,7 @@ export class PixelCombat {
   applySnapshot(s) {
     // Seamless v1 -> v2 migration + auto-migrate old single-screen saves into seamless mossvale_valley
     this.revision = s.revision || 0;
-    const isLegacyRoom = s.areaId === "heron_mill" || s.areaId === "canal_ridge" || s.areaId === "sluice_gate" || s.mapRev !== 2;
+    const isLegacyRoom = s.areaId === "heron_mill" || s.areaId === "canal_ridge" || s.areaId === "sluice_gate" || s.mapRev !== 3;
     this.areaId = AREAS[s.areaId] && !isLegacyRoom ? s.areaId : "mossvale_valley";
     this.questStage = s.questStage || "intro";
     this.route = s.route === "ridge" ? "ridge" : "canal";
@@ -746,10 +751,8 @@ export class PixelCombat {
     this.guideTimer -= dt;
     if (this.areaId === "mossvale_valley" && this.guideTimer <= 0) {
       this.guideTimer = 0.45;
-      const target = this.questStage === "intro" ? [-1.45, -7.25, 0.03]
-        : (this.questStage === "carry" ? [11.0, 11.4, 0.0]
-          : (this.questStage === "boss_down" ? [-1.45, -7.25, 0.03] : null));
-      this.guidePath = target ? (this.w.ground.path(this.w.p, target, 1.2) || []) : [];
+      const tObj = this.objectiveTarget;
+      this.guidePath = tObj ? (this.w.ground.path(this.w.p, tObj.pos, 1.2) || []) : [];
     }
 
     // Delayed echo bursts (Relic: 留め金)

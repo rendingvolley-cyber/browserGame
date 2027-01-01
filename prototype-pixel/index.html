@@ -31,6 +31,14 @@
     background: rgba(24, 16, 28, 0.72); border: 1px solid rgba(255, 226, 170, 0.28);
     border-radius: 6px; padding: 2px 8px; font-size: 10px; color: #ffe89a; backdrop-filter: blur(3px);
   }
+  .hud-gold { font-size: 10px; font-weight: 700; color: #ffd978; margin-left: 2px; }
+  .compass {
+    position: fixed; display: none; align-items: center; gap: 3px; pointer-events: none; z-index: 10;
+    background: rgba(24, 16, 28, 0.86); border: 1px solid rgba(255, 226, 170, 0.58);
+    border-radius: 999px; padding: 2px 8px; font-size: 10.5px; font-weight: 800; color: #ffe89a;
+    backdrop-filter: blur(3px);
+  }
+  .compass.show { display: flex; }
   .boss-bar {
     position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
     display: none; flex-direction: column; align-items: center; gap: 2px;
@@ -98,13 +106,15 @@
     <div class="xp-bar"><i id="xp-fill" style="width:0%"></i></div>
   </div>
   <span id="hp-txt" style="font-size:10px;min-width:22px;text-align:right">100</span>
+  <span class="hud-gold" id="hud-gold">0G</span>
   <div class="pips" title="回転 / 突き / 回避">
     <span class="pip-wrap"><i class="pip" id="pip-spin"></i>回</span>
     <span class="pip-wrap"><i class="pip th" id="pip-thrust"></i>突</span>
     <span class="pip-wrap"><i class="pip dg" id="pip-dodge"></i>避</span>
   </div>
 </div>
-<div class="obj-chip" id="obj-chip">ミエルと話す（東へ出発）</div>
+<div class="obj-chip" id="obj-chip">ミエルと話す</div>
+<div class="compass" id="compass"></div>
 <div class="boss-bar" id="boss-bar"><span id="boss-name">大苔スライム</span><div class="bar"><i id="boss-fill" style="width:100%"></i></div></div>
 <button class="menu-btn" id="btn-menu" aria-expanded="false">メニュー</button>
 <div class="menu-panel" id="menu-panel">
@@ -157,17 +167,17 @@
     <p id="pause-reason">ポーズ中</p>
     <p id="pause-summary" style="font-size:10.5px;color:#ffe29a"></p>
     <button id="btn-resume">再開</button>
-    <button id="btn-pause-export" style="background:#463850;color:#f6eedc">JSON保存</button>
+    <button id="btn-pause-menu" style="background:#463850;color:#f6eedc">メニュー</button>
   </div>
 </div>
 <div class="toast" id="toast"></div>
-<div class="keys" id="keys">[WASD/クリック] 移動　[1] 斬　[2] 回転　[3長押し] 突　[Space] 回避　[E] 会話　[G] 通れる道　[P] 停止</div>
+<div class="keys" id="keys">[WASD/クリック] 移動　[1] 斬　[2] 回転　[3長押し] 突　[Space] 回避　[E] 会話　[P] 停止</div>
 
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
-import { Walker } from './_kit/page/walk.js?v=smooth2';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=smooth2';
-import { CharacterRoster } from './character-composer.js?v=smooth2';
+import { Walker } from './_kit/page/walk.js?v=v3';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=v3';
+import { CharacterRoster } from './character-composer.js?v=v3';
 
 const view = document.getElementById('view');
 const out = view.getContext('2d');
@@ -376,7 +386,11 @@ document.getElementById('btn-zoom').onclick = () => {
 document.getElementById('btn-export').onclick = downloadJson;
 document.getElementById('btn-pause').onclick = () => triggerPause(true, '手動一時停止');
 document.getElementById('btn-resume').onclick = () => triggerPause(false);
-document.getElementById('btn-pause-export').onclick = downloadJson;
+document.getElementById('btn-pause-menu').onclick = () => {
+  triggerPause(false);
+  menuPanel.classList.add('open');
+  menuBtn.setAttribute('aria-expanded', 'true');
+};
 document.getElementById('btn-reset').onclick = async () => {
   if (!combat) return;
   await switchArea('mossvale_valley', 'west', { keepState: true });
@@ -456,16 +470,19 @@ async function boot() {
   };
 }
 
+function minZoom() {
+  return Math.max(view.width / scene.w, view.height / scene.h);
+}
 function zoom() {
-  if (S.zoom) return S.zoom;
-  // Crisp high-detail framing: ~960x540 window (exact 2x on 1920x1080, 1.5x on 1280x720) — sharp pixels + wide sightlines + smooth scroll!
+  const minZ = scene.w > 700 ? minZoom() : Math.min(view.width / scene.w, view.height / scene.h);
+  if (S.zoom) return Math.max(minZ, S.zoom);
   if (scene.w > 700) {
-    const raw = Math.max(view.width / 960, view.height / 540);
+    const raw = Math.max(view.width / 960, view.height / 540, minZ);
     const nearInt = Math.round(raw);
     const z = Math.abs(raw - nearInt) < 0.12 ? nearInt : Math.round(raw * 2) / 2;
-    return Math.max(1, Math.min(3, z));
+    return Math.max(minZ, Math.min(3, z));
   }
-  return Math.max(1, Math.min(3, Math.min(view.width / scene.w, view.height / scene.h)));
+  return Math.max(1, Math.min(3, minZ));
 }
 function pollPad() {
   const gp = Array.from(navigator.getGamepads?.() || []).find(Boolean);
@@ -490,6 +507,27 @@ function updateHud() {
   document.getElementById('hp-txt').textContent = `${combat.hp}`;
   document.getElementById('hp-fill').style.width = `${Math.round((combat.hp / combat.maxHp) * 100)}%`;
   document.getElementById('xp-fill').style.width = `${Math.min(100, Math.round((combat.xp / Math.max(1, combat.nextXp)) * 100))}%`;
+  document.getElementById('hud-gold').textContent = `${combat.gold}G`;
+  const cp = document.getElementById('compass');
+  const tgt = combat.objectiveTarget;
+  if (tgt && walker && view.at) {
+    const [bx, by, bw, bh] = getViewRect();
+    const [tu, tv] = walker.px(tgt.pos);
+    const off = tu < bx + 16 || tu > bx + bw - 16 || tv < by + 16 || tv > by + bh - 16;
+    if (off) {
+      const cx = bx + bw / 2, cy = by + bh / 2;
+      const sx = (tu - cx) / (bw / 2), sy = (tv - cy) / (bh / 2);
+      const m = Math.max(Math.abs(sx), Math.abs(sy)) || 1;
+      const px = Math.round(((sx / m) * 0.44 + 0.5) * innerWidth);
+      const py = Math.round(((sy / m) * 0.40 + 0.5) * innerHeight);
+      const arrow = Math.abs(sx) > Math.abs(sy) ? (sx > 0 ? '▶' : '◀') : (sy > 0 ? '▼' : '▲');
+      cp.textContent = `${arrow} ${tgt.label}`;
+      cp.style.left = `${Math.max(54, Math.min(innerWidth - 54, px))}px`;
+      cp.style.top = `${Math.max(54, Math.min(innerHeight - 54, py))}px`;
+      cp.style.transform = 'translate(-50%, -50%)';
+      cp.classList.add('show');
+    } else cp.classList.remove('show');
+  } else cp.classList.remove('show');
   document.getElementById('pip-spin').classList.toggle('cd', combat.cooldowns.spin > 0);
   document.getElementById('pip-thrust').classList.toggle('cd', combat.cooldowns.thrust > 0);
   document.getElementById('pip-dodge').classList.toggle('cd', combat.cooldowns.dodge > 0);

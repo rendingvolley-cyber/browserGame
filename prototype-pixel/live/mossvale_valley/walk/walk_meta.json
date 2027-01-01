@@ -84,13 +84,13 @@
    "floor": 0,
    "look": 0,
    "dirIdx": 1,
-   "approach_x": 0.7,
-   "approach_y": -10.0,
-   "approach_u": 293.8,
-   "approach_v": 462.92
+   "approach_x": 0.6,
+   "approach_y": -11.0,
+   "approach_u": 268.91,
+   "approach_v": 473.11
   },
   {
-   "near": 7.09,
+   "near": 7.27,
    "id": "bench_2",
    "label": "Bench",
    "kind": "bench",
@@ -105,10 +105,10 @@
    "floor": 0,
    "look": 0,
    "dirIdx": 1,
-   "approach_x": 0.8,
-   "approach_y": -9.5,
-   "approach_u": 307.38,
-   "approach_v": 458.4
+   "approach_x": 0.2,
+   "approach_y": -8.7,
+   "approach_u": 311.9,
+   "approach_v": 442.56
   },
   {
    "near": -5.67,
@@ -150,7 +150,7 @@
    "approach_x": -7.3,
    "approach_y": -0.2,
    "approach_u": 334.53,
-   "approach_v": 233.84
+   "approach_v": 233.16
   }
  ],
  "interacts": [],
