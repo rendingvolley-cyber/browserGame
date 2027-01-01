@@ -1924,7 +1924,6 @@
     const isBoss = e.type === "giant_slime";
     e.dead = true; e.respawn = isBoss ? 45 : 12; e.telegraph = 0;
     window.AUDIO.play("purify");
-    addFloat(e.x, enemyHitCenterY(e) - (isBoss ? 98 : 38), "撃破!", "#4d8a3c", isBoss ? 18 : 15);
     for (let i = 0; i < (isBoss ? 28 : 18); i++) {
       const a = Math.random() * Math.PI * 2;
       state.particles.push({
@@ -2125,7 +2124,6 @@
           state.player.mp = state.player.maxMp;
           window.AUDIO.play("heal");
           spawnRipple(1960, 1316, "#86f2e2", 120);
-          addFloat(state.player.x, state.player.y - 54, "全回復!", "#2f9f92", 15);
           addLog("古石門の癒やしの泉で HP・MP が全回復しました。", "quest");
           toast("✨ 癒やしの泉で全回復！");
         } else {
@@ -2717,7 +2715,6 @@
           if ((hit.dewMark || 0) > 0) {
             hit.dewMark = 0;
             spawnRipple(hit.x, enemyHitCenterY(hit), "#7ae4e0", 112);
-            addFloat(hit.x, enemyHitCenterY(hit) - 52, "共鳴!", "#2c9ea6", 16);
             state.shake = Math.max(state.shake, 5.5);
             for (const o of state.enemies) {
               if (o.dead || Math.hypot(o.x - hit.x, o.y - hit.y) > 118 + o.radius) continue;
