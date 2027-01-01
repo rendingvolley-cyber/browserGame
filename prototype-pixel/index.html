@@ -124,6 +124,7 @@
   <div class="menu-row"><span>外套 [C]</span><button id="btn-cape">紅マント</button></div>
   <div class="menu-row"><span>表示</span>
     <div>
+      <button id="btn-walkgrid" aria-pressed="false">道[G]</button>
       <button id="btn-pop" aria-pressed="false">数値OFF</button>
       <button id="btn-mute">音ON</button>
       <button id="btn-zoom">拡大</button>
@@ -155,12 +156,12 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
-<div class="keys" id="keys">[WASD/矢印] 移動　[1] 斬　[2] 回転　[3長押し] 突　[Space] 回避　[E] 会話/移動　[P] 停止</div>
+<div class="keys" id="keys">[WASD/クリック] 移動　[1] 斬　[2] 回転　[3長押し] 突　[Space] 回避　[E] 会話　[G] 通れる道　[P] 停止</div>
 
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
-import { Walker } from './_kit/page/walk.js';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=seamless4';
+import { Walker } from './_kit/page/walk.js?v=smooth1';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=smooth1';
 import { CharacterRoster } from './character-composer.js';
 
 const view = document.getElementById('view');
@@ -323,6 +324,28 @@ document.getElementById('btn-up-hp').onclick = () => { if (!combat) return; comb
 document.getElementById('btn-job').onclick = () => { if (combat) setJob(jobIdx + 1); };
 document.getElementById('btn-weapon').onclick = () => { if (!combat) return; combat.setWeapon(combat.weaponIdx + 1); syncMenuLabels(); };
 document.getElementById('btn-cape').onclick = () => { if (!combat) return; combat.setCape(combat.capeIdx + 1); syncMenuLabels(); };
+const walkGridCache = new WeakMap();
+function getWalkGridCanvas(wk) {
+  if (walkGridCache.has(wk)) return walkGridCache.get(wk);
+  const c = new OffscreenCanvas(wk.meta.width, wk.meta.height);
+  const cg = c.getContext('2d');
+  const G = wk.ground;
+  for (let i = 0; i < G.z.length; i++) {
+    const z = G.z[i];
+    if (z !== z) continue;
+    const [u, v] = wk.px(G.pos(i));
+    const edge = G.room[i] === 0;
+    cg.fillStyle = edge ? 'rgba(255, 224, 120, 0.48)' : (z > 0.5 ? 'rgba(190, 140, 255, 0.30)' : 'rgba(90, 240, 165, 0.28)');
+    cg.fillRect(Math.round(u) - 2, Math.round(v) - 1, 4, 2);
+  }
+  walkGridCache.set(wk, c);
+  return c;
+}
+document.getElementById('btn-walkgrid').onclick = (e) => {
+  if (!combat) return;
+  combat.showWalkGrid = !combat.showWalkGrid;
+  e.target.setAttribute('aria-pressed', combat.showWalkGrid);
+};
 document.getElementById('btn-pop').onclick = (e) => {
   if (!combat) return; combat.showPopups = !combat.showPopups;
   e.target.textContent = combat.showPopups ? '数値ON' : '数値OFF'; e.target.setAttribute('aria-pressed', combat.showPopups);
@@ -482,6 +505,12 @@ function paint() {
     if (u >= 1) S.from = null;
   }
   combat.paintFx(g);
+  if (combat.showWalkGrid && walker) {
+    g.save();
+    g.globalAlpha = 0.85;
+    g.drawImage(getWalkGridCanvas(walker), 0, 0);
+    g.restore();
+  }
 }
 function put() {
   const [bx, by, , , z] = getViewRect();
@@ -532,7 +561,10 @@ view.addEventListener('pointerdown', (e) => {
   const foe = combat.enemyAt(...p);
   if (foe) { combat.queueAction('slash', walker.px([foe.x, foe.y, foe.z])); return; }
   const to = walker.seatAt(...p) ?? walker.under(...p);
-  if (to) walker.go(to);
+  if (to) {
+    const ok = walker.go(to);
+    combat.walkGoal = ok && !to.id ? to : null;
+  }
   else combat.queueAction('slash', p);
 });
 addEventListener('keydown', (e) => {
@@ -545,6 +577,10 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Digit3' && !e.repeat) combat.beginCharge();
   if (e.code === 'Space') combat.queueAction('dodge');
   if (e.code === 'KeyE') tryInteract();
+  if (e.code === 'KeyG') {
+    combat.showWalkGrid = !combat.showWalkGrid;
+    document.getElementById('btn-walkgrid').setAttribute('aria-pressed', combat.showWalkGrid);
+  }
   if (e.code === 'KeyJ') setJob(jobIdx + 1);
   if (e.code === 'KeyQ') { combat.setWeapon(combat.weaponIdx + 1); syncMenuLabels(); }
   if (e.code === 'KeyC') { combat.setCape(combat.capeIdx + 1); syncMenuLabels(); }

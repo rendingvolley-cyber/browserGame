@@ -160,6 +160,9 @@ export class PixelCombat {
     this.sitMask = buildCapeMask(walker.seats);
     this.capeCache = { walk: new Map([["crimson", walker.sheet]]), sit: new Map([["crimson", walker.seats]]) };
     this.showPopups = false;
+    this.showWalkGrid = false;
+    this.walkGoal = null;
+    this.guideDots = null;
     this.sc = new OffscreenCanvas(64, 64);
     this.sg = this.sc.getContext("2d", { willReadFrequently: true });
     this.sprites = {};
@@ -732,10 +735,11 @@ export class PixelCombat {
       }
       if (a.t >= a.dur) this.action = null;
     } else if (this.charging) {
-      if (keys[0] || keys[1]) this.w.step(dt * 0.60, keys);
+      if (keys[0] || keys[1]) this.w.step(dt * 0.72, keys);
     } else {
-      this.w.step(dt, keys);
+      this.w.step(dt * 1.25, keys);
     }
+    if (this.walkGoal && (!this.w.way.length || this.w.seat)) this.walkGoal = null;
 
     // Delayed echo bursts (Relic: 留め金)
     for (let i = this.echoes.length - 1; i >= 0; i--) {
@@ -1048,6 +1052,54 @@ export class PixelCombat {
           g.fillStyle = e.boss ? "#f4a438" : (e.vulnT > 0 ? "#ff98aa" : "#e06444");
           g.fillRect(bx + 1, by + 1, Math.max(0, Math.round((bw - 2) * (e.hp / e.maxHp))), 1);
         }
+      }]);
+    }
+    // Subtle translucent hero silhouette ghost drawn LAST whenever roof/trees hide the hero!
+    if (this.w.p) {
+      out.push([999, (g) => {
+        const [u, v] = this.w.px(this.w.p);
+        const ux = Math.round(u), vy = Math.round(v);
+        const dIdx = Math.max(0, Math.min(this.w.meta.width * this.w.meta.height - 1, (vy - 12) * this.w.meta.width + ux));
+        const dVal = this.w.depth[dIdx] || 0;
+        const own = (this.w.p[0] - this.w.p[1]) * S38 + this.w.p[2] * 0.5;
+        const occluded = dVal && dVal / 100 - 64 > own + 0.35;
+        if (occluded) {
+          g.save();
+          g.globalAlpha = 0.42;
+          g.drawImage(this.w.sheet, 2 * 64, this.w.dir * 64, 64, 64, ux - 32, vy - 58, 64, 64);
+          g.restore();
+        }
+      }]);
+    }
+    // Guide stepping dots showing the main road from Mill -> behind Mill -> Arched Bridge -> Sluice Gate Boss Arena!
+    if (this.areaId === "mossvale_valley") {
+      out.push([-995, (g) => {
+        if (!this.guideDots) {
+          const pts = [
+            [-0.8, -6.5, 0], [0.2, -5.6, 0], [-0.8, -4.4, 0], [-2.8, -4.4, 0],
+            [-3.8, -2.5, 0], [-3.8, 0.2, 0], [-2.6, 2.2, 0], [-0.8, 3.6, 0],
+            [0.8, 4.8, 0], [2.4, 5.2, 0.35], [4.2, 5.2, 0.42], [6.2, 5.2, 0.0],
+            [8.2, 5.4, 0], [10.2, 6.2, 0], [10.8, 8.2, 0], [11.0, 10.0, 0],
+          ];
+          this.guideDots = pts.map(p => {
+            const c = this.w.ground.cell(p, 1.2);
+            return c >= 0 ? this.w.ground.pos(c) : p;
+          });
+        }
+        for (let i = 0; i < this.guideDots.length; i++) {
+          const [du, dv] = this.w.px(this.guideDots[i]);
+          const pulse = 0.40 + 0.35 * Math.sin(this.t * 3.5 - i * 0.55);
+          g.globalAlpha = pulse;
+          g.fillStyle = "#2a1d14"; g.fillRect(Math.round(du) - 2, Math.round(dv) - 1, 5, 3);
+          g.fillStyle = i >= 11 ? "#ffd478" : "#c6fce8"; g.fillRect(Math.round(du) - 1, Math.round(dv), 3, 1);
+        }
+        g.globalAlpha = 1;
+      }]);
+    }
+    // Click-to-walk destination ring
+    if (this.walkGoal) {
+      out.push([(this.walkGoal[0] - this.walkGoal[1]) * Math.SQRT1_2 + 0.01, (g) => {
+        this.drawGroundCircle(g, this.walkGoal[0], this.walkGoal[1], this.walkGoal[2], 0.35 + Math.sin(this.t * 7) * 0.06, "#fff2a8", true);
       }]);
     }
     return out;

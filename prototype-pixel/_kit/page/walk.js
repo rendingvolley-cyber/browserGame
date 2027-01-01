@@ -6,7 +6,7 @@
 // The pictures are sheets of 64 x 64: columns are the eight pictures of a step, rows the directions S SE E NE N NW W SW (towards us first). The foot stands on row 58, the hip of a seated figure
 // lies on row 45, the middle is column 32.
 // The one who comes with the kit is a doll of nb3-pixel-paperdoll-craft. Every walking sheet of nb3-pixel-character-craft (studio_64, iso8) fits as well.
-import { Ground, unpack } from './paths.js';
+import { Ground, unpack } from './paths.js?v=smooth1';
 
 const S38 = Math.sqrt(3 / 8), S34 = Math.sqrt(.75), FOOT = 58, HIP = 45, SPEED = 2.6, STEP = .285;      // metres per second; metres per picture of the walk
 const image = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return createImageBitmap(await r.blob()); };

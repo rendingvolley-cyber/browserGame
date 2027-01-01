@@ -74,15 +74,28 @@ export class Ground {
     return best;
   }
 
-  // one small step on foot from p = [x, y, z]: straight on, else along whatever is in the way, else nothing
+  // Smooth tangential wall-sliding step: tries straight ahead, then gently angled slides around corners & isometric walls!
   step(p, dx, dy) {
-    const c = this.cell(p, .15);
-    for (const [a, b] of [[dx, dy], [dx, 0], [0, dy]]) {
-      if (!a && !b) continue;
-      const q = this.cell([p[0] + a, p[1] + b, p[2]], .08);
-      if (q >= 0 && (q === c || Math.abs(this.z[q] - p[2]) <= this.nav.maxStepDeltaM + .015)) return [p[0] + a, p[1] + b, this.z[q]];
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-6) return p;
+    const c = this.cell(p, .20);
+    const maxD = this.nav.maxStepDeltaM + .03;
+    const tryMove = (ax, ay) => {
+      const q = this.cell([p[0] + ax, p[1] + ay, p[2]], .10);
+      if (q >= 0 && (q === c || Math.abs(this.z[q] - p[2]) <= maxD)) return [p[0] + ax, p[1] + ay, this.z[q]];
+      return null;
+    };
+    const direct = tryMove(dx, dy);
+    if (direct) return direct;
+    // Try world axes + symmetric angled tangential slides so isometric walls never snag the player
+    const base = Math.atan2(dy, dx);
+    for (const deg of [22, -22, 42, -42, 62, -62, 78, -78]) {
+      const rad = base + (deg * Math.PI) / 180;
+      const scale = Math.max(0.45, Math.cos((Math.abs(deg) * Math.PI) / 180));
+      const r = tryMove(Math.cos(rad) * len * scale, Math.sin(rad) * len * scale);
+      if (r) return r;
     }
-    return p;
+    return tryMove(dx, 0) || tryMove(0, dy) || p;
   }
 
   // can one walk from a to b in a straight line?
