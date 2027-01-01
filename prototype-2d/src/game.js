@@ -181,6 +181,7 @@
       baseAtk: 21, baseDef: 7, gold: 50,
       dodgeTimer: 0, dodgeCd: 0, dodgeDx: 1, dodgeDy: 0,
       invuln: 0, hurtFlash: 0, downTimer: 0, attackAnim: 0, attackAngle: 0,
+      counterTimer: 0,
       cds: [0, 0, 0, 0],
       dest: null,
       copper: 0, herbs: 0, jelly: 0,
@@ -935,13 +936,13 @@
       name: isBoss ? "大苔スライム" : isWisp ? "露ボタル" : "苔スライム",
       lv: isBoss ? 3 : isWisp ? 2 : 1,
       x, y, homeX: x, homeY: y,
-      hp: isBoss ? 420 : isWisp ? 92 : 74,
-      maxHp: isBoss ? 420 : isWisp ? 92 : 74,
-      atk: isBoss ? 20 : isWisp ? 17 : 13,
+      hp: isBoss ? 360 : isWisp ? 82 : 64,
+      maxHp: isBoss ? 360 : isWisp ? 82 : 64,
+      atk: isBoss ? 20 : isWisp ? 16 : 12,
       xp: isBoss ? 120 : isWisp ? 26 : 18,
       gold: isBoss ? 110 : isWisp ? 16 : 10,
       radius: isBoss ? 58 : isWisp ? 19 : 21,
-      hitFlash: 0, knockX: 0, knockY: 0,
+      hitFlash: 0, knockX: 0, knockY: 0, dewMark: 0,
       hop: nextRand() * Math.PI * 2,
       attackCd: 1.2 + nextRand(),
       heavyCd: 2.0,
@@ -1729,32 +1730,40 @@
     const p = state.player;
     if (p.downTimer > 0 || p.cds[slot] > 0) return;
     if (slot === 0) {
-      p.cds[0] = 0.34;
+      const isCounter = (p.counterTimer || 0) > 0;
+      p.counterTimer = 0;
+      p.cds[0] = isCounter ? 0.24 : 0.30;
       if (!inUpdateTick) skipSlot0CdTick = true;
       const ang = getAimAngle(wx, wy);
-      p.attackAnim = 0.22; p.attackAngle = ang;
+      p.attackAnim = isCounter ? 0.28 : 0.22; p.attackAngle = ang;
       updateFacingFromVec(Math.cos(ang), Math.sin(ang));
       window.AUDIO.play("swing");
-      state.slashes.push({ x: p.x, y: p.y - 22, ang, r: 84, arc: 1.55, t: 0, maxT: 0.22, color: "#fff6d8" });
+      const reach = isCounter ? 124 : 98;
+      state.slashes.push({ x: p.x, y: p.y - 22, ang, r: isCounter ? 110 : 84, arc: isCounter ? 2.1 : 1.55, t: 0, maxT: isCounter ? 0.28 : 0.22, color: isCounter ? "#ffe28a" : "#fff6d8" });
+      if (isCounter) state.shake = Math.max(state.shake, 5.5);
       for (const e of state.enemies) {
         if (e.dead) continue;
         const dx = e.x - p.x, dy = e.y - p.y, dist = Math.hypot(dx, dy);
-        if (dist <= 98 + e.radius) {
+        if (dist <= reach + e.radius) {
           const diff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - ang), Math.cos(Math.atan2(dy, dx) - ang)));
-          if (diff < 1.15 || dist < 44) damageEnemy(e, Math.round(getAtk() * (0.95 + nextRand() * 0.2)), "#3b2f26");
+          if (diff < (isCounter ? 1.4 : 1.15) || dist < 48) {
+            const mult = isCounter ? 2.2 : (0.95 + nextRand() * 0.2);
+            damageEnemy(e, Math.round(getAtk() * mult), isCounter ? "#d98c18" : "#3b2f26", isCounter, isCounter);
+          }
         }
       }
     } else if (slot === 1) {
       if (p.mp < 12) { toast("MPが足りません"); return; }
-      p.mp -= 12; p.cds[1] = 2.5;
+      p.mp -= 12; p.cds[1] = 2.2;
       p.attackAnim = 0.3;
       window.AUDIO.play("swing");
-      state.slashes.push({ x: p.x, y: p.y - 22, ang: 0, r: 112, arc: Math.PI * 2, t: 0, maxT: 0.3, color: "#d6f2c8" });
+      state.slashes.push({ x: p.x, y: p.y - 22, ang: 0, r: 112, arc: Math.PI * 2, t: 0, maxT: 0.3, color: "#c2f2d8" });
       state.shake = Math.max(state.shake, 5);
       for (const e of state.enemies) {
         if (e.dead) continue;
-        if (Math.hypot(e.x - p.x, e.y - p.y) <= 122 + e.radius) {
-          damageEnemy(e, Math.round(getAtk() * 1.55), "#3b7840", true);
+        if (Math.hypot(e.x - p.x, e.y - p.y) <= 128 + e.radius) {
+          e.dewMark = 4.0;
+          damageEnemy(e, Math.round(getAtk() * 1.55), "#2d7e58", true);
         }
       }
     } else if (slot === 2) {
@@ -1791,7 +1800,22 @@
     for (const cid of p.equippedCards) {
       if (CARD_DEFS[cid]?.dodgeCdReduce) dodgeCdReduce += CARD_DEFS[cid].dodgeCdReduce;
     }
-    p.dodgeCd = Math.max(0.55, 1.05 - dodgeCdReduce); p.dodgeTimer = 0.2; p.invuln = 0.28;
+    p.dodgeCd = Math.max(0.38, 0.62 - dodgeCdReduce); p.dodgeTimer = 0.22; p.invuln = 0.34;
+    // Check Just-Dodge right when dodging inside an enemy's active danger zone!
+    const nearDanger = state.enemies.some(e => {
+      if (e.dead || e.telegraph <= 0) return false;
+      const tc = getTelegraphCenter(e);
+      return Math.hypot(p.x - tc.x, p.y - tc.y) <= (e.telegraphRadius || 66) + 18;
+    });
+    if (nearDanger) {
+      p.counterTimer = 2.0;
+      p.dodgeCd = 0.22;
+      state.hitstop = Math.max(state.hitstop, 0.085);
+      state.shake = Math.max(state.shake, 3.5);
+      spawnRipple(p.x, p.y - 6, "#ffe48a", 72);
+      addFloat(p.x, p.y - 62, "JUST!", "#e29a16", 18);
+      window.AUDIO.play("rare");
+    }
     const dx = (touchMove.active ? touchMove.dx : 0)
       || (Math.abs(padDx) > 0.2 ? padDx : 0)
       || (Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft")));
@@ -1809,15 +1833,21 @@
     }
   }
 
-  function damageEnemy(e, dmg, color = "#3b2f26", heavy = false) {
+  function damageEnemy(e, dmg, color = "#3b2f26", heavy = false, forceCrit = false) {
     if (e.dead) return;
     let critBonus = 0;
     for (const cid of state.player.equippedCards) {
       if (CARD_DEFS[cid]?.crit) critBonus += CARD_DEFS[cid].crit;
     }
-    const crit = nextRand() < Math.min(0.65, 0.16 + critBonus);
-    const total = Math.round(dmg * (crit ? 1.55 : 1));
+    const crit = forceCrit || nextRand() < Math.min(0.65, 0.16 + critBonus);
+    const total = Math.round(dmg * (crit && !forceCrit ? 1.55 : 1));
     e.hp -= total; e.hitFlash = 0.16; state.targetId = e.id;
+    // Cancel normal enemy charge on heavy hit or crit -> feels crisp & fair!
+    if (e.type !== "giant_slime" && e.telegraph > 0 && (heavy || crit)) {
+      e.telegraph = 0;
+      e.attackCd = Math.max(e.attackCd, 1.35);
+      addFloat(e.x, enemyHitCenterY(e) - 48, "BREAK!", "#2d8a86", 14);
+    }
     const ang = Math.atan2(e.y - state.player.y, e.x - state.player.x);
     const knockScale = e.type === "giant_slime" ? 0.25 : 1;
     e.knockX = Math.cos(ang) * (heavy ? 180 : 110) * knockScale;
@@ -2281,6 +2311,7 @@
     p.invuln = Math.max(0, p.invuln - dt);
     p.hurtFlash = Math.max(0, p.hurtFlash - dt);
     p.dodgeCd = Math.max(0, p.dodgeCd - dt);
+    p.counterTimer = Math.max(0, (p.counterTimer || 0) - dt);
     p.attackAnim = Math.max(0, p.attackAnim - dt);
     if (skipSlot0CdTick) {
       skipSlot0CdTick = false;
@@ -2501,6 +2532,7 @@
       const isBoss = e.type === "giant_slime";
       e.hop += dt * (isBoss ? 2.8 : e.type === "dew_wisp" ? 3.2 : 4.2);
       e.hitFlash = Math.max(0, e.hitFlash - dt);
+      e.dewMark = Math.max(0, (e.dewMark || 0) - dt);
       e.knockX *= Math.pow(0.001, dt); e.knockY *= Math.pow(0.001, dt);
       const kx = e.x + e.knockX * dt, ky = e.y + e.knockY * dt;
       if (!isBlocked(kx, e.y, isBoss ? 36 : 14)) e.x = kx;
@@ -2542,21 +2574,21 @@
         }
       } else if (canStartAggro && bossTrailEntered && p.downTimer <= 0 && isBoss && e.hp <= e.maxHp * 0.70 && e.heavyCd <= 0 && d <= 136 && e.attackCd <= 0) {
         e.attackKind = "heavy";
-        e.telegraphMax = 0.85;
-        e.telegraph = 0.85;
+        e.telegraphMax = 1.05;
+        e.telegraph = 1.05;
         e.telegraphRadius = 144;
         e.telegraphX = e.x;
         e.telegraphY = e.y;
-        e.attackCd = 2.2;
+        e.attackCd = 2.6;
         e.heavyCd = 5.5;
       } else if (canStartAggro && bossTrailEntered && p.downTimer <= 0 && d <= (isBoss ? 86 : 48) && e.attackCd <= 0) {
         e.attackKind = "normal";
-        e.telegraphMax = isBoss ? 0.50 : 0.36;
+        e.telegraphMax = isBoss ? 0.72 : 0.62;
         e.telegraph = e.telegraphMax;
         e.telegraphRadius = isBoss ? 92 : 66;
         e.telegraphX = e.x;
         e.telegraphY = e.y;
-        e.attackCd = isBoss ? 1.85 : 1.65;
+        e.attackCd = isBoss ? 2.2 : 2.15;
       } else if (canStartAggro && bossTrailEntered && p.downTimer <= 0 && d < (isBoss ? 210 : 290) && d > (isBoss ? 78 : 40)) {
         const spd = isBoss ? 52 : e.type === "dew_wisp" ? 56 : 64;
         const nx = e.x + ((p.x - e.x) / d) * spd * dt;
@@ -2576,7 +2608,18 @@
         const hit = state.enemies.find(e => !e.dead && Math.hypot(e.x - pr.x, enemyHitCenterY(e) - pr.y) < e.radius + 14);
         if (hit) {
           state.projectiles.splice(i, 1);
-          damageEnemy(hit, pr.dmg, "#c98b18");
+          if ((hit.dewMark || 0) > 0) {
+            hit.dewMark = 0;
+            spawnRipple(hit.x, enemyHitCenterY(hit), "#7ae4e0", 112);
+            addFloat(hit.x, enemyHitCenterY(hit) - 52, "共鳴!", "#2c9ea6", 16);
+            state.shake = Math.max(state.shake, 5.5);
+            for (const o of state.enemies) {
+              if (o.dead || Math.hypot(o.x - hit.x, o.y - hit.y) > 118 + o.radius) continue;
+              damageEnemy(o, Math.round(pr.dmg * 1.45), "#268a94", true);
+            }
+          } else {
+            damageEnemy(hit, pr.dmg, "#c98b18");
+          }
           continue;
         }
       }
@@ -3055,6 +3098,17 @@
       }
     }
     if (!doll) doll = assets[heroDef.assetKey] || assets.playerNbA || assets.playerNbB || assets.playerDoll;
+    // Golden aura ring when Just-Dodge Counter is primed!
+    if ((p.counterTimer || 0) > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const cg = ctx.createRadialGradient(p.x, p.y - 26, 6, p.x, p.y - 26, 46);
+      cg.addColorStop(0, "rgba(255, 240, 152, 0.44)");
+      cg.addColorStop(1, "rgba(255, 210, 96, 0)");
+      ctx.fillStyle = cg;
+      ctx.beginPath(); ctx.arc(p.x, p.y - 26, 46, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
     ctx.save();
     drawGroundContactShadow(p.x, p.y - 1, 18, 6.2, 0.24, 0.44);
 
@@ -3253,6 +3307,16 @@
     // 0R-A: Telegraph is now drawn strictly on the ground layer below entities
     if (!inBodyView) return;
     ctx.save();
+    if ((e.dewMark || 0) > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const dg = ctx.createRadialGradient(e.x, e.y - 12, 4, e.x, e.y - 12, 34);
+      dg.addColorStop(0, "rgba(130, 236, 224, 0.42)");
+      dg.addColorStop(1, "rgba(110, 214, 216, 0)");
+      ctx.fillStyle = dg;
+      ctx.beginPath(); ctx.arc(e.x, e.y - 12, 34, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
     if (e.type === "dew_wisp") {
       const hover = 7 + Math.sin(e.hop) * 5.5;
       const shScale = 1 - (hover / 60);
