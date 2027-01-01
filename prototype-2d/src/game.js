@@ -1771,25 +1771,50 @@
     if (slot === 0) {
       const isCounter = (p.counterTimer || 0) > 0;
       p.counterTimer = 0;
-      p.cds[0] = isCounter ? 0.24 : 0.30;
+      if ((p.comboTimer || 0) <= 0) p.comboStep = 0;
+      const step = isCounter ? 2 : (p.comboStep || 0);
+      p.comboStep = (step + 1) % 3;
+      p.comboTimer = 0.85;
+      p.cds[0] = isCounter ? 0.24 : (step === 2 ? 0.36 : 0.28);
       if (!inUpdateTick) skipSlot0CdTick = true;
       const ang = getAimAngle(wx, wy);
-      p.attackAnim = isCounter ? 0.28 : 0.22; p.attackAngle = ang;
+      p.attackAnim = isCounter ? 0.32 : (step === 2 ? 0.30 : 0.25);
+      p.attackAngle = ang;
       updateFacingFromVec(Math.cos(ang), Math.sin(ang));
       window.AUDIO.play("swing");
-      const reach = isCounter ? 124 : 98;
+      // Magnetic forward step-in lunge toward target so swings physically connect!
+      const nearestTarget = state.enemies
+        .filter(e => !e.dead && Math.hypot(e.x - p.x, e.y - p.y) < 165)
+        .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+      let lungeSpeed = step === 2 ? 190 : 120;
+      if (nearestTarget) {
+        const distToT = Math.hypot(nearestTarget.x - p.x, nearestTarget.y - p.y);
+        if (distToT < nearestTarget.radius + 64) lungeSpeed = 0;
+      }
+      p.lungeVx = Math.cos(ang) * lungeSpeed;
+      p.lungeVy = Math.sin(ang) * lungeSpeed;
+      p.lungeTimer = lungeSpeed > 0 ? 0.09 : 0;
+
+      const reach = isCounter ? 128 : (step === 2 ? 114 : 102);
       const curWt = WEAPON_TIERS[Math.min(WEAPON_TIERS.length - 1, Math.max(0, p.weaponTier || 0))];
       const slashColor = isCounter ? "#ffe28a" : (curWt?.slashColor || "#fff6d8");
-      state.slashes.push({ x: p.x, y: p.y - 22, ang, r: isCounter ? 110 : 84, arc: isCounter ? 2.1 : 1.55, t: 0, maxT: isCounter ? 0.28 : 0.22, color: slashColor });
-      if (isCounter) state.shake = Math.max(state.shake, 5.5);
+      const arcSpan = isCounter ? 2.2 : (step === 2 ? 1.95 : 1.62);
+      state.slashes.push({
+        x: p.x + Math.cos(ang) * 14, y: p.y - 24 + Math.sin(ang) * 8,
+        ang, r: isCounter ? 112 : (step === 2 ? 98 : 86),
+        arc: arcSpan, t: 0, maxT: isCounter ? 0.28 : 0.22,
+        color: slashColor, flipArc: step === 1,
+      });
+      if (isCounter || step === 2) state.shake = Math.max(state.shake, isCounter ? 5.5 : 3.5);
       for (const e of state.enemies) {
         if (e.dead) continue;
         const dx = e.x - p.x, dy = e.y - p.y, dist = Math.hypot(dx, dy);
         if (dist <= reach + e.radius) {
           const diff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - ang), Math.cos(Math.atan2(dy, dx) - ang)));
-          if (diff < (isCounter ? 1.4 : 1.15) || dist < 48) {
-            const mult = isCounter ? 2.2 : (0.95 + nextRand() * 0.2);
-            damageEnemy(e, Math.round(getAtk() * mult), isCounter ? "#d98c18" : "#3b2f26", isCounter, isCounter);
+          if (diff < (isCounter ? 1.45 : (step === 2 ? 1.32 : 1.2)) || dist < 52) {
+            const comboMult = step === 2 ? 1.38 : (step === 1 ? 1.12 : 1.0);
+            const mult = isCounter ? 2.2 : comboMult * (0.96 + nextRand() * 0.14);
+            damageEnemy(e, Math.round(getAtk() * mult), isCounter ? "#d98c18" : "#3b2f26", isCounter || step === 2, isCounter);
           }
         }
       }
@@ -1897,8 +1922,17 @@
     e.knockX = Math.cos(ang) * (heavy ? 180 : 110) * knockScale;
     e.knockY = Math.sin(ang) * (heavy ? 180 : 110) * knockScale;
     addFloat(e.x + (Math.random() - 0.5) * 16, enemyHitCenterY(e) - (e.type === "giant_slime" ? 90 : 28), crit ? `${total}!` : String(total), crit ? "#c47412" : color, crit ? 18 : 14);
-    state.hitstop = Math.max(state.hitstop, heavy || crit ? 0.045 : 0.025);
-    state.shake = Math.max(state.shake, heavy || crit ? 4.5 : 2);
+    state.hitstop = Math.max(state.hitstop, heavy || crit ? 0.055 : 0.032);
+    state.shake = Math.max(state.shake, heavy || crit ? 5.2 : 2.8);
+    // Sharp 4-point contact impact flash right between blade & enemy!
+    const hx = state.player.x + (e.x - state.player.x) * 0.72;
+    const hy = enemyHitCenterY(e) + (e.type === "giant_slime" ? 12 : 0);
+    state.slashes.push({
+      impact: true, x: hx, y: hy,
+      ang: ang + (Math.random() - 0.5) * 0.5,
+      r: (heavy || crit) ? 34 : 24,
+      t: 0, maxT: 0.16, color: crit ? "#ffe47a" : "#fff7dc",
+    });
     window.AUDIO.play("hit");
     for (let i = 0; i < (crit ? 10 : 6); i++) {
       const a = Math.random() * Math.PI * 2;
@@ -2418,7 +2452,15 @@
     p.hurtFlash = Math.max(0, p.hurtFlash - dt);
     p.dodgeCd = Math.max(0, p.dodgeCd - dt);
     p.counterTimer = Math.max(0, (p.counterTimer || 0) - dt);
+    p.comboTimer = Math.max(0, (p.comboTimer || 0) - dt);
     p.attackAnim = Math.max(0, p.attackAnim - dt);
+    if ((p.lungeTimer || 0) > 0) {
+      p.lungeTimer = Math.max(0, p.lungeTimer - dt);
+      const lx = p.x + (p.lungeVx || 0) * dt;
+      const ly = p.y + (p.lungeVy || 0) * dt;
+      if (!isBlocked(lx, p.y)) p.x = lx;
+      if (!isBlocked(p.x, ly)) p.y = ly;
+    }
     if (skipSlot0CdTick) {
       skipSlot0CdTick = false;
     } else {
@@ -3300,7 +3342,7 @@
     if (p.dodgeTimer > 0 && heroDef.dodgeKey && assets[heroDef.dodgeKey]) {
       doll = assets[heroDef.dodgeKey];
       isActionPose = true;
-    } else if (p.attackAnim > 0.12 && heroDef.slashKey && assets[heroDef.slashKey]) {
+    } else if (p.attackAnim > 0.04 && heroDef.slashKey && assets[heroDef.slashKey]) {
       doll = assets[heroDef.slashKey];
       isActionPose = true;
     } else if (p.moving && heroDef.walkKeys) {
@@ -3655,10 +3697,11 @@
       if (img) {
         ctx.save();
         ctx.translate(e.x, e.y - lift);
-        ctx.scale(sx, sy);
-        if (!isBoss && e.hitFlash > 0) ctx.filter = "brightness(1.5)";
+        const hitSq = e.hitFlash > 0 ? Math.min(1, e.hitFlash / 0.16) : 0;
+        ctx.scale(sx * (1 + hitSq * (isBoss ? 0.11 : 0.18)), sy * (1 - hitSq * (isBoss ? 0.10 : 0.16)));
+        if (e.hitFlash > 0) ctx.filter = isBoss ? "brightness(1.42) contrast(1.08)" : "brightness(1.65)";
         ctx.drawImage(img, -dw * 0.5, -h * anchorY, dw, h);
-        if (!isBoss && e.hitFlash > 0) ctx.filter = "none";
+        if (e.hitFlash > 0) ctx.filter = "none";
         if (isBoss) {
           // Scaled golden crown accent cleanly above boss leaf sprout
           const cy = hopping ? -h * 0.80 : -h * 0.71;
@@ -4090,7 +4133,27 @@
     for (const s of state.slashes) {
       const a = 1 - s.t / s.maxT;
       ctx.save(); ctx.globalAlpha = a * 0.85;
-      if (s.beam) {
+      if (s.impact) {
+        // Crisp 4-point star impact burst right at blade-to-enemy contact point!
+        const p = s.t / s.maxT;
+        const sc = 0.65 + p * 0.85;
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.ang);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = s.color;
+        for (let k = 0; k < 2; k++) {
+          ctx.save();
+          if (k === 1) ctx.rotate(Math.PI * 0.5);
+          const len = s.r * sc * (k === 0 ? 1.25 : 0.85);
+          const w = Math.max(1.5, 6 * a);
+          ctx.beginPath();
+          ctx.moveTo(-len, 0); ctx.lineTo(0, -w); ctx.lineTo(len, 0); ctx.lineTo(0, w);
+          ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(0, 0, Math.max(2, 11 * a), 0, Math.PI * 2); ctx.fill();
+      } else if (s.beam) {
         ctx.strokeStyle = s.color; ctx.lineWidth = 5 * a;
         ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.tx, s.ty); ctx.stroke();
       } else {
