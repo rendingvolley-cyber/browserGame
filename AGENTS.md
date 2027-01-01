@@ -25,3 +25,8 @@
 - Museに候補を多数作らせ、比較・選定後に必要な分だけCodexが組み込む。生成を節約すること自体を目標としない。既存素材も比較で優位な場合は再利用できる。
 - MuseはGitHub連携済み。原画・候補・検品記録を専用ブランチ muse/<batch> の phase0a/art-inbox/<batch>/ へ納品することを目指す。ただし今回Museの連携はテキストのみ対応と判明。現時点はREADMEをGitHub、画像はZIPで受け渡し、採用画像のみCodexがバイナリ登録する。追加の書き込みデプロイキーは付与しない。Codexが検品・選定・加工して採用候補のみmainに統合。mainのゲームコードと配信はMuseに変更させない。登録をコミットで確認する。
 - 細かな素材ごとのユーザー確認は要求しない。正式ゲートに必要な人の試遊などAI単独で判定できない事項をまとめて提示する。
+
+## 導入済みエージェントスキル（2027-01-01）
+- 現行作業ブランチ `feat/prototype-2d-watercolor` は **Canvas 2D ハイブリッド水彩版**（`prototype-2d/`・`terrace/`）であり、旧 `main` の Three.js 0.180 ではない。Three.js 専用スキルは未導入。
+- `.agents/skills/`（`skills-lock.json` 管理・Antigravity / Codex 共通）に `awesome-gamedev-agent-skills` からエンジン非依存の13スキルを導入済み: `audio-design`, `camera-systems`, `dialogue-systems`, `game-ai`, `game-feel`, `game-ui-ux`, `game-visuals`, `input-systems`, `level-design`, `performance-optimization`, `rpg`, `save-systems`, `web-game-playtest`。
+- すべてのスキルは本 `AGENTS.md` の品質ゲート・素材制作ルール・追加課金なし方針に従属する。Muse 受け渡しはチャット上 ZIP を優先し、GitHub push 承認カードは発生させない。
