@@ -32,7 +32,7 @@
     "role": "workshop_npc",
     "poseSet": "studio64_idle",
     "sheet": "./chars/parcel_clerk.png",
-    "spawn": [ 1.75, 3.35, 0.0 ],
-    "line": "橋の先の大苔、気をつけて渡って！"
+    "spawn": [ -2.75, -6.55, 0.0 ],
+    "line": "右の木橋の先に大苔がいるよ。気をつけて！"
   }
 ]

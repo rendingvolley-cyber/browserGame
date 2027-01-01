@@ -403,20 +403,20 @@ export class PixelCombat {
     } catch { return false; }
   }
 
-  clearSave() {
+  clearSave(silent = false) {
     try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(BACKUP_KEY); } catch {}
     this.resetExpedition(false);
-    this.notify("最初から再開");
+    if (!silent) this.notify("最初から再開");
   }
 
   spawnEnemies() {
     const G = this.w.ground;
     const targets = [
       { id: "slime_jetty", kind: "slime", x: 3.35, y: -6.45, z: -0.18, hp: 60 },
-      { id: "slime_court", kind: "slime", x: -0.35, y: -4.35, z: 0.14, hp: 60 },
-      { id: "shooter_lawn", kind: "shooter", x: -0.65, y: 5.75, z: 0.0, hp: 48 },
-      { id: "shield_east", kind: "shield", x: 1.45, y: 5.65, z: 0.0, hp: 84 },
-      { id: "boss_bridge", kind: "boss", x: 3.75, y: 4.95, z: 0.48, hp: 520 },
+      { id: "slime_court", kind: "slime", x: -5.15, y: -2.85, z: 0.0, hp: 60 },
+      { id: "shooter_lawn", kind: "shooter", x: 1.95, y: 6.15, z: 0.0, hp: 48 },
+      { id: "shield_east", kind: "shield", x: 1.75, y: 3.35, z: 0.0, hp: 84 },
+      { id: "boss_bridge", kind: "boss", x: 3.65, y: 4.95, z: 0.48, hp: 520 },
     ];
     this.enemies = [];
     for (const tg of targets) {
@@ -870,7 +870,12 @@ export class PixelCombat {
   blitClipped(g, sx, sy, worldP, footY, mood, bias = 0.14, sz = 48, flash = false) {
     const { width: W, height: H } = this.w.meta;
     const im = this.sg.getImageData(0, 0, sz, sz), a = im.data;
-    const [r1, g1, b1] = this.w.shine(sx + sz / 2, sy + footY - 8, mood);
+    const [rawR, rawG, rawB] = this.w.shine(sx + sz / 2, sy + footY - 8, mood);
+    // Lift minimum ambient floor on night/sunset so enemies stay readable on dark stone/bridge!
+    const minL = mood === "night" ? 0.68 : (mood === "sunset" ? 0.84 : 0.90);
+    const r1 = Math.max(minL, rawR * (mood === "sunset" ? 1.06 : 1.0));
+    const g1 = Math.max(minL * 0.98, rawG);
+    const b1 = Math.max(minL * (mood === "sunset" ? 0.90 : 1.02), rawB);
     const own = (worldP[0] - worldP[1]) * S38 + worldP[2] * 0.5;
     for (let y = 0; y < sz; y++) for (let x = 0, k = y * sz * 4; x < sz; x++, k += 4) {
       if (!a[k + 3]) continue;
@@ -917,9 +922,11 @@ export class PixelCombat {
         const ox = Math.round(u), oy = Math.round(v - 13);
         const wr = Math.round(wp.reachM * 20);
         if (a.kind === "slash" && a.t >= 0.08 && a.t <= 0.24) {
+          // High-contrast dark rim under bright blade smear so slashes POP over bright wood & hit flash!
+          pixelArc(g, ox, oy, 26 + wr, 16 + Math.round(wr * 0.5), ang - 0.98 + p * 0.45, ang + 0.88, 5, "#2b1c14");
           pixelArc(g, ox, oy, 26 + wr, 16 + Math.round(wr * 0.5), ang - 0.95 + p * 0.45, ang + 0.85, 3, wp.core);
-          pixelArc(g, ox, oy, 29 + wr, 18 + Math.round(wr * 0.5), ang - 0.75 + p * 0.45, ang + 0.75, 1, wp.edge);
-          const bx = Math.round(ox + Math.cos(ang + 0.65 - p * 0.4) * (24 + wr));
+          pixelArc(g, ox, oy, 30 + wr, 18 + Math.round(wr * 0.5), ang - 0.78 + p * 0.45, ang + 0.78, 2, wp.edge);
+          const bx = Math.round(ox + Math.cos(ang + 0.65 - p * 0.4) * (25 + wr));
           const by = Math.round(oy + Math.sin(ang + 0.65 - p * 0.4) * (15 + Math.round(wr * 0.5)));
           g.fillStyle = wp.bladeOut; g.fillRect(bx - 1, by - 1, 3, 3);
           g.fillStyle = wp.blade; g.fillRect(bx, by, 2, 2);

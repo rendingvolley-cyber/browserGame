@@ -48,9 +48,10 @@
     border-radius: 999px; padding: 2px 10px; font-size: 11px; color: #ffe89a; display: none;
   }
   .keys {
-    position: fixed; bottom: 6px; left: 50%; transform: translateX(-50%);
-    background: rgba(26, 18, 30, 0.48); border-radius: 999px; padding: 1px 10px;
-    font-size: 10px; color: rgba(246, 238, 220, 0.82); white-space: nowrap;
+    position: fixed; bottom: 7px; left: 50%; transform: translateX(-50%);
+    background: rgba(24, 16, 28, 0.80); border: 1px solid rgba(255, 226, 170, 0.30);
+    border-radius: 999px; padding: 2px 12px;
+    font-size: 11px; color: #f6eedc; white-space: nowrap; backdrop-filter: blur(4px);
   }
 </style>
 </head>
@@ -209,7 +210,7 @@ async function boot() {
     setWeapon: (i) => { combat.setWeapon(i); syncMenuLabels(); },
     setCape: (i) => { combat.setCape(i); syncMenuLabels(); },
     setJob: (i) => setJob(i),
-    resetExpedition: () => { combat.clearSave(); syncMenuLabels(); },
+    resetExpedition: () => { combat.clearSave(true); syncMenuLabels(); },
     getHudAreaPct: () => {
       const rects = ['hud-tl', 'btn-menu', 'keys'].map(id => document.getElementById(id).getBoundingClientRect());
       const area = rects.reduce((s, r) => s + r.width * r.height, 0);
