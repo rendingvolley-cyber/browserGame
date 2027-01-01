@@ -125,10 +125,10 @@
     stone_ward: { id: "stone_ward", name: "苔石の守りのカード", desc: "DEF +8・被ダメ軽減・ATK +2", atk: 2, def: 8 },
   };
   const WEAPON_TIERS = [
-    { tier: 0, name: "見習いの剣", atkBonus: 0, copper: 0, jelly: 0, herbs: 0, gold: 0 },
-    { tier: 1, name: "銅の刃",     atkBonus: 6, copper: 5, jelly: 0, herbs: 0, gold: 100 },
-    { tier: 2, name: "風継ぎの刃", atkBonus: 14, copper: 6, jelly: 5, herbs: 0, gold: 240 },
-    { tier: 3, name: "苔石の大剣", atkBonus: 24, copper: 8, jelly: 0, herbs: 5, gold: 420 },
+    { tier: 0, name: "見習いの剣", atkBonus: 0, copper: 0, jelly: 0, herbs: 0, gold: 0, slashColor: "#fff6d8" },
+    { tier: 1, name: "銅の刃",     atkBonus: 6, copper: 5, jelly: 0, herbs: 0, gold: 100, slashColor: "#ffd1a1" },
+    { tier: 2, name: "風継ぎの刃", atkBonus: 14, copper: 6, jelly: 5, herbs: 0, gold: 240, slashColor: "#b8f2ea" },
+    { tier: 3, name: "苔石の大剣", atkBonus: 24, copper: 8, jelly: 0, herbs: 5, gold: 420, slashColor: "#d8f79e" },
   ];
 
   const SIGNPOST = USE_TERRACE ? TW.SIGNPOST : { x: 716, y: 604, radius: 84 };
@@ -660,7 +660,8 @@
       if (Number.isFinite(dp.x) && Number.isFinite(dp.y) && !isBlocked(dp.x, dp.y)) {
         p.x = dp.x; p.y = dp.y;
       } else {
-        p.x = 696; p.y = 668;
+        const homePt = USE_TERRACE ? TW.SPAWN : { x: 696, y: 668 };
+        p.x = homePt.x; p.y = homePt.y;
       }
       p.dir = ["n", "s", "e", "w"].includes(dp.dir) ? dp.dir : "e";
       p.facing = ["n", "s", "e", "w", "ne", "nw", "se", "sw"].includes(dp.facing) ? dp.facing : "se";
@@ -1739,7 +1740,9 @@
       updateFacingFromVec(Math.cos(ang), Math.sin(ang));
       window.AUDIO.play("swing");
       const reach = isCounter ? 124 : 98;
-      state.slashes.push({ x: p.x, y: p.y - 22, ang, r: isCounter ? 110 : 84, arc: isCounter ? 2.1 : 1.55, t: 0, maxT: isCounter ? 0.28 : 0.22, color: isCounter ? "#ffe28a" : "#fff6d8" });
+      const curWt = WEAPON_TIERS[Math.min(WEAPON_TIERS.length - 1, Math.max(0, p.weaponTier || 0))];
+      const slashColor = isCounter ? "#ffe28a" : (curWt?.slashColor || "#fff6d8");
+      state.slashes.push({ x: p.x, y: p.y - 22, ang, r: isCounter ? 110 : 84, arc: isCounter ? 2.1 : 1.55, t: 0, maxT: isCounter ? 0.28 : 0.22, color: slashColor });
       if (isCounter) state.shake = Math.max(state.shake, 5.5);
       for (const e of state.enemies) {
         if (e.dead) continue;
@@ -1801,11 +1804,13 @@
       if (CARD_DEFS[cid]?.dodgeCdReduce) dodgeCdReduce += CARD_DEFS[cid].dodgeCdReduce;
     }
     p.dodgeCd = Math.max(0.38, 0.62 - dodgeCdReduce); p.dodgeTimer = 0.22; p.invuln = 0.34;
-    // Check Just-Dodge right when dodging inside an enemy's active danger zone!
+    // Check Just-Dodge only during the late danger window so dodging feels skillful!
     const nearDanger = state.enemies.some(e => {
       if (e.dead || e.telegraph <= 0) return false;
+      const maxT = e.telegraphMax || 0.72;
+      if (e.telegraph > Math.min(0.42, maxT * 0.62)) return false;
       const tc = getTelegraphCenter(e);
-      return Math.hypot(p.x - tc.x, p.y - tc.y) <= (e.telegraphRadius || 66) + 18;
+      return Math.hypot(p.x - tc.x, p.y - tc.y) <= (e.telegraphRadius || 66) + 16;
     });
     if (nearDanger) {
       p.counterTimer = 2.0;
@@ -1927,6 +1932,21 @@
       if (bq && !bq.done) {
         const obj = bq.objectives.find(o => o.key === "boss");
         if (obj) { obj.cur = 1; completeQuest(bq); }
+        if (USE_TERRACE) {
+          spawnRipple(1960, 1316, "#7df2df", 220);
+          spawnRipple(1960, 1316, "#ffe896", 145);
+          state.shake = Math.max(state.shake, 7);
+          for (let i = 0; i < 26; i++) {
+            const a = (i / 26) * Math.PI * 2;
+            state.particles.push({
+              x: 1960 + Math.cos(a) * 26, y: 1316 + Math.sin(a) * 14,
+              vx: Math.cos(a) * 48, vy: -70 - Math.random() * 65,
+              life: 1.1, maxLife: 1.1, color: i % 2 === 0 ? "#8cf5e6" : "#ffea9d", r: 3.5 + Math.random() * 2.5,
+            });
+          }
+          addLog("古石門の霧が晴れ、癒やしの泉が蘇りました！近づくと HP・MP が回復します。", "quest");
+          toast("✨ 古石門が浄化され、癒やしの泉が蘇りました！", "rare");
+        }
       }
     } else {
       if (nextRand() < 0.85) {
@@ -2070,9 +2090,21 @@
         addLog(`東の立て札：${msg}`, "quest");
         toast(`🚧 ${msg}`);
       } else {
-        const msg = "陽だまりの草原（標準狩場 3840×2160 U）は準備中です！";
-        addLog(`東の立て札：${msg}`, "quest");
-        toast(`🌿 ${msg}`);
+        const hpGain = state.player.maxHp - state.player.hp;
+        const mpGain = state.player.maxMp - state.player.mp;
+        if (hpGain > 0 || mpGain > 0) {
+          state.player.hp = state.player.maxHp;
+          state.player.mp = state.player.maxMp;
+          window.AUDIO.play("heal");
+          spawnRipple(1960, 1316, "#86f2e2", 120);
+          addFloat(state.player.x, state.player.y - 54, "全回復!", "#2f9f92", 15);
+          addLog("浄化された古石門の泉で HP・MP が全回復しました。", "quest");
+          toast("✨ 癒やしの泉で全回復！");
+        } else {
+          const msg = "陽だまりの草原（標準狩場）は準備中。泉はいつでも全回復できます。";
+          addLog(`東の立て札：${msg}`, "quest");
+          toast(`🌿 ${msg}`);
+        }
       }
     } else if (inter.type === "node") {
       const n = inter.ref; n.active = false; n.respawn = 18;
@@ -2467,6 +2499,35 @@
       b.y += b.vy * dt + Math.sin(state.combatClock * 1.2 + b.phase) * 4 * dt;
       if (b.x > WORLD_W + 60) b.x = 260;
     }
+    // Purified East Waystone Shrine gently heals player & emits living spirit motes
+    const shrinePurified = USE_TERRACE && Boolean(state.quests.find(q => q.id === "windmill")?.done);
+    if (shrinePurified) {
+      if (Math.random() < dt * 4.5) {
+        const a = Math.random() * Math.PI * 2;
+        state.particles.push({
+          x: 1960 + Math.cos(a) * (18 + Math.random() * 44),
+          y: 1316 + Math.sin(a) * (8 + Math.random() * 20),
+          vx: (Math.random() - 0.5) * 14,
+          vy: -24 - Math.random() * 28,
+          life: 1.05, maxLife: 1.05,
+          color: Math.random() < 0.55 ? "#95f5e8" : "#ffeb9f",
+          r: 2.2 + Math.random() * 2.0,
+        });
+      }
+      if (p.downTimer <= 0 && Math.hypot(p.x - 1960, p.y - 1316) < 96 && (p.hp < p.maxHp || p.mp < p.maxMp)) {
+        const prevHp = p.hp;
+        p.hp = Math.min(p.maxHp, p.hp + 16 * dt);
+        p.mp = Math.min(p.maxMp, p.mp + 10 * dt);
+        state.shrineHealAccum = (state.shrineHealAccum || 0) + (p.hp - prevHp);
+        state.shrineHealTick = (state.shrineHealTick || 0) - dt;
+        if (state.shrineHealTick <= 0 && state.shrineHealAccum >= 1) {
+          state.shrineHealTick = 0.85;
+          addFloat(p.x, p.y - 54, `+${Math.round(state.shrineHealAccum)}`, "#2fa393", 13);
+          state.shrineHealAccum = 0;
+        }
+      }
+    }
+
     // Soft pack separation steering so enemies never stack into one blob
     for (const e of state.enemies) {
       if (e.dead || e.type === "giant_slime") continue;
@@ -3517,6 +3578,21 @@
 
   function drawGatePreview(gp) {
     if (!isInView(gp.x, gp.y, 70)) return;
+    if (USE_TERRACE) {
+      // Hand-painted East Waystone Shrine & signpost are already on the plate; draw only a subtle lantern/sparkle cue when purified
+      const shrinePurified = Boolean(state.quests.find(q => q.id === "windmill")?.done);
+      if (shrinePurified) {
+        const pulse = 0.65 + Math.sin(state.combatClock * 3.1) * 0.25;
+        ctx.save();
+        const g = ctx.createRadialGradient(1960, 1226, 2, 1960, 1226, 46);
+        g.addColorStop(0, `rgba(164, 255, 240, ${(0.45 * pulse).toFixed(3)})`);
+        g.addColorStop(1, "rgba(164, 255, 240, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(1960, 1226, 46, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      return;
+    }
     const x = gp.x, y = gp.y;
     const mode = TIME_MODES[state.timeIdx].id;
     ctx.save();
@@ -3651,15 +3727,29 @@
         const maskedNorth = TW.buildMaskedNorth(assets.bgNorth);
         if (maskedNorth) ctx.drawImage(maskedNorth, TW.NORTH_PLATE.xMin, TW.NORTH_PLATE.yMin, TW.NORTH_PLATE.w, TW.NORTH_PLATE.h);
       }
-      // L2b: Subtle glowing mossy waystone circle at East shrine clearing
-      const pulse = 0.55 + Math.sin(state.combatClock * 2.2) * 0.2;
+      // L2b: Mossy waystone circle at East shrine clearing (transforms into radiant sanctuary once boss purified!)
+      const shrinePurified = Boolean(state.quests.find(q => q.id === "windmill")?.done);
+      const pulse = 0.6 + Math.sin(state.combatClock * (shrinePurified ? 2.8 : 2.2)) * 0.22;
       ctx.save();
-      const rg = ctx.createRadialGradient(1960, 1316, 10, 1960, 1316, 78);
-      rg.addColorStop(0, `rgba(130, 224, 212, ${0.22 * pulse})`);
-      rg.addColorStop(0.55, `rgba(214, 244, 196, ${0.12 * pulse})`);
-      rg.addColorStop(1, "rgba(130, 224, 212, 0)");
+      const srx = shrinePurified ? 112 : 78;
+      const sry = shrinePurified ? 52 : 36;
+      const rg = ctx.createRadialGradient(1960, 1316, 10, 1960, 1316, srx);
+      if (shrinePurified) {
+        rg.addColorStop(0, `rgba(148, 250, 232, ${(0.42 * pulse).toFixed(3)})`);
+        rg.addColorStop(0.5, `rgba(255, 232, 152, ${(0.24 * pulse).toFixed(3)})`);
+        rg.addColorStop(1, "rgba(148, 250, 232, 0)");
+      } else {
+        rg.addColorStop(0, `rgba(130, 224, 212, ${(0.22 * pulse).toFixed(3)})`);
+        rg.addColorStop(0.55, `rgba(214, 244, 196, ${(0.12 * pulse).toFixed(3)})`);
+        rg.addColorStop(1, "rgba(130, 224, 212, 0)");
+      }
       ctx.fillStyle = rg;
-      ctx.beginPath(); ctx.ellipse(1960, 1316, 78, 36, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(1960, 1316, srx, sry, 0, 0, Math.PI * 2); ctx.fill();
+      if (shrinePurified) {
+        ctx.strokeStyle = `rgba(255, 240, 182, ${(0.45 * pulse).toFixed(3)})`;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.ellipse(1960, 1316, 78 + Math.sin(state.combatClock * 1.9) * 5, 34 + Math.sin(state.combatClock * 1.9) * 2.2, 0, 0, Math.PI * 2); ctx.stroke();
+      }
       ctx.restore();
       // L3: Animated brook shimmer, flume splash & ripples
       ctx.save();
