@@ -364,11 +364,16 @@ export class PixelCombat {
   }
 
   loadSave() {
+    const parseValid = (raw) => {
+      if (!raw) return null;
+      try {
+        const s = JSON.parse(raw);
+        return (s && s.schemaVersion === SAVE_SCHEMA) ? s : null;
+      } catch { return null; }
+    };
     try {
-      const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(BACKUP_KEY);
-      if (!raw) return false;
-      const s = JSON.parse(raw);
-      if (!s || s.schemaVersion !== SAVE_SCHEMA) return false;
+      const s = parseValid(localStorage.getItem(SAVE_KEY)) || parseValid(localStorage.getItem(BACKUP_KEY));
+      if (!s) return false;
       this.revision = s.revision || 0;
       this.lv = s.lv ?? 1; this.atk = s.atk ?? 24;
       this.maxHp = s.maxHp ?? 100; this.hp = Math.min(this.maxHp, s.hp ?? this.maxHp);
