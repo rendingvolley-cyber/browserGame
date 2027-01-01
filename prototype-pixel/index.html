@@ -145,7 +145,7 @@
       <button id="btn-up-hp">HP+10</button>
     </div>
   </div>
-  <div class="menu-row"><span>姿 [J]</span><button id="btn-job">配達人</button></div>
+  <div class="menu-row"><span>姿 [J]</span><button id="btn-job">白狐剣士</button></div>
   <div class="menu-row"><span>武器 [Q]</span><button id="btn-weapon">鉄剣</button></div>
   <div class="menu-row"><span>外套 [C]</span><button id="btn-cape">紅マント</button></div>
   <div class="menu-row"><span>表示</span>
@@ -187,7 +187,7 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=holo1';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=fox1';
 import { CharacterRoster } from './character-composer.js?v=v3';
 
 const view = document.getElementById('view');
@@ -270,8 +270,9 @@ async function light(m, instant = false) {
 
 let jobIdx = 0;
 const JOBS = [
-  { id: 'courier', name: '配達人', walk: './chars/courier_walk.png', sit: './chars/courier_sit.png' },
-  { id: 'knight', name: '騎士', walk: './chars/knight_walk.png', sit: './chars/knight_sit.png' },
+  { id: 'fox', name: '白狐剣士', walk: './chars/fox_walk.png', sit: './chars/fox_sit.png', actions: { slash: './chars/fox_slash.png', spin: './chars/fox_spin.png', thrust: './chars/fox_thrust.png' } },
+  { id: 'courier', name: '配達人', walk: './chars/courier_walk.png', sit: './chars/courier_sit.png', actions: { slash: './chars/courier_slash.png', spin: './chars/courier_spin.png', thrust: './chars/courier_thrust.png' } },
+  { id: 'knight', name: '騎士', walk: './chars/knight_walk.png', sit: './chars/knight_sit.png', actions: null },
 ];
 const jobCache = new Map();
 async function setJob(idx) {
@@ -281,10 +282,15 @@ async function setJob(idx) {
     const loadImg = async (u) => createImageBitmap(await (await fetch(u)).blob());
     const [w, s] = await Promise.all([loadImg(jb.walk), loadImg(jb.sit)]);
     w.__isKnight = jb.id === 'knight';
-    jobCache.set(jb.id, { w, s });
+    const actBmps = {};
+    if (jb.actions) {
+      await Promise.all(Object.entries(jb.actions).map(async ([k, u]) => { actBmps[k] = await loadImg(u); }));
+    }
+    jobCache.set(jb.id, { w, s, actBmps });
   }
-  const { w, s } = jobCache.get(jb.id);
+  const { w, s, actBmps } = jobCache.get(jb.id);
   combat.swapBaseSheets(w, s);
+  if (jb.actions) combat.actionSprites = { ...combat.actionSprites, ...actBmps };
   combat.notify(`姿: ${jb.name}`);
   syncMenuLabels();
 }
@@ -422,6 +428,7 @@ async function boot() {
   second = new OffscreenCanvas(scene.w, scene.h).getContext('2d');
   combat = new PixelCombat(walker, (mood, instant) => light(mood, instant));
   await combat.loadSprites();
+  await setJob(0);
   roster = await CharacterRoster.load(walker, './characters.json');
   if (combat.areaId !== initialArea) {
     await switchArea(combat.areaId, 'west', { keepState: true, mood: Q.get('mood') });

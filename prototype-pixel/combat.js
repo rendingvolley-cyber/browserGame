@@ -59,9 +59,9 @@ export const WEAPONS = [
 ];
 
 export const CAPES = [
-  { id: "ice", name: "氷狐マント", tint: [0.68, 0.94, 1.24] },
-  { id: "crimson", name: "紅マント", tint: null },
+  { id: "ice", name: "氷狐標準", tint: null },
   { id: "moss", name: "森マント", tint: [0.34, 1.05, 0.52] },
+  { id: "cobalt", name: "蒼マント", tint: [0.32, 0.68, 1.24] },
 ];
 
 export const RELICS = {
