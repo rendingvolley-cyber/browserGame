@@ -98,13 +98,15 @@
   const HERO_VARIANTS = {
     a: {
       id: "a", label: "A少女", assetKey: "playerNbA",
-      walkKeys: ["playerNbAWalk"],
+      walkKeys: ["playerNbAWalk", "playerNbAWalk2"],
+      dodgeKey: "playerNbADodge",
       slashKey: "playerNbASlash",
       h: 94, anchorY: 0.9688,
     },
     b: {
       id: "b", label: "B少年", assetKey: "playerNbB",
-      walkKeys: ["playerNbBWalk"],
+      walkKeys: ["playerNbBWalk", "playerNbBWalk2"],
+      dodgeKey: "playerNbBDodge",
       slashKey: "playerNbBSlash",
       h: 94, anchorY: 0.9688,
     },
@@ -189,7 +191,7 @@
     companion: {
       name: "ミエル", title: "ミエル・風の運び手", lv: 1,
       x: USE_TERRACE ? TW.MIEL_HOME.x : 626, y: USE_TERRACE ? TW.MIEL_HOME.y : 618, dir: "se", joined: false, moving: false, walkTime: 0,
-      attackCd: 0, healCd: 0, manualHealCd: 0, bob: 0,
+      attackCd: 0, healCd: 0, manualHealCd: 0, castAnim: 0, bob: 0,
     },
     enemies: [],
     drops: [],
@@ -1952,6 +1954,7 @@
         toast("HP 60%以下でミエルに回復してもらえます");
       } else {
         c.manualHealCd = 30;
+        c.castAnim = 1.1;
         const heal = 40;
         state.player.hp = Math.min(state.player.maxHp, state.player.hp + heal);
         window.AUDIO.play("heal");
@@ -2251,6 +2254,7 @@
     const p = state.player;
     const c = state.companion;
     c.manualHealCd = Math.max(0, c.manualHealCd - dt);
+    c.castAnim = Math.max(0, (c.castAnim || 0) - dt);
     p.invuln = Math.max(0, p.invuln - dt);
     p.hurtFlash = Math.max(0, p.hurtFlash - dt);
     p.dodgeCd = Math.max(0, p.dodgeCd - dt);
@@ -2408,6 +2412,7 @@
       c.attackCd -= dt; c.healCd -= dt;
       if (c.healCd <= 0 && p.downTimer <= 0 && p.hp <= p.maxHp * 0.50) {
         c.healCd = 18;
+        c.castAnim = 1.1;
         const h = Math.round(p.maxHp * 0.22);
         p.hp = Math.min(p.maxHp, p.hp + h);
         addFloat(p.x, p.y - 60, `+${h}`, "#4a9c46", 13);
@@ -2976,12 +2981,15 @@
   function drawPlayer() {
     const p = state.player;
     const heroDef = HERO_VARIANTS[state.heroVariant] || HERO_VARIANTS.a;
-    // Dynamic pose selection: slash -> walk stride cycle -> idle!
+    // Dynamic pose selection: dodge -> slash -> walk stride cycle -> idle!
     let doll = null;
-    let isSlashPose = false;
-    if (p.attackAnim > 0.12 && heroDef.slashKey && assets[heroDef.slashKey]) {
+    let isActionPose = false;
+    if (p.dodgeTimer > 0 && heroDef.dodgeKey && assets[heroDef.dodgeKey]) {
+      doll = assets[heroDef.dodgeKey];
+      isActionPose = true;
+    } else if (p.attackAnim > 0.12 && heroDef.slashKey && assets[heroDef.slashKey]) {
       doll = assets[heroDef.slashKey];
-      isSlashPose = true;
+      isActionPose = true;
     } else if (p.moving && heroDef.walkKeys) {
       const availWalks = heroDef.walkKeys.map(k => assets[k]).filter(Boolean);
       if (availWalks.length >= 2) {
@@ -3013,8 +3021,8 @@
         ctx.globalAlpha = 0.65;
       }
       if (flip) ctx.scale(-1, 1);
-      // When using a dedicated hand-drawn slash pose, keep subtle recoil instead of extreme tipping!
-      ctx.rotate(tilt + (p.attackAnim > 0 ? p.attackAnim * (isSlashPose ? -0.10 : 0.45) : 0));
+      // When using a dedicated hand-drawn dodge/slash pose, keep subtle recoil instead of extreme tipping!
+      ctx.rotate(tilt + (p.attackAnim > 0 ? p.attackAnim * (isActionPose ? -0.08 : 0.45) : 0));
       ctx.scale(sx, sy);
       if (p.hurtFlash > 0) ctx.filter = "brightness(1.5)";
       ctx.drawImage(doll, -dw * 0.5, -h * heroDef.anchorY, dw, h);
@@ -3051,7 +3059,11 @@
 
   function drawCompanion() {
     const c = state.companion;
-    const doll = assets.mielDoll;
+    const doll = ((c.castAnim || 0) > 0 && assets.mielCast)
+      ? assets.mielCast
+      : (c.moving && assets.mielWalk && Math.sin(c.walkTime * Math.PI) >= 0)
+        ? assets.mielWalk
+        : assets.mielDoll;
     ctx.save();
     drawGroundContactShadow(c.x, c.y - 1, 17, 6, 0.24, 0.44);
 

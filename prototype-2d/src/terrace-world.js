@@ -34,11 +34,17 @@
     playerDoll: ASSET_ROOT + "batch9/player_doll_v2_b.webp",
     playerNbA: ASSET_ROOT + "batch13_hero_nb/player_nb_a.webp",
     playerNbAWalk: ASSET_ROOT + "batch13_hero_nb/player_nb_a_walk.webp",
+    playerNbAWalk2: ASSET_ROOT + "batch13_hero_nb/player_nb_a_walk2.webp",
+    playerNbADodge: ASSET_ROOT + "batch13_hero_nb/player_nb_a_dodge.webp",
     playerNbASlash: ASSET_ROOT + "batch13_hero_nb/player_nb_a_slash.webp",
     playerNbB: ASSET_ROOT + "batch13_hero_nb/player_nb_b.webp",
     playerNbBWalk: ASSET_ROOT + "batch13_hero_nb/player_nb_b_walk.webp",
+    playerNbBWalk2: ASSET_ROOT + "batch13_hero_nb/player_nb_b_walk2.webp",
+    playerNbBDodge: ASSET_ROOT + "batch13_hero_nb/player_nb_b_dodge.webp",
     playerNbBSlash: ASSET_ROOT + "batch13_hero_nb/player_nb_b_slash.webp",
     mielDoll: ASSET_ROOT + "batch13_hero_nb/companion_miel_nb.webp",
+    mielWalk: ASSET_ROOT + "batch13_hero_nb/companion_miel_nb_walk.webp",
+    mielCast: ASSET_ROOT + "batch13_hero_nb/companion_miel_nb_cast.webp",
     eastWaystoneShrine: ASSET_ROOT + "batch13_hero_nb/east_waystone_shrine.webp",
   };
 
