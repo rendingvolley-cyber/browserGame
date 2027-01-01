@@ -275,9 +275,20 @@ export class PixelCombat {
     this.sitMask = buildCapeMask(walker.seats);
     this.capeCache = { walk: new Map([["crimson", walker.sheet]]), sit: new Map([["crimson", walker.seats]]) };
     this.showPopups = false; // Astra / user rule: clean playfield by default!
-    this.sc = new OffscreenCanvas(48, 48);
+    this.sc = new OffscreenCanvas(64, 64);
     this.sg = this.sc.getContext("2d", { willReadFrequently: true });
+    this.sprites = {};
     this.resetExpedition(true);
+  }
+
+  async loadSprites() {
+    const names = ["slime_idle", "slime_tele", "shooter_idle", "shooter_tele", "shield_closed", "shield_open", "boss_idle", "boss_stomp", "boss_sweep"];
+    await Promise.all(names.map(async (n) => {
+      try {
+        const r = await fetch(`./enemies/${n}.png`);
+        if (r.ok) this.sprites[n] = await createImageBitmap(await r.blob());
+      } catch {}
+    }));
   }
 
   resetExpedition(tryLoad = false) {
@@ -856,20 +867,21 @@ export class PixelCombat {
     }
   }
 
-  blitClipped(g, sx, sy, worldP, footY, mood, bias = 0.14) {
+  blitClipped(g, sx, sy, worldP, footY, mood, bias = 0.14, sz = 48, flash = false) {
     const { width: W, height: H } = this.w.meta;
-    const im = this.sg.getImageData(0, 0, 48, 48), a = im.data;
-    const [r1, g1, b1] = this.w.shine(sx + 24, sy + footY - 8, mood);
+    const im = this.sg.getImageData(0, 0, sz, sz), a = im.data;
+    const [r1, g1, b1] = this.w.shine(sx + sz / 2, sy + footY - 8, mood);
     const own = (worldP[0] - worldP[1]) * S38 + worldP[2] * 0.5;
-    for (let y = 0; y < 48; y++) for (let x = 0, k = y * 192; x < 48; x++, k += 4) {
+    for (let y = 0; y < sz; y++) for (let x = 0, k = y * sz * 4; x < sz; x++, k += 4) {
       if (!a[k + 3]) continue;
       const q = sx + x, r = sy + y;
       const d = q >= 0 && r >= 0 && q < W && r < H ? this.w.depth[r * W + q] : 0;
       if (d && d / 100 - 64 > own + (footY - y) * 0.5 / (32 * S34) + bias) a[k + 3] = 0;
-      a[k] = Math.min(255, a[k] * r1); a[k + 1] = Math.min(255, a[k + 1] * g1); a[k + 2] = Math.min(255, a[k + 2] * b1);
+      if (flash) { a[k] = 255; a[k + 1] = 252; a[k + 2] = 236; }
+      else { a[k] = Math.min(255, a[k] * r1); a[k + 1] = Math.min(255, a[k + 1] * g1); a[k + 2] = Math.min(255, a[k + 2] * b1); }
     }
     this.sg.putImageData(im, 0, 0);
-    g.drawImage(this.sc, sx, sy);
+    g.drawImage(this.sc, 0, 0, sz, sz, sx, sy, sz, sz);
   }
 
   betweenEntries(mood) {
@@ -983,15 +995,30 @@ export class PixelCombat {
           }
         }
 
-        this.sg.clearRect(0, 0, 48, 48);
-        if (e.kind === "shooter") drawPodShooter(this.sg, 24, 36, this.t + e.phase, e.flash, e.telegraph);
-        else if (e.kind === "shield") drawShieldBud(this.sg, 24, 36, this.t + e.phase, e.flash, e.telegraph, e.vulnT > 0);
-        else drawOrganicSlime(this.sg, 24, 36, this.t + e.phase, e.boss, e.flash > 0, e.flash, e.telegraph);
-        this.blitClipped(g, ux - 24, vy - 36, [e.x, e.y, e.z], 36, mood, 0.14);
+        // Muse studio_64 production sprite (with subtle living bounce + fallback!)
+        const hop = Math.sin(this.t * (e.boss ? 2.4 : 3.4) + e.phase) > 0.55 ? -1 : 0;
+        const sprKey = e.kind === "boss"
+          ? (e.telegraph > 0 ? (e.teleKind === "cone" ? "boss_sweep" : "boss_stomp") : "boss_idle")
+          : e.kind === "shooter" ? (e.telegraph > 0 ? "shooter_tele" : "shooter_idle")
+            : e.kind === "shield" ? ((e.vulnT > 0 || e.telegraph > 0) ? "shield_open" : "shield_closed")
+              : (e.telegraph > 0 ? "slime_tele" : "slime_idle");
+        const bmp = this.sprites[sprKey];
+        if (bmp) {
+          const sz = e.boss ? 64 : 48, fy = e.boss ? 58 : 42;
+          this.sg.clearRect(0, 0, sz, sz);
+          this.sg.drawImage(bmp, 0, hop);
+          this.blitClipped(g, ux - Math.floor(sz / 2), vy - fy, [e.x, e.y, e.z], fy, mood, 0.14, sz, e.flash > 0);
+        } else {
+          this.sg.clearRect(0, 0, 48, 48);
+          if (e.kind === "shooter") drawPodShooter(this.sg, 24, 36, this.t + e.phase, e.flash, e.telegraph);
+          else if (e.kind === "shield") drawShieldBud(this.sg, 24, 36, this.t + e.phase, e.flash, e.telegraph, e.vulnT > 0);
+          else drawOrganicSlime(this.sg, 24, 36, this.t + e.phase, e.boss, e.flash > 0, e.flash, e.telegraph);
+          this.blitClipped(g, ux - 24, vy - 36, [e.x, e.y, e.z], 36, mood, 0.14, 48, false);
+        }
 
         if (e.hp < e.maxHp || e.boss) {
-          const bw = e.boss ? 28 : 18;
-          const bx = ux - Math.floor(bw / 2), by = vy - (e.boss ? 28 : 20);
+          const bw = e.boss ? 34 : 22;
+          const bx = ux - Math.floor(bw / 2), by = vy - (e.boss ? 45 : 30);
           g.fillStyle = "#221814"; g.fillRect(bx, by, bw, 3);
           g.fillStyle = e.boss ? "#f4a438" : (e.vulnT > 0 ? "#ff98aa" : "#e06444");
           g.fillRect(bx + 1, by + 1, Math.max(0, Math.round((bw - 2) * (e.hp / e.maxHp))), 1);

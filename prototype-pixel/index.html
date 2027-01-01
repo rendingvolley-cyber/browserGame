@@ -182,6 +182,7 @@ async function boot() {
   second = new OffscreenCanvas(scene.w, scene.h).getContext('2d');
   walker = await Walker.load('./live/heron_mill/walk/', { walk: './hero_walk.png', sit: './hero_sit.png' });
   combat = new PixelCombat(walker);
+  await combat.loadSprites();
   roster = await CharacterRoster.load(walker, './characters.json');
   [S.x, S.y] = walker.px(walker.p);
   setMoodBtns(); syncMenuLabels();
