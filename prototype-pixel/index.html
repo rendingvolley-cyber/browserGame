@@ -95,6 +95,7 @@
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js';
 import { PixelCombat } from './combat.js';
+import { CharacterRoster } from './character-composer.js';
 
 const view = document.getElementById('view');
 const out = view.getContext('2d');
@@ -103,7 +104,7 @@ const Q = new URLSearchParams(location.search);
 const S = { mood: Q.get('mood') ?? 'morning', from: null, since: 0, zoom: +(Q.get('zoom') ?? 0), x: 0, y: 0, T: 0 };
 const FADE = 2.4;
 const keys = new Set();
-let scene = null, walker = null, combat = null, canvas = null, g = null, second = null, last = 0;
+let scene = null, walker = null, combat = null, roster = null, canvas = null, g = null, second = null, last = 0;
 let padPrev = { slash: false, spin: false, thrust: false, dodge: false };
 const frameTimes = [];
 
@@ -159,6 +160,7 @@ async function boot() {
   second = new OffscreenCanvas(scene.w, scene.h).getContext('2d');
   walker = await Walker.load('./live/heron_mill/walk/', { walk: './hero_walk.png', sit: './hero_sit.png' });
   combat = new PixelCombat(walker);
+  roster = await CharacterRoster.load(walker, './characters.json');
   [S.x, S.y] = walker.px(walker.p);
   setMoodBtns(); syncMenuLabels();
   for (const m of scene.meta.moods) scene.light(m);
@@ -174,6 +176,7 @@ async function boot() {
         cooldowns: { ...combat.cooldowns },
         frameMs: { p50: Number(p50.toFixed(2)), p95: Number(p95.toFixed(2)) },
         enemiesAlive: combat.enemies.filter(e => !e.dead).length,
+        npcs: roster ? roster.npcs.map(n => ({ id: n.id, name: n.name, px: walker.px(n.p) })) : [],
         enemies: combat.enemies.map(e => ({ id: e.id, kind: e.kind, boss: e.boss, hp: e.hp, dead: e.dead, p: [e.x, e.y, e.z], px: walker.px([e.x, e.y, e.z]) })),
         action: combat.action?.kind || (combat.charging ? 'charge' : 'idle'),
       };
@@ -231,9 +234,10 @@ function updateHud() {
 function paint() {
   const u = S.from ? Math.min(1, (S.T - S.since) / FADE) : 1;
   const lamps = (LAMPS[S.from ?? S.mood] ?? 0) * (1 - u) + (LAMPS[S.mood] ?? 0) * u;
-  scene.draw(g, S.T, S.from ?? S.mood, { lamps, between: combat.betweenEntries(S.from ?? S.mood) });
+  const mix = (m) => [...combat.betweenEntries(m), ...(roster ? roster.betweenEntries(m) : [])];
+  scene.draw(g, S.T, S.from ?? S.mood, { lamps, between: mix(S.from ?? S.mood) });
   if (S.from) {
-    scene.draw(second, S.T, S.mood, { lamps, between: combat.betweenEntries(S.mood) });
+    scene.draw(second, S.T, S.mood, { lamps, between: mix(S.mood) });
     g.globalAlpha = Math.round(u * 24) / 24; g.drawImage(second.canvas, 0, 0); g.globalAlpha = 1;
     if (u >= 1) S.from = null;
   }
@@ -266,6 +270,7 @@ function tick(now) {
     const kx = px || ((keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0));
     const ky = py || ((keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0));
     combat.step(dt, [kx, ky]);
+    if (roster) roster.step(dt);
     const [u, v] = walker.px(walker.p);
     S.x += (u - S.x) * (1 - Math.pow(0.001, dt));
     S.y += (v - 18 - S.y) * (1 - Math.pow(0.001, dt));
@@ -281,6 +286,10 @@ view.addEventListener('wheel', (e) => { e.preventDefault(); S.zoom = Math.min(6,
 view.addEventListener('pointerdown', (e) => {
   if (!walker || !combat) return;
   const p = view.at(e.clientX, e.clientY);
+  if (roster) {
+    const npc = roster.npcs.find(n => { const [nu, nv] = walker.px(n.p); return Math.hypot(nu - p[0], nv - 16 - p[1]) < 16; });
+    if (npc) { combat.notify(`${npc.name}「${npc.line}」`, 3.0); return; }
+  }
   const foe = combat.enemyAt(...p);
   if (foe) { combat.queueAction('slash', walker.px([foe.x, foe.y, foe.z])); return; }
   const to = walker.seatAt(...p) ?? walker.under(...p);

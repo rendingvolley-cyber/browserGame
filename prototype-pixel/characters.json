@@ -1,0 +1,38 @@
+[
+  {
+    "id": "courier",
+    "name": "配達人",
+    "role": "player",
+    "poseSet": "studio64_walk8",
+    "walkSheet": "./hero_walk.png",
+    "sitSheet": "./hero_sit.png",
+    "palette": "crimson"
+  },
+  {
+    "id": "miel",
+    "name": "ミエル",
+    "role": "named_npc",
+    "poseSet": "studio64_idle",
+    "sheet": "./chars/miel.png",
+    "spawn": [ -1.45, -7.25, 0.03 ],
+    "line": "水門へ手紙を届けてね。疲れたらベンチで休んでいって！"
+  },
+  {
+    "id": "mill-worker",
+    "name": "工房員トマ",
+    "role": "workshop_npc",
+    "poseSet": "studio64_idle",
+    "sheet": "./chars/mill_worker.png",
+    "spawn": [ -4.25, -6.95, 0.0 ],
+    "line": "水車の回り、今日も順調だ。"
+  },
+  {
+    "id": "parcel-clerk",
+    "name": "荷札係リナ",
+    "role": "workshop_npc",
+    "poseSet": "studio64_idle",
+    "sheet": "./chars/parcel_clerk.png",
+    "spawn": [ 1.75, 3.35, 0.0 ],
+    "line": "橋の先の大苔、気をつけて渡って！"
+  }
+]

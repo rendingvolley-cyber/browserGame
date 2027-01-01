@@ -2,6 +2,8 @@
 // Ground-coordinate hit detection (x, y, z + LOS), 120ms input buffer, 3 enemy archetypes + Boss,
 // versioned localStorage save, live equipment reflection, and epic JRPG level-up celebration.
 
+import { buildCapeMask, applyPaletteWithMask } from "./character-composer.js";
+
 export const SAVE_KEY = "mossvale.pixel.slice.save";
 export const BACKUP_KEY = "mossvale.pixel.slice.save.backup";
 export const SAVE_SCHEMA = 1;
@@ -269,6 +271,8 @@ export class PixelCombat {
     this.baseStart = [1.45, -7.25, 0.03];
     this.baseWalkSheet = walker.sheet;
     this.baseSitSheet = walker.seats;
+    this.walkMask = buildCapeMask(walker.sheet);
+    this.sitMask = buildCapeMask(walker.seats);
     this.capeCache = { walk: new Map([["crimson", walker.sheet]]), sit: new Map([["crimson", walker.seats]]) };
     this.showPopups = false; // Astra / user rule: clean playfield by default!
     this.sc = new OffscreenCanvas(48, 48);
@@ -305,8 +309,8 @@ export class PixelCombat {
   applyCapeVisual() {
     const cp = this.cape;
     if (!this.capeCache.walk.has(cp.id)) {
-      this.capeCache.walk.set(cp.id, recolorCapeSheet(this.baseWalkSheet, cp.tint));
-      this.capeCache.sit.set(cp.id, recolorCapeSheet(this.baseSitSheet, cp.tint));
+      this.capeCache.walk.set(cp.id, applyPaletteWithMask(this.baseWalkSheet, this.walkMask, cp.tint));
+      this.capeCache.sit.set(cp.id, applyPaletteWithMask(this.baseSitSheet, this.sitMask, cp.tint));
     }
     this.w.sheet = this.capeCache.walk.get(cp.id);
     this.w.seats = this.capeCache.sit.get(cp.id);
