@@ -201,6 +201,9 @@
     floats: [],
     ripples: [],
     motes: [],
+    ghosts: [],
+    butterflies: [],
+    birds: [],
     raindrops: [],
     gatherNodes: [],
     openedChests: [],
@@ -849,14 +852,38 @@
         spawnEnemy("dew_wisp",   1928, 1286, "enemy_3"),
         spawnEnemy("moss_slime", 2046, 1342, "enemy_4"),
         spawnEnemy("dew_wisp",   2116, 1296, "enemy_5"),
-        spawnEnemy("giant_slime", 1978, 1326, "enemy_6"),
+        spawnEnemy("giant_slime", 1882, 1346, "enemy_6"),
+        // North N1 high terrace squad
+        spawnEnemy("moss_slime", 1184, 756, "enemy_7"),
+        spawnEnemy("moss_slime", 1312, 792, "enemy_8"),
+        spawnEnemy("dew_wisp",   1384, 728, "enemy_9"),
       ];
       state.gatherNodes = [
         { id: "h1", kind: "herb", name: "川辺の露草", x: 794, y: 1510, active: true, respawn: 0 },
         { id: "h2", kind: "herb", name: "川辺の露草", x: 1272, y: 1418, active: true, respawn: 0 },
         { id: "h3", kind: "herb", name: "川辺の露草", x: 1624, y: 1396, active: true, respawn: 0 },
+        { id: "h4", kind: "herb", name: "川辺の露草", x: 1084, y: 806, active: true, respawn: 0 },
         { id: "o1", kind: "ore",  name: "銅鉱脈",     x: 1682, y: 1196, active: true, respawn: 0 },
         { id: "o2", kind: "ore",  name: "銅鉱脈",     x: 2106, y: 1226, active: true, respawn: 0 },
+        { id: "o3", kind: "ore",  name: "銅鉱脈",     x: 1418, y: 716, active: true, respawn: 0 },
+      ];
+      state.butterflies = [];
+      for (let i = 0; i < 9; i++) {
+        const bx = i < 4 ? 760 + Math.random() * 680 : (i < 7 ? 1720 + Math.random() * 440 : 1080 + Math.random() * 340);
+        const by = i < 7 ? 1180 + Math.random() * 280 : 680 + Math.random() * 220;
+        state.butterflies.push({
+          x: bx, y: by, homeX: bx, homeY: by,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.7 + Math.random() * 0.5,
+          wingSpeed: 9 + Math.random() * 4,
+          color: i % 2 === 0 ? "#fff9e4" : "#f7e39c",
+        });
+      }
+      state.birds = [
+        { x: 420, y: 1090, vx: 34, vy: -3, phase: 0.2, scale: 1.0 },
+        { x: 1080, y: 1120, vx: 29, vy: 2, phase: 1.9, scale: 0.85 },
+        { x: 1260, y: 690, vx: 36, vy: -2, phase: 3.1, scale: 0.9 },
+        { x: 1660, y: 1070, vx: 38, vy: -2, phase: 4.2, scale: 0.92 },
       ];
     } else {
       state.enemies = [
@@ -1021,11 +1048,7 @@
 
   function clampCam(x, y) {
     if (USE_TERRACE) {
-      const b = TW.VIEW_BOUNDS;
-      return {
-        x: Math.max(b.xMin + HALF_W, Math.min(b.xMax - HALF_W, x)),
-        y: Math.max(b.yMin + HALF_H, Math.min(b.yMax - HALF_H, y)),
-      };
+      return TW.computeCam(x, y, HALF_W, HALF_H);
     }
     const cx = WORLD_W <= VIEW_W ? WORLD_W / 2 : Math.max(HALF_W, Math.min(WORLD_W - HALF_W, x));
     const cy = WORLD_H <= VIEW_H ? WORLD_H / 2 : Math.max(HALF_H, Math.min(WORLD_H - HALF_H, y));
@@ -2387,6 +2410,39 @@
       if (p.downTimer <= 0 && Math.hypot(d.x - p.x, d.y - p.y) < 38) pickupDrop(d);
     }
 
+    // Dodge afterimage ghosts & ambient butterflies/birds update
+    if (p.dodgeTimer > 0 && Math.random() < 0.65) {
+      state.ghosts.push({ x: p.x, y: p.y, dir: p.dir, facing: p.facing, life: 0.22, maxLife: 0.22 });
+    }
+    for (let i = state.ghosts.length - 1; i >= 0; i--) {
+      state.ghosts[i].life -= dt;
+      if (state.ghosts[i].life <= 0) state.ghosts.splice(i, 1);
+    }
+    for (const bf of state.butterflies) {
+      bf.phase += dt * bf.speed;
+      bf.x = bf.homeX + Math.sin(bf.phase * 1.1) * 48 + Math.cos(bf.phase * 2.3) * 16;
+      bf.y = bf.homeY + Math.cos(bf.phase * 0.8) * 28 + Math.sin(bf.phase * 1.9) * 10;
+    }
+    for (const b of state.birds) {
+      b.x += b.vx * dt;
+      b.y += b.vy * dt + Math.sin(state.combatClock * 1.2 + b.phase) * 4 * dt;
+      if (b.x > WORLD_W + 60) b.x = 260;
+    }
+    // Soft pack separation steering so enemies never stack into one blob
+    for (const e of state.enemies) {
+      if (e.dead || e.type === "giant_slime") continue;
+      for (const other of state.enemies) {
+        if (other === e || other.dead || other.type === "giant_slime") continue;
+        const sx = e.x - other.x, sy = e.y - other.y;
+        const sd = Math.hypot(sx, sy);
+        if (sd > 0.01 && sd < 48) {
+          const push = ((48 - sd) / 48) * 105 * dt;
+          const nx = e.x + (sx / sd) * push, ny = e.y + (sy / sd) * push;
+          if (!isBlocked(nx, e.y, 14)) e.x = nx;
+          if (!isBlocked(e.x, ny, 14)) e.y = ny;
+        }
+      }
+    }
     // Companion AI
     c.bob += dt * 2.4;
     if (c.joined) {
@@ -2455,7 +2511,7 @@
       const d = Math.hypot(p.x - e.x, p.y - e.y);
       const inBridgeSafeZone = USE_TERRACE ? TW.isSafeZone(p.x, p.y) : (onBridge(p.x, p.y) || p.x < BRIDGE.xRight + 24);
       const canStartAggro = !inBridgeSafeZone || e.hp < e.maxHp;
-      const bossTrailEntered = !isBoss || e.hp < e.maxHp || (p.y < 575 && d < 210);
+      const bossTrailEntered = !isBoss || e.hp < e.maxHp || (USE_TERRACE ? d < 240 : (p.y < 575 && d < 210));
       if (e.telegraph > 0) {
         e.telegraph -= dt;
         if (e.telegraph <= 0) {
@@ -3013,6 +3069,22 @@
       const sy = p.moving ? 1 + Math.cos(p.walkTime * Math.PI * 2) * (hasRealWalk ? 0.015 : 0.025) : 1 + Math.sin(breathPhase) * 0.014;
       const sx = 1 / Math.sqrt(sy);
 
+      ctx.save();
+      // Dodge afterimage ghosts behind hero
+      if (state.ghosts.length > 0 && doll) {
+        for (const gh of state.ghosts) {
+          const ga = (gh.life / gh.maxLife) * 0.34;
+          const gFlip = gh.dir === "e" || (gh.dir !== "w" && gh.facing.includes("e"));
+          const gImg = (heroDef.dodgeKey && assets[heroDef.dodgeKey]) || doll;
+          ctx.save();
+          ctx.globalAlpha = ga;
+          ctx.translate(gh.x, gh.y);
+          if (gFlip) ctx.scale(-1, 1);
+          ctx.drawImage(gImg, -dw * 0.5, -h * heroDef.anchorY, dw, h);
+          ctx.restore();
+        }
+      }
+      ctx.restore();
       ctx.translate(p.x, p.y - bob);
       if (p.downTimer > 0) {
         ctx.globalAlpha = 0.55;
@@ -3438,13 +3510,17 @@
     ctx.translate(ox, oy);
 
     if (USE_TERRACE) {
-      // L1: Integrated hand-painted watercolor plates (F-plaza + feathered East shrine clearing)
+      // L1: Integrated hand-painted watercolor plates (F-plaza + feathered East shrine + feathered North N1)
       if (assets.bgMain) {
         ctx.drawImage(assets.bgMain, TW.MAIN_PLATE.xMin, TW.MAIN_PLATE.yMin, TW.MAIN_PLATE.w, TW.MAIN_PLATE.h);
       }
-      if (assets.bgEast) {
+      if (assets.bgEast && state.cam.y >= 1120) {
         const maskedEast = TW.buildMaskedEast(assets.bgEast);
         if (maskedEast) ctx.drawImage(maskedEast, TW.EAST_PLATE.xMin, TW.EAST_PLATE.yMin, TW.EAST_PLATE.w, TW.EAST_PLATE.h);
+      }
+      if (assets.bgNorth && state.cam.y - HALF_H < TW.NORTH_PLATE.yMax) {
+        const maskedNorth = TW.buildMaskedNorth(assets.bgNorth);
+        if (maskedNorth) ctx.drawImage(maskedNorth, TW.NORTH_PLATE.xMin, TW.NORTH_PLATE.yMin, TW.NORTH_PLATE.w, TW.NORTH_PLATE.h);
       }
       // L2b: Subtle glowing mossy waystone circle at East shrine clearing
       const pulse = 0.55 + Math.sin(state.combatClock * 2.2) * 0.2;
@@ -3581,8 +3657,15 @@
         ctx.strokeStyle = s.color; ctx.lineWidth = 5 * a;
         ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.tx, s.ty); ctx.stroke();
       } else {
-        ctx.translate(s.x, s.y); ctx.strokeStyle = s.color; ctx.lineWidth = 10 * a; ctx.lineCap = "round";
-        ctx.beginPath(); ctx.arc(0, 0, s.r * (0.85 + 0.15 * (s.t / s.maxT)), s.ang - s.arc / 2, s.ang + s.arc / 2); ctx.stroke();
+        const p = s.t / s.maxT;
+        const r = s.r * (0.86 + 0.18 * p);
+        ctx.translate(s.x, s.y); ctx.lineCap = "round";
+        ctx.strokeStyle = s.color; ctx.lineWidth = 18 * a;
+        ctx.beginPath(); ctx.arc(0, 0, r, s.ang - s.arc / 2, s.ang + s.arc / 2); ctx.stroke();
+        ctx.strokeStyle = "rgba(255, 252, 238, 0.94)"; ctx.lineWidth = 7 * a;
+        ctx.beginPath(); ctx.arc(0, 0, r + 2, s.ang - s.arc * 0.42, s.ang + s.arc * 0.42); ctx.stroke();
+        ctx.strokeStyle = "rgba(92, 66, 44, 0.36)"; ctx.lineWidth = 1.6 * a;
+        ctx.beginPath(); ctx.arc(0, 0, r - 6, s.ang - s.arc * 0.35, s.ang + s.arc * 0.35); ctx.stroke();
       }
       ctx.restore();
     }
@@ -3601,6 +3684,26 @@
       ctx.fillStyle = m.leaf ? "rgba(182, 206, 128, 0.72)" : "rgba(255, 248, 210, 0.68)";
       ctx.beginPath(); if (m.leaf) ctx.ellipse(0, 0, m.r * 1.9, m.r * 0.9, 0, 0, Math.PI * 2); else ctx.arc(0, 0, m.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
+    for (const bf of state.butterflies) {
+      if (!isInView(bf.x, bf.y, 20)) continue;
+      const flap = Math.abs(Math.sin(state.combatClock * bf.wingSpeed + bf.phase));
+      ctx.save(); ctx.translate(bf.x, bf.y); ctx.fillStyle = bf.color;
+      ctx.beginPath();
+      ctx.ellipse(-2.5 * flap, 0, 2.8 * flap + 0.6, 2.1, -0.3, 0, Math.PI * 2);
+      ctx.ellipse(2.5 * flap, 0, 2.8 * flap + 0.6, 2.1, 0.3, 0, Math.PI * 2);
+      ctx.fill(); ctx.restore();
+    }
+    ctx.save(); ctx.strokeStyle = "rgba(62, 54, 44, 0.50)"; ctx.lineWidth = 1.5;
+    for (const b of state.birds) {
+      if (!isInView(b.x, b.y, 40)) continue;
+      const w = Math.sin(state.combatClock * 5.4 + b.phase) * 4.5 * b.scale;
+      ctx.beginPath();
+      ctx.moveTo(b.x - 8 * b.scale, b.y - w);
+      ctx.quadraticCurveTo(b.x - 3 * b.scale, b.y - 3 * b.scale, b.x, b.y);
+      ctx.quadraticCurveTo(b.x + 3 * b.scale, b.y - 3 * b.scale, b.x + 8 * b.scale, b.y - w);
+      ctx.stroke();
+    }
+    ctx.restore();
     const mode = TIME_MODES[state.timeIdx].id;
     const lampAlpha = mode === "night" ? 0.68 : mode === "dusk" ? 0.44 : 0.14;
     if (USE_TERRACE) {
