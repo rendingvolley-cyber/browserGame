@@ -3174,6 +3174,74 @@
     ctx.restore();
   }
 
+  function drawPaintedTelegraph(tc, r, prog, isHeavy, outlineOnly = false) {
+    const p = Math.min(1, Math.max(0, prog));
+    const urgent = p > 0.72 ? (p - 0.72) / 0.28 : 0;
+    const baseHue = isHeavy ? "196, 56, 36" : "212, 86, 52";
+    const glowHue = isHeavy ? "255, 206, 128" : "255, 224, 152";
+    ctx.save();
+    if (!outlineOnly) {
+      // 1. Soft watercolor wash inside exact circular hitbox (r = telegraphRadius, 0R-A preserved!)
+      const wash = ctx.createRadialGradient(tc.x, tc.y, r * 0.12, tc.x, tc.y, r);
+      wash.addColorStop(0, `rgba(${baseHue}, ${0.04 + p * 0.08})`);
+      wash.addColorStop(0.72, `rgba(${baseHue}, ${0.12 + p * 0.14})`);
+      wash.addColorStop(0.96, `rgba(${baseHue}, ${0.26 + p * 0.16})`);
+      wash.addColorStop(1, `rgba(${baseHue}, 0)`);
+      ctx.fillStyle = wash;
+      ctx.beginPath(); ctx.arc(tc.x, tc.y, r, 0, Math.PI * 2); ctx.fill();
+
+      // 2. Smooth expanding danger wave ring (no harsh flat red disc)
+      const waveR = Math.max(4, r * (1 - Math.pow(1 - p, 1.35)));
+      const waveG = ctx.createRadialGradient(tc.x, tc.y, Math.max(1, waveR - 14), tc.x, tc.y, waveR + 2);
+      waveG.addColorStop(0, `rgba(${baseHue}, 0)`);
+      waveG.addColorStop(0.78, `rgba(${baseHue}, ${0.18 + urgent * 0.24})`);
+      waveG.addColorStop(1, `rgba(${glowHue}, ${0.52 + urgent * 0.36})`);
+      ctx.fillStyle = waveG;
+      ctx.beginPath(); ctx.arc(tc.x, tc.y, waveR, 0, Math.PI * 2); ctx.fill();
+
+      ctx.strokeStyle = `rgba(${glowHue}, ${0.42 + p * 0.45})`;
+      ctx.lineWidth = (isHeavy ? 2.4 : 1.7) + urgent * 1.1;
+      ctx.beginPath(); ctx.arc(tc.x, tc.y, waveR, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // 3. Soft sepia-crimson outer glow rim + crisp thin inner ring (replaces ugly dashed circle!)
+    const rimAlpha = outlineOnly ? (isHeavy ? 0.52 : 0.34) : (isHeavy ? 0.72 : 0.56);
+    ctx.strokeStyle = `rgba(98, 34, 24, ${rimAlpha * 0.72})`;
+    ctx.lineWidth = isHeavy ? 6.2 : 4.2;
+    ctx.beginPath(); ctx.arc(tc.x, tc.y, r, 0, Math.PI * 2); ctx.stroke();
+
+    ctx.strokeStyle = `rgba(${baseHue}, ${rimAlpha})`;
+    ctx.lineWidth = isHeavy ? 2.6 : 1.8;
+    ctx.beginPath(); ctx.arc(tc.x, tc.y, r, 0, Math.PI * 2); ctx.stroke();
+
+    ctx.strokeStyle = `rgba(${glowHue}, ${rimAlpha * (0.68 + urgent * 0.32)})`;
+    ctx.lineWidth = 1.0;
+    ctx.beginPath(); ctx.arc(tc.x, tc.y, r - (isHeavy ? 3.5 : 2.5), 0, Math.PI * 2); ctx.stroke();
+
+    // 4. Delicate painted compass/rune diamond ticks on the exact hitbox perimeter
+    if (!outlineOnly || isHeavy) {
+      const tickCount = isHeavy ? 8 : 4;
+      const rotOff = isHeavy ? state.combatClock * 0.55 : 0;
+      for (let i = 0; i < tickCount; i++) {
+        const a = rotOff + (i / tickCount) * Math.PI * 2;
+        const tx = tc.x + Math.cos(a) * r;
+        const ty = tc.y + Math.sin(a) * r;
+        ctx.save();
+        ctx.translate(tx, ty);
+        ctx.rotate(a);
+        const s = isHeavy && i % 2 === 0 ? 5.2 : 3.6;
+        ctx.fillStyle = `rgba(${glowHue}, ${0.72 + urgent * 0.25})`;
+        ctx.strokeStyle = `rgba(116, 36, 24, ${rimAlpha * 0.85})`;
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.moveTo(s, 0); ctx.lineTo(0, s * 0.6); ctx.lineTo(-s, 0); ctx.lineTo(0, -s * 0.6);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawEnemy(e) {
     if (e.dead) return;
     const tc = getTelegraphCenter(e);
@@ -3182,24 +3250,12 @@
     const inTelegraphView = e.telegraph > 0 && isInView(tc.x, tc.y, tRad + 24);
     if (!inBodyView && !inTelegraphView) return;
     const isBoss = e.type === "giant_slime";
-    // 0R-A: Hatched danger telegraph outer & progress rings strictly match foot-U circular hitbox (rx = ry = telegraphRadius)
+    // 0R-A: Painted watercolor danger telegraph strictly matching foot-U circular hitbox (rx = ry = telegraphRadius)
     if (e.telegraph > 0) {
-      ctx.save();
       const maxT = e.telegraphMax || 0.36;
       const prog = Math.min(1, Math.max(0, 1 - e.telegraph / maxT));
-      const rx = tRad;
-      const ry = tRad;
       const isHeavy = isBoss && e.attackKind === "heavy";
-      ctx.strokeStyle = isHeavy ? "rgba(182, 42, 32, 0.94)" : "rgba(196, 72, 48, 0.88)";
-      ctx.lineWidth = isHeavy ? 3.0 : 2.2;
-      ctx.setLineDash(isHeavy ? [9, 5] : [6, 4]);
-      ctx.beginPath(); ctx.ellipse(tc.x, tc.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = isHeavy
-        ? `rgba(216, 74, 42, ${0.14 + prog * 0.28})`
-        : `rgba(204, 82, 54, ${0.14 + prog * 0.22})`;
-      ctx.beginPath(); ctx.ellipse(tc.x, tc.y, rx * prog, ry * prog, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+      drawPaintedTelegraph(tc, tRad, prog, isHeavy, false);
     }
     if (!inBodyView) return;
     ctx.save();
@@ -3633,21 +3689,17 @@
     }
     if (!hazeDrawn) drawAerialHaze();
 
-    // R3-03 & 0R-A: Re-stroke circular danger telegraph outlines above crowded enemy bodies so boss rings stay readable
+    // R3-03 & 0R-A: Subtle painted outer rim re-stroke above crowded enemy bodies so boss rings stay readable
     for (const e of state.enemies) {
       if (e.dead || e.telegraph <= 0) continue;
       const tc = getTelegraphCenter(e);
-      const rx = e.telegraphRadius || 52;
-      const ry = rx;
-      if (!isInView(tc.x, tc.y, rx + 24)) continue;
+      const r = e.telegraphRadius || 52;
+      if (!isInView(tc.x, tc.y, r + 24)) continue;
       const isBoss = e.type === "giant_slime";
       const isHeavy = isBoss && e.attackKind === "heavy";
-      ctx.save();
-      ctx.strokeStyle = isHeavy ? "rgba(210, 44, 30, 0.90)" : "rgba(208, 72, 46, 0.68)";
-      ctx.lineWidth = isHeavy ? 2.6 : 1.8;
-      ctx.setLineDash(isHeavy ? [9, 5] : [6, 4]);
-      ctx.beginPath(); ctx.ellipse(tc.x, tc.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
+      const maxT = e.telegraphMax || 0.36;
+      const prog = Math.min(1, Math.max(0, 1 - e.telegraph / maxT));
+      drawPaintedTelegraph(tc, r, prog, isHeavy, true);
     }
 
     for (const s of state.slashes) {
