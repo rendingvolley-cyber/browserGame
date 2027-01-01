@@ -52,7 +52,8 @@
     playerDoll: ASSET_ROOT + "batch9/player_doll_v2_b.webp",
     playerNbA: ASSET_ROOT + "batch13_hero_nb/player_nb_a.webp",
     playerNbB: ASSET_ROOT + "batch13_hero_nb/player_nb_b.webp",
-    mielDoll: ASSET_ROOT + "batch9/companion_miel_v2_a.webp",
+    mielDoll: ASSET_ROOT + "batch13_hero_nb/companion_miel_nb.webp",
+    eastWaystoneShrine: ASSET_ROOT + "batch13_hero_nb/east_waystone_shrine.webp",
     terraceCliff96: ASSET_ROOT + "batch10/terrace_cliff_96.webp",
     terraceStoneWall72: ASSET_ROOT + "batch10/terrace_stone_wall_72.webp",
     terraceStoneStair: ASSET_ROOT + "batch10/terrace_stone_stair.webp",
@@ -127,6 +128,8 @@
     { img: "dewHerbNode", x: 794, y: 1510, h: 52, anchorY: 0.95, sway: 1.0, glint: true },
     { img: "dewHerbNode", x: 1624, y: 1396, h: 50, anchorY: 0.95, sway: 1.1, glint: true },
     { img: "copperOreNode", x: 1682, y: 1196, h: 48, anchorY: 0.92, glint: true },
+    // East clearing focal landmark: ancient mossy stone waystone shrine!
+    { img: "eastWaystoneShrine", x: 1966, y: 1244, h: 224, anchorY: 0.9688, light: { r: 108, color: "rgba(116, 228, 240, 0.34)", oy: -124 } },
     // East clearing camp & lantern waystones (clear focal point!)
     { img: "bridgeLanternPost", x: 1844, y: 1244, h: 102, anchorY: 0.96, light: { r: 96, color: "rgba(255, 226, 152, 0.28)", oy: -76 } },
     { img: "bridgeLanternPost", x: 2028, y: 1376, h: 98, anchorY: 0.96, light: { r: 92, color: "rgba(255, 218, 138, 0.26)", oy: -72 } },
@@ -3273,7 +3276,7 @@
     const c = state.courier;
     const img = assets.mielDoll;
     if (!img) return;
-    const h = 84, dw = img.width * (h / img.height);
+    const h = 94, dw = img.width * (h / img.height);
     ctx.save();
     drawContactShadow(ctx, c.x, c.y, 17, 6, 0.34);
     ctx.translate(c.x, c.y - Math.sin(c.bob) * 0.9);

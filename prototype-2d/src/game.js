@@ -99,7 +99,15 @@
   const CARD_DEFS = {
     moss_slime: { id: "moss_slime", name: "苔スライムのカード", desc: "攻撃命中時 HP +4 回復・ATK +3", atk: 3, leech: 4 },
     dew_wisp:   { id: "dew_wisp",   name: "露ボタルのカード",   desc: "30%で周囲へ連鎖光弾・ATK +5", atk: 5, chain: true },
+    wind_gale:  { id: "wind_gale",  name: "風の羽根のカード",   desc: "会心率 +18%・回避CD -0.25秒・ATK +4", atk: 4, crit: 0.18, dodgeCdReduce: 0.25 },
+    stone_ward: { id: "stone_ward", name: "苔石の守りのカード", desc: "DEF +8・被ダメ軽減・ATK +2", atk: 2, def: 8 },
   };
+  const WEAPON_TIERS = [
+    { tier: 0, name: "見習いの剣", atkBonus: 0, copper: 0, jelly: 0, herbs: 0, gold: 0 },
+    { tier: 1, name: "銅の刃",     atkBonus: 6, copper: 5, jelly: 0, herbs: 0, gold: 100 },
+    { tier: 2, name: "風継ぎの刃", atkBonus: 14, copper: 6, jelly: 5, herbs: 0, gold: 240 },
+    { tier: 3, name: "苔石の大剣", atkBonus: 24, copper: 8, jelly: 0, herbs: 5, gold: 420 },
+  ];
 
   const SIGNPOST = { x: 716, y: 604, radius: 84 };
   const CHESTS = [
@@ -184,10 +192,15 @@
     for (const cid of state.player.equippedCards) {
       if (CARD_DEFS[cid]) cardAtk += CARD_DEFS[cid].atk;
     }
-    return state.player.baseAtk + state.player.weaponTier * 6 + cardAtk;
+    const wt = WEAPON_TIERS[Math.min(WEAPON_TIERS.length - 1, Math.max(0, state.player.weaponTier || 0))];
+    return state.player.baseAtk + wt.atkBonus + cardAtk;
   }
   function getDef() {
-    return state.player.baseDef;
+    let cardDef = 0;
+    for (const cid of state.player.equippedCards) {
+      if (CARD_DEFS[cid]?.def) cardDef += CARD_DEFS[cid].def;
+    }
+    return state.player.baseDef + cardDef;
   }
 
   function addLog(text, kind = "") {
@@ -637,7 +650,7 @@
       p.herbs = Math.floor(clampNum(dp.herbs, 0, 0, 9999));
       p.jelly = Math.floor(clampNum(dp.jelly, 0, 0, 9999));
       p.potions = Math.floor(clampNum(dp.potions, 0, 0, 999));
-      p.weaponTier = Math.floor(clampNum(dp.weaponTier, 0, 0, 1));
+      p.weaponTier = Math.floor(clampNum(dp.weaponTier, 0, 0, WEAPON_TIERS.length - 1));
       p.cardSlots = Math.floor(clampNum(dp.cardSlots, 1, 1, 2));
       p.cardsOwned = Array.isArray(dp.cardsOwned) ? [...new Set(dp.cardsOwned.filter(id => CARD_DEFS[id]))] : [];
       if (Array.isArray(dp.equippedCards)) {
@@ -1478,9 +1491,10 @@
             <button class="mini-btn ${eq ? "off" : ""}" data-equip="${cid}">${eq ? "装着中（外す）" : "装着する"}</button>
           </div>`;
         }).join("")}</div>`;
-    ui.modalBody.innerHTML = `
+      const curWt = WEAPON_TIERS[Math.min(WEAPON_TIERS.length - 1, Math.max(0, p.weaponTier || 0))];
+      ui.modalBody.innerHTML = `
       <p><strong>素材</strong>：銅鉱石 <strong>${p.copper}</strong> ／ 川辺の露草 <strong>${p.herbs}</strong> ／ 苔ゼリー <strong>${p.jelly}</strong></p>
-      <p style="margin-top:4px;"><strong>装備</strong>：${p.weaponTier >= 1 ? "銅の刃 (ATK +6)" : "見習いの剣"} ／ <strong>露草の霊薬</strong>：<strong>${p.potions}</strong> 個 <button class="mini-btn" id="btn-bag-potion" ${p.potions <= 0 || p.hp >= p.maxHp || p.downTimer > 0 ? "disabled" : ""}>使う (HP 55%回復)</button></p>
+      <p style="margin-top:4px;"><strong>装備</strong>：${curWt.name} (ATK +${curWt.atkBonus}) ／ <strong>露草の霊薬</strong>：<strong>${p.potions}</strong> 個 <button class="mini-btn" id="btn-bag-potion" ${p.potions <= 0 || p.hp >= p.maxHp || p.downTimer > 0 ? "disabled" : ""}>使う (HP 55%回復)</button></p>
       <hr style="margin:10px 0;border:none;border-top:1px dashed rgba(52,41,33,.3);" />
       <p><strong>精霊カード</strong>（装着枠：<strong>${p.equippedCards.length}/${p.cardSlots}</strong>）</p>
       ${cardsHtml}
@@ -1525,7 +1539,18 @@
     const p = state.player;
     ui.modalTitle.textContent = "小屋の工房（安全クラフト）";
     const canPotion = p.herbs >= 2 && p.jelly >= 1;
-    const canBlade = p.weaponTier < 1 && p.copper >= 5 && p.gold >= 100;
+    const canBuyPotion = p.gold >= 45;
+    const nextWt = WEAPON_TIERS[p.weaponTier + 1] || null;
+    const curWt = WEAPON_TIERS[Math.min(WEAPON_TIERS.length - 1, Math.max(0, p.weaponTier || 0))];
+    const canBlade = Boolean(nextWt && p.copper >= nextWt.copper && p.jelly >= nextWt.jelly && p.herbs >= nextWt.herbs && p.gold >= nextWt.gold);
+    const bladeReqParts = nextWt
+      ? [
+          nextWt.copper > 0 ? `銅鉱石 ${nextWt.copper}` : "",
+          nextWt.jelly > 0 ? `苔ゼリー ${nextWt.jelly}` : "",
+          nextWt.herbs > 0 ? `露草 ${nextWt.herbs}` : "",
+          `${nextWt.gold} G`,
+        ].filter(Boolean).join(" ＋ ")
+      : "";
     const canSlot = p.cardSlots < 2 && p.copper >= 3 && p.jelly >= 4 && p.gold >= 80;
 
     ui.modalBody.innerHTML = `
@@ -1534,18 +1559,21 @@
         <div class="bag-card">
           <strong>🧪 露草の霊薬（所持: ${p.potions}）</strong>
           <p>HP 55% 回復（[5]キー・持ち物から使用）</p>
-          <p>必要：露草 2 ＋ 苔ゼリー 1</p>
-          <button class="mini-btn" data-craft="potion" ${canPotion ? "" : "disabled"}>調合する (+1)</button>
+          <p>調合：露草 2 ＋ 苔ゼリー 1 ／ 購入：45 G</p>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+            <button class="mini-btn" data-craft="potion" ${canPotion ? "" : "disabled"}>調合 (+1)</button>
+            <button class="mini-btn" data-craft="buy_potion" ${canBuyPotion ? "" : "disabled"}>買う (45G)</button>
+          </div>
         </div>
         <div class="bag-card">
-          <strong>🗡 銅の刃（${p.weaponTier >= 1 ? "作成済み" : "ATK +6"}）</strong>
-          <p>攻撃力を永続 +6（最大1回）</p>
-          <p>必要：銅鉱石 5 ＋ 100 G</p>
-          <button class="mini-btn ${p.weaponTier >= 1 ? "off" : ""}" data-craft="blade" ${canBlade ? "" : "disabled"}>${p.weaponTier >= 1 ? "作成済み" : "鍛える"}</button>
+          <strong>🗡 ${nextWt ? `${nextWt.name}（ATK +${nextWt.atkBonus}）` : `${curWt.name}（最大強化済）`}</strong>
+          <p>${nextWt ? `現在：${curWt.name} (ATK +${curWt.atkBonus}) → 次段階へ強化` : `攻撃力を永続 +${curWt.atkBonus}`}</p>
+          <p>${nextWt ? `必要：${bladeReqParts}` : "全段階の作成が完了しています"}</p>
+          <button class="mini-btn ${nextWt ? "" : "off"}" data-craft="blade" ${canBlade ? "" : "disabled"}>${nextWt ? "鍛える" : "最大強化済"}</button>
         </div>
         <div class="bag-card">
           <strong>🃏 カード枠拡張（${p.cardSlots}/2 枠）</strong>
-          <p>精霊カードの同時装着枠を 2枠へ拡張</p>
+          <p>全4種の精霊カードから最大2枚を選択装着</p>
           <p>必要：銅鉱石 3 ＋ 苔ゼリー 4 ＋ 80 G</p>
           <button class="mini-btn ${p.cardSlots >= 2 ? "off" : ""}" data-craft="slot" ${canSlot ? "" : "disabled"}>${p.cardSlots >= 2 ? "拡張済み" : "拡張する"}</button>
         </div>
@@ -1559,11 +1587,17 @@
           window.AUDIO.play("pickup");
           toast("🧪 露草の霊薬を調合しました！");
           addLog("工房で「露草の霊薬」を調合しました。", "loot");
-        } else if (kind === "blade" && p.weaponTier < 1 && p.copper >= 5 && p.gold >= 100) {
-          p.copper -= 5; p.gold -= 100; p.weaponTier = 1;
+        } else if (kind === "buy_potion" && p.gold >= 45) {
+          p.gold -= 45; p.potions++;
+          window.AUDIO.play("pickup");
+          toast("🧪 露草の霊薬を購入しました！（-45G）");
+          addLog("工房で「露草の霊薬」を購入しました（45G）。", "loot");
+        } else if (kind === "blade" && canBlade && nextWt) {
+          p.copper -= nextWt.copper; p.jelly -= nextWt.jelly; p.herbs -= nextWt.herbs; p.gold -= nextWt.gold;
+          p.weaponTier = nextWt.tier;
           window.AUDIO.play("rare");
-          toast("🗡 銅の刃を鍛えました！（ATK +6）", "rare");
-          addLog("工房で「銅の刃」を作成！ ATK が +6 上がりました。", "quest");
+          toast(`🗡 ${nextWt.name}を鍛えました！（ATK +${nextWt.atkBonus}）`, "rare");
+          addLog(`工房で「${nextWt.name}」を作成！ ATK ボーナスが +${nextWt.atkBonus} になりました。`, "quest");
         } else if (kind === "slot" && p.cardSlots < 2 && p.copper >= 3 && p.jelly >= 4 && p.gold >= 80) {
           p.copper -= 3; p.jelly -= 4; p.gold -= 80; p.cardSlots = 2;
           window.AUDIO.play("rare");
@@ -1679,7 +1713,11 @@
   function triggerDodge(padDx = 0, padDy = 0) {
     const p = state.player;
     if (p.downTimer > 0 || p.dodgeCd > 0) return;
-    p.dodgeCd = 1.05; p.dodgeTimer = 0.2; p.invuln = 0.28;
+    let dodgeCdReduce = 0;
+    for (const cid of p.equippedCards) {
+      if (CARD_DEFS[cid]?.dodgeCdReduce) dodgeCdReduce += CARD_DEFS[cid].dodgeCdReduce;
+    }
+    p.dodgeCd = Math.max(0.55, 1.05 - dodgeCdReduce); p.dodgeTimer = 0.2; p.invuln = 0.28;
     const dx = (touchMove.active ? touchMove.dx : 0)
       || (Math.abs(padDx) > 0.2 ? padDx : 0)
       || (Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft")));
@@ -1699,7 +1737,11 @@
 
   function damageEnemy(e, dmg, color = "#3b2f26", heavy = false) {
     if (e.dead) return;
-    const crit = nextRand() < 0.16;
+    let critBonus = 0;
+    for (const cid of state.player.equippedCards) {
+      if (CARD_DEFS[cid]?.crit) critBonus += CARD_DEFS[cid].crit;
+    }
+    const crit = nextRand() < Math.min(0.65, 0.16 + critBonus);
     const total = Math.round(dmg * (crit ? 1.55 : 1));
     e.hp -= total; e.hitFlash = 0.16; state.targetId = e.id;
     const ang = Math.atan2(e.y - state.player.y, e.x - state.player.x);
@@ -1789,8 +1831,10 @@
           sourceEnemyId: e.id, sourceSpawnGen: gen,
         });
       }
-      const cardKey = e.type === "dew_wisp" ? "dew_wisp" : "moss_slime";
-      if (!hasCardInPlay(cardKey) && nextRand() < 0.42) {
+      const primaryCard = e.type === "dew_wisp" ? "dew_wisp" : "moss_slime";
+      const altCard = e.type === "dew_wisp" ? "wind_gale" : "stone_ward";
+      const cardKey = !hasCardInPlay(primaryCard) ? primaryCard : altCard;
+      if (!hasCardInPlay(cardKey) && nextRand() < (cardKey === altCard ? 0.22 : 0.42)) {
         state.drops.push({
           id: `drop_${e.id}_g${gen}_card_${cardKey}`,
           x: e.x + (nextRand() - 0.5) * 32, y: e.y + 8, kind: "card", cardId: cardKey, name: CARD_DEFS[cardKey].name, rare: true, bob: 0,
@@ -2935,9 +2979,9 @@
     ctx.save();
     drawGroundContactShadow(c.x, c.y - 1, 17, 6, 0.24, 0.44);
 
-    let labelTop = c.y - 92;
+    let labelTop = c.y - 98;
     if (doll) {
-      const h = 85, scale = h / doll.height, dw = doll.width * scale;
+      const h = 94, scale = h / doll.height, dw = doll.width * scale;
       const flip = c.dir === "e" || c.dir === "se" || c.dir === "ne";
       const bob = c.moving ? Math.abs(Math.sin(c.walkTime * Math.PI)) * 2.6 : Math.sin(c.bob) * 0.9;
       const tilt = c.moving ? Math.sin(c.walkTime * Math.PI) * 0.048 : 0;
