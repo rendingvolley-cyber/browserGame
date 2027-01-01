@@ -409,55 +409,61 @@
     // Front sword arm angles (FK: shoulder -> elbow -> wrist -> sword hilt -> tip)
     let armAng, elbowBend, swordRel;
     let L_SW = 34;
-    let visualSpin = 1;
+    let spinTheta = 0, isSpinning = false, spinDepth = 1, spinHoriz = 1;
+    let thrustOverride = null;
+
     if (hero.slashActive && hero.actionKind === "spin") {
       if (hero.slashT < 0.14) {
         const w = windup;
-        armAng = dir * (-0.8 * w + 0.35 * (1 - w));
-        elbowBend = dir * (-0.9 * w - 0.5 * (1 - w));
-        swordRel = dir * (-0.6 * w);
+        armAng = dir * (-0.9 * w + 0.35 * (1 - w));
+        elbowBend = dir * (-0.5 * w - 0.5 * (1 - w));
+        swordRel = dir * (-0.4 * w);
       } else if (hero.slashT < 0.40) {
-        // Real full 360° body & blade spin!
-        const s = strike;
-        visualSpin = Math.cos(s * Math.PI * 2);
-        armAng = dir * (1.55); // horizontal full-extension cleave!
-        elbowBend = 0.05 * dir;
-        swordRel = 0;
+        // Real FULL-BODY 360° spin: torso, hair/back, skirt, both arms & blade rotate together in 3D!
+        isSpinning = true;
+        spinTheta = strike * Math.PI * 2;
+        spinHoriz = Math.cos(spinTheta);   // +1 facing dir -> 0 side -> -1 opposite -> 0 side -> +1
+        spinDepth = Math.sin(spinTheta);   // >0 blade sweeps in FRONT of body, <0 BEHIND body!
         L_SW = 42;
+        armAng = dir * 1.54;
+        elbowBend = 0;
+        swordRel = 0;
       } else {
         const r = strike;
         armAng = dir * (0.38 + r * 1.15);
         elbowBend = dir * (-0.95 + r * 0.9);
         swordRel = dir * (-0.55 * (1 - r));
       }
-    } else if (hero.charging) {
-      // Holding [3] / RB: visibly coil deeper & pull sword back as charge builds 0..100%!
-      const w = Math.min(1, hero.chargeT / 0.85);
-      armAng = dir * (-0.35 - w * 0.95);
-      elbowBend = dir * (-0.95 + w * 2.25);
-      swordRel = dir * (-0.55 + w * 1.15);
-      L_SW = 34 + w * 12;
-    } else if (hero.slashActive && hero.actionKind === "thrust") {
-      const ch = hero.releaseCharge || 0;
+    } else if (hero.charging || (hero.slashActive && hero.actionKind === "thrust")) {
+      // TRUE fencing/RPG horizontal thrust: blade stays LEVEL pointing straight at enemy!
+      const isCharge = hero.charging;
+      const ch = isCharge ? Math.min(1, hero.chargeT / 0.85) : (hero.releaseCharge || 0);
       const windDur = ch > 0.2 ? 0.05 : 0.11;
       const strikeEnd = windDur + 0.13 + ch * 0.05;
-      if (hero.slashT < windDur) {
-        const w = windup;
-        armAng = dir * (-0.95 * w);
-        elbowBend = dir * (1.35 * w - 0.95 * (1 - w));
-        swordRel = dir * (0.55 * w - 0.55 * (1 - w));
+      let ext = 0; // -1 = coiled tightly behind waist, 0 = ready, +1 = full piercing extension
+      if (isCharge) {
+        ext = -0.35 - ch * 0.85;
+      } else if (hero.slashT < windDur) {
+        ext = -Math.max(0.35, ch * 1.2);
       } else if (hero.slashT < strikeEnd) {
-        const e = 1 - Math.pow(1 - strike, 2.5);
-        armAng = dir * (1.57 * e);
-        elbowBend = 0;
-        swordRel = 0;
-        L_SW = 48 + ch * 18;
+        const e = 1 - Math.pow(1 - strike, 2.8);
+        ext = -ch + e * (1.0 + ch + ch * 0.35);
       } else {
-        const r = strike;
-        armAng = dir * (0.38 + r * 1.19);
-        elbowBend = dir * (-0.95 * (1 - r));
-        swordRel = dir * (-0.55 * (1 - r));
+        ext = strike * 0.75;
       }
+      // Lock grip height at WAIST/CHEST level, sliding horizontally straight back -> straight forward!
+      const gripY = shY + 11 - (isCharge ? ch * 2 : 0);
+      const gripX = shX + dir * (10 + ext * 26);
+      const elbowX = shX + dir * (2 + Math.min(ext, 0.25) * 14);
+      const elbowY = gripY + (ext < 0 ? 5 : 1);
+      const bladeLen = 40 + (ext > 0 ? (10 + ch * 16) : ch * 6);
+      thrustOverride = {
+        ex: elbowX, ey: elbowY,
+        wx: gripX, wy: gripY,
+        tipX: gripX + dir * bladeLen,
+        tipY: gripY,
+      };
+      armAng = 0; elbowBend = 0; swordRel = 0;
     } else if (hero.slashActive && hero.slashT < 0.11) {
       // Wind-up: raise sword high behind shoulder
       const w = windup;
@@ -484,25 +490,53 @@
       swordRel = dir * -0.55;
     }
 
-    const L_UA = 14, L_FA = 13;
-    const ex = shX + Math.sin(armAng) * L_UA * (hero.actionKind === "spin" && hero.slashT >= 0.14 && hero.slashT < 0.40 ? Math.sign(visualSpin || 1) : 1);
-    const ey = shY + Math.cos(armAng) * L_UA;
-    const faAng = armAng + elbowBend;
-    const wx = ex + Math.sin(faAng) * L_FA * (hero.actionKind === "spin" && hero.slashT >= 0.14 && hero.slashT < 0.40 ? Math.sign(visualSpin || 1) : 1);
-    const wy = ey + Math.cos(faAng) * L_FA;
-    const swAng = faAng + swordRel;
-    const tipX = wx + Math.sin(swAng) * L_SW * (hero.actionKind === "spin" && hero.slashT >= 0.14 && hero.slashT < 0.40 ? Math.sign(visualSpin || 1) : 1);
-    const tipY = wy + Math.cos(swAng) * L_SW;
+    let ex, ey, wx, wy, tipX, tipY;
+    if (thrustOverride) {
+      ({ ex, ey, wx, wy, tipX, tipY } = thrustOverride);
+    } else if (isSpinning) {
+      // Real 3D cylindrical projection around hero spine!
+      const armReach = 25;
+      const rad = armReach * spinHoriz * dir;
+      const depthY = spinDepth * 9;
+      ex = shX + rad * 0.55;
+      ey = shY + 9 + depthY * 0.55;
+      wx = shX + rad;
+      wy = shY + 10 + depthY;
+      tipX = shX + (armReach + L_SW) * spinHoriz * dir;
+      tipY = shY + 10 + spinDepth * 16;
+    } else {
+      const L_UA = 14, L_FA = 13;
+      ex = shX + Math.sin(armAng) * L_UA;
+      ey = shY + Math.cos(armAng) * L_UA;
+      const faAng = armAng + elbowBend;
+      wx = ex + Math.sin(faAng) * L_FA;
+      wy = ey + Math.cos(faAng) * L_FA;
+      const swAng = faAng + swordRel;
+      tipX = wx + Math.sin(swAng) * L_SW;
+      tipY = wy + Math.cos(swAng) * L_SW;
+    }
 
-    // Back arm (counter-swing)
-    const bSwing = Math.max(-0.5, Math.min(0.5, -footDelta * 0.026));
-    const bArmAng = dir * (0.25 + bSwing - windup * 0.6 + strike * 0.5);
-    const bex = shX + Math.sin(bArmAng) * 13;
-    const bey = shY + Math.cos(bArmAng) * 13;
-    const bwx = bex + Math.sin(bArmAng - dir * 0.35) * 12;
-    const bwy = bey + Math.cos(bArmAng - dir * 0.35) * 12;
+    // Back arm (counter-swing, also rotates with body during spin!)
+    let bex, bey, bwx, bwy;
+    if (isSpinning) {
+      bex = shX - 14 * spinHoriz * dir;
+      bey = shY + 8 - spinDepth * 5;
+      bwx = shX - 24 * spinHoriz * dir;
+      bwy = shY + 10 - spinDepth * 8;
+    } else {
+      const bSwing = Math.max(-0.5, Math.min(0.5, -footDelta * 0.026));
+      const bArmAng = dir * (0.25 + bSwing - windup * 0.6 + strike * 0.5);
+      bex = shX + Math.sin(bArmAng) * 13;
+      bey = shY + Math.cos(bArmAng) * 13;
+      bwx = bex + Math.sin(bArmAng - dir * 0.35) * 12;
+      bwy = bey + Math.cos(bArmAng - dir * 0.35) * 12;
+    }
 
-    return { hipX, hipY, shX, shY, ex, ey, wx, wy, hiltX: wx, hiltY: wy, tipX, tipY, bex, bey, bwx, bwy, torsoLean, windup, strike };
+    return {
+      hipX, hipY, shX, shY, ex, ey, wx, wy, hiltX: wx, hiltY: wy, tipX, tipY,
+      bex, bey, bwx, bwy, torsoLean, windup, strike,
+      isSpinning, spinHoriz, spinDepth, isBackView: isSpinning && spinHoriz < -0.15,
+    };
   }
 
   function drawLimb(x0, y0, x1, y1, w0, w1, fill, stroke) {
@@ -603,14 +637,35 @@
     ctx.beginPath(); ctx.roundRect(dir < 0 ? -11 : -4, -3, 15, 7, 3); ctx.fill(); ctx.stroke();
     ctx.restore();
 
-    // 4) Skirt + torso (tilts & twists naturally)
+    // 4) Skirt + torso (rotates full 360° with back-view hair during spin!)
+    const drawSwordAndFrontArm = () => {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#52463a"; ctx.lineWidth = 6.5;
+      ctx.beginPath(); ctx.moveTo(pose.hiltX, pose.hiltY); ctx.lineTo(pose.tipX, pose.tipY); ctx.stroke();
+      ctx.strokeStyle = "#eef1f4"; ctx.lineWidth = 3.8;
+      ctx.beginPath(); ctx.moveTo(pose.hiltX, pose.hiltY); ctx.lineTo(pose.tipX, pose.tipY); ctx.stroke();
+      const swAng = Math.atan2(pose.tipY - pose.hiltY, pose.tipX - pose.hiltX);
+      ctx.translate(pose.hiltX, pose.hiltY); ctx.rotate(swAng);
+      ctx.fillStyle = "#c99b42"; ctx.fillRect(-2, -6, 4, 12);
+      ctx.restore();
+      drawLimb(pose.shX, pose.shY, pose.ex, pose.ey, 8, 6.5, "#efe5d2", INK);
+      drawLimb(pose.ex, pose.ey, pose.wx, pose.wy, 6.5, 5.5, "#f2cfb1", INK);
+    };
+
+    // During rear half of 360° spin, draw sword & arm BEHIND the torso for real 3D depth!
+    if (pose.isSpinning && pose.spinDepth < 0) drawSwordAndFrontArm();
+
     ctx.save();
     ctx.translate(pose.hipX, pose.hipY);
     ctx.rotate(pose.torsoLean);
-    // Charcoal skirt
+    const spinSquishX = pose.isSpinning ? Math.max(0.55, Math.abs(pose.spinHoriz) * 0.45 + 0.55) : 1;
+    const skirtFlare = pose.isSpinning ? 28 : 19;
+    ctx.scale(spinSquishX, 1);
+    // Charcoal skirt (flares outward dynamically during spin!)
     ctx.fillStyle = "#4f4a45"; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.moveTo(-11, -4); ctx.lineTo(11, -4); ctx.lineTo(19, 13); ctx.lineTo(-19, 13);
+    ctx.moveTo(-11, -4); ctx.lineTo(11, -4); ctx.lineTo(skirtFlare, 13); ctx.lineTo(-skirtFlare, 13);
     ctx.closePath(); ctx.fill(); ctx.stroke();
     // Cream shirt & navy vest
     ctx.fillStyle = "#efe5d2";
@@ -618,19 +673,23 @@
     ctx.fillStyle = "#3f536e";
     ctx.beginPath(); ctx.roundRect(-9, -24, 18, 20, 4); ctx.fill(); ctx.stroke();
     // Head + hair + A-girl red feathered beret!
-    ctx.fillStyle = "#f2cfb1";
+    ctx.fillStyle = pose.isBackView ? "#9c704a" : "#f2cfb1";
     ctx.beginPath(); ctx.arc(0, -44, 15.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    // Hair
-    ctx.fillStyle = "#9c704a";
-    ctx.beginPath(); ctx.arc(dir < 0 ? 3 : -3, -47, 16, Math.PI * 0.9, Math.PI * 2.15); ctx.fill(); ctx.stroke();
-    // Eyes looking toward facing
-    ctx.fillStyle = "#3c281a";
-    const exOff = dir * 5.5;
-    ctx.beginPath(); ctx.ellipse(exOff - 3.5, -42, 2.0, 2.8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(exOff + 3.5, -42, 2.0, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+    if (pose.isBackView) {
+      // Back of head hair flows wide during 360° spin!
+      ctx.fillStyle = "#8a603e";
+      ctx.beginPath(); ctx.arc(0, -42, 16.5, -0.2, Math.PI + 0.2); ctx.fill(); ctx.stroke();
+    } else {
+      ctx.fillStyle = "#9c704a";
+      ctx.beginPath(); ctx.arc(dir < 0 ? 3 : -3, -47, 16, Math.PI * 0.9, Math.PI * 2.15); ctx.fill(); ctx.stroke();
+      const faceShift = pose.isSpinning ? pose.spinHoriz * dir * 6 : dir * 5.5;
+      ctx.fillStyle = "#3c281a";
+      ctx.beginPath(); ctx.ellipse(faceShift - 3.5, -42, 2.0, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(faceShift + 3.5, -42, 2.0, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+    }
     // Crimson beret
     ctx.fillStyle = "#8a363e";
-    ctx.beginPath(); ctx.ellipse(dir < 0 ? 2 : -2, -57, 18, 8.5, dir * 0.14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(pose.isBackView ? 0 : (dir < 0 ? 2 : -2), -57, 18, 8.5, dir * 0.14 * (pose.isSpinning ? pose.spinHoriz : 1), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore();
 
     // Charge aura around hero feet & glowing sword tip (hidden in pure motion mode)
@@ -670,21 +729,8 @@
       ctx.beginPath(); ctx.ellipse(pose.hipX, pose.hipY + 8, 66, 24, 0, -Math.PI, -Math.PI + p * Math.PI * 2.2); ctx.stroke();
       ctx.restore();
     }
-    // Sword blade (real physical segment!) + Front arm
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.strokeStyle = "#52463a"; ctx.lineWidth = 6.5;
-    ctx.beginPath(); ctx.moveTo(pose.hiltX, pose.hiltY); ctx.lineTo(pose.tipX, pose.tipY); ctx.stroke();
-    ctx.strokeStyle = "#eef1f4"; ctx.lineWidth = 3.8;
-    ctx.beginPath(); ctx.moveTo(pose.hiltX, pose.hiltY); ctx.lineTo(pose.tipX, pose.tipY); ctx.stroke();
-    // Golden crossguard
-    const swAng = Math.atan2(pose.tipY - pose.hiltY, pose.tipX - pose.hiltX);
-    ctx.translate(pose.hiltX, pose.hiltY); ctx.rotate(swAng);
-    ctx.fillStyle = "#c99b42"; ctx.fillRect(-2, -6, 4, 12);
-    ctx.restore();
-
-    drawLimb(pose.shX, pose.shY, pose.ex, pose.ey, 8, 6.5, "#efe5d2", INK);
-    drawLimb(pose.ex, pose.ey, pose.wx, pose.wy, 6.5, 5.5, "#f2cfb1", INK);
+    // Sword blade (real physical segment!) + Front arm (front half of spin or normal actions)
+    if (!pose.isSpinning || pose.spinDepth >= 0) drawSwordAndFrontArm();
 
     // Optional bone & blade-hitbox debug overlay
     if (chkBones.checked) {
