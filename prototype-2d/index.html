@@ -79,11 +79,11 @@
             <button class="tool-btn" id="btn-pause" title="一時停止・保存・ヘルプ [Esc / Start]">⏸</button>
           </nav>
 
-          <section class="hud-card hud-quests" id="hud-quests">
-            <div class="quest-header">
+          <section class="hud-card hud-quests collapsed" id="hud-quests">
+            <button type="button" class="quest-header quest-toggle-btn" id="btn-quest-panel-toggle" title="進行中の依頼を開閉 [クリック]">
               <span>進行中の依頼</span>
-              <span id="hud-quest-count">2件</span>
-            </div>
+              <span id="hud-quest-count">0件</span>
+            </button>
             <div id="hud-quest-list"></div>
           </section>
         </div>

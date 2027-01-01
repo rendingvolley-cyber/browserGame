@@ -2,9 +2,9 @@
   --ink: #342921;
   --ink-soft: #5f4f42;
   --ink-muted: #847262;
-  --paper: rgba(251, 246, 234, 0.93);
+  --paper: rgba(251, 246, 234, 0.68);
   --paper-solid: #fbf6ea;
-  --paper-warm: #f2e8d2;
+  --paper-warm: rgba(242, 232, 210, 0.78);
   --paper-margin: #e4dbc5;
   --accent: #c85c38;
   --accent-dark: #a64628;
@@ -170,9 +170,15 @@ html, body {
 .hud-card {
   pointer-events: auto;
   background: var(--paper);
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid rgba(52, 41, 33, 0.52);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.modal-window.hud-card {
+  background: rgba(251, 246, 234, 0.96);
+  backdrop-filter: blur(6px);
 }
 
 /* Top-Left Player */
@@ -338,8 +344,41 @@ html, body {
 .tool-btn-wide { font-size: 12px; font-weight: 700; padding: 0 9px; }
 
 .hud-quests {
-  width: 230px;
-  padding: 6px 9px 7px;
+  width: 214px;
+  padding: 5px 8px 6px;
+  background: rgba(251, 246, 234, 0.56);
+  border-color: rgba(52, 41, 33, 0.42);
+  transition: width 0.16s ease, background 0.16s ease;
+}
+
+.hud-quests:hover {
+  background: rgba(251, 246, 234, 0.78);
+}
+
+.hud-quests.collapsed {
+  width: auto;
+  padding: 4px 10px;
+}
+
+.hud-quests.collapsed #hud-quest-list {
+  display: none;
+}
+
+.hud-quests.collapsed .quest-header {
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom: none;
+}
+
+.quest-toggle-btn {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+  gap: 8px;
+  align-items: center;
 }
 
 .quest-header {
@@ -349,7 +388,7 @@ html, body {
   font-weight: 700;
   padding-bottom: 3px;
   margin-bottom: 4px;
-  border-bottom: 1px dashed rgba(52, 41, 33, 0.3);
+  border-bottom: 1px dashed rgba(52, 41, 33, 0.28);
 }
 
 .quest-item { margin-bottom: 5px; }

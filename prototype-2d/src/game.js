@@ -41,6 +41,8 @@
     targetLv: document.getElementById("hud-target-lv"),
     targetHpWrap: document.getElementById("hud-target-hp-wrap"),
     targetHpFill: document.getElementById("hud-target-hp-fill"),
+    questPanel: document.getElementById("hud-quests"),
+    questPanelToggle: document.getElementById("btn-quest-panel-toggle"),
     questList: document.getElementById("hud-quest-list"),
     questCount: document.getElementById("hud-quest-count"),
     log: document.getElementById("hud-log"),
@@ -1529,6 +1531,9 @@
   };
   ui.btnBag.onclick = () => openBagModal();
   ui.btnQuests.onclick = () => openQuestModal();
+  if (ui.questPanelToggle && ui.questPanel) {
+    ui.questPanelToggle.onclick = () => ui.questPanel.classList.toggle("collapsed");
+  }
   ui.btnSound.onclick = () => toggleMute();
   ui.btnPause.onclick = () => {
     if (state.paused) resumeFromExplicitAction();
