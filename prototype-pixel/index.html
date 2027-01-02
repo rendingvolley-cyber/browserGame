@@ -31,19 +31,23 @@
   html, body { width: 100%; height: 100%; background: #261f19; overflow: hidden; font-family: var(--font-ui); color: var(--ui-ink); }
   canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
   .hud-tl {
-    position: fixed; top: 10px; left: 10px; z-index: 12;
-    background: var(--ui-paper); border: 2px solid var(--ui-ink);
-    box-shadow: inset 0 0 0 1px rgba(255,250,234,0.85), 0 3px 0 var(--ui-shadow);
-    border-radius: 12px; padding: 4px 10px 4px 5px; display: flex; align-items: center; gap: 8px;
+    position: fixed; top: 8px; left: 8px; z-index: 12;
+    background: var(--ui-paper); border: 10px solid transparent;
+    border-image: url("./assets/ui/cozy_v1/ui_hud_9.png") 16 / 10px stretch;
+    box-shadow: 0 3px 0 rgba(56,47,41,0.22);
+    border-radius: 10px; padding: 0 6px 0 2px; display: flex; align-items: center; gap: 7px;
     font-size: 12px; color: var(--ui-ink); cursor: pointer;
   }
   .hud-portrait {
-    width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+    width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0;
     background: radial-gradient(circle at 35% 30%, #fff7e2, #dfcc9f);
-    border: 2px solid var(--ui-ink); box-shadow: inset 0 0 0 2px var(--ui-brass);
     overflow: hidden; position: relative; image-rendering: pixelated;
   }
-  .hud-portrait canvas { width: 44px; height: 44px; display: block; image-rendering: pixelated; }
+  .hud-portrait canvas { width: 38px; height: 38px; margin: 4px; display: block; image-rendering: pixelated; border-radius: 50%; }
+  .hud-portrait::after {
+    content: ""; position: absolute; inset: -1px; pointer-events: none;
+    background: url("./assets/ui/cozy_v1/ui_portrait_hero.png") center/contain no-repeat;
+  }
   .hud-stats { display: flex; flex-direction: column; gap: 2px; min-width: 112px; }
   .hud-stats-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-variant-numeric: tabular-nums; }
   .lv { font-weight: 800; color: var(--ui-teal); font-size: 12.5px; }
@@ -54,17 +58,25 @@
   .xp-bar > i { display: block; height: 100%; background: linear-gradient(90deg, #4b9499, #7ad3d6); transition: width 0.18s ease; }
   .hud-gold {
     background: var(--ui-paper-light); border: 1.5px solid var(--ui-ink); border-radius: 999px;
-    padding: 2px 8px; font-size: 11.5px; font-weight: 800; color: var(--ui-ink);
+    padding: 2px 8px 2px 5px; font-size: 11.5px; font-weight: 800; color: var(--ui-ink);
     box-shadow: inset 0 -1px 0 var(--ui-brass); font-variant-numeric: tabular-nums; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 3px;
   }
-  .hud-gold::before { content: "● "; color: #c98f22; font-size: 10px; }
+  .hud-gold::before {
+    content: ""; display: inline-block; width: 15px; height: 15px;
+    background: url("./assets/ui/cozy_v1/ic_gold.png") center/contain no-repeat;
+  }
+  .ui-ic { width: 16px; height: 16px; display: inline-block; vertical-align: -3px; object-fit: contain; pointer-events: none; flex-shrink: 0; }
   .obj-chip {
-    position: fixed; top: 68px; left: 10px; z-index: 12;
+    position: fixed; top: 72px; left: 10px; z-index: 12;
     background: var(--ui-paper-light); border: 2px solid var(--ui-ink);
-    border-left: 5px solid var(--ui-objective);
     box-shadow: 0 2px 0 var(--ui-shadow);
-    border-radius: 6px; padding: 3px 10px; font-size: 11.5px; font-weight: 800; color: var(--ui-ink);
-    max-width: 300px;
+    border-radius: 7px; padding: 3px 10px 3px 7px; font-size: 11.5px; font-weight: 800; color: var(--ui-ink);
+    max-width: 300px; display: flex; align-items: center; gap: 4px;
+  }
+  .obj-chip::before {
+    content: ""; display: inline-block; width: 16px; height: 16px; flex-shrink: 0;
+    background: url("./assets/ui/cozy_v1/ic_objective.png") center/contain no-repeat;
   }
   .rumor-chip {
     position: fixed; top: 96px; left: 10px; max-width: 310px; display: none; z-index: 12;
@@ -83,9 +95,10 @@
   .boss-bar {
     position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 16;
     display: none; flex-direction: column; align-items: center; gap: 3px;
-    background: var(--ui-paper); border: 2px solid var(--ui-ink);
-    box-shadow: inset 0 0 0 1.5px var(--ui-brass), 0 3px 0 var(--ui-shadow);
-    border-radius: 10px; padding: 4px 14px 6px; min-width: 280px;
+    background: var(--ui-paper); border: 12px solid transparent;
+    border-image: url("./assets/ui/cozy_v1/ui_boss_9.png") 16 32 / 12px 24px stretch;
+    border-radius: 8px; padding: 0 6px 2px; min-width: 290px;
+    box-shadow: 0 4px 10px rgba(32,22,14,0.32);
   }
   .boss-bar.show { display: flex; }
   .boss-bar span { font-size: 12px; font-weight: 800; color: var(--ui-danger); letter-spacing: 0.03em; font-variant-numeric: tabular-nums; }
@@ -97,9 +110,9 @@
   }
   .menu-btn, .build-btn, .map-btn {
     background: var(--ui-paper-light); border: 2px solid var(--ui-ink);
-    color: var(--ui-ink); border-radius: 8px; padding: 5px 11px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+    color: var(--ui-ink); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
     box-shadow: inset 0 -2px 0 var(--ui-paper-shadow), 0 2px 0 var(--ui-shadow); white-space: nowrap;
-    transition: transform 0.08s ease, background 0.1s ease;
+    transition: transform 0.08s ease, background 0.1s ease; display: inline-flex; align-items: center; gap: 4px;
   }
   .menu-btn:hover, .build-btn:hover, .map-btn:hover { background: var(--ui-water-light); transform: translateY(-1px); }
   .map-btn { border-bottom-color: var(--ui-brass); }
@@ -124,9 +137,10 @@
   }
   .pause-overlay.open { display: flex; }
   .pause-card {
-    background: var(--ui-paper); border: 2.5px solid var(--ui-ink);
-    box-shadow: inset 0 0 0 2px var(--ui-brass), 0 12px 28px rgba(30,22,16,0.45);
-    border-radius: 14px; padding: 20px 26px; min-width: 290px; text-align: center; line-height: 1.6; color: var(--ui-ink);
+    background: var(--ui-paper); border: 18px solid transparent;
+    border-image: url("./assets/ui/cozy_v1/ui_panel_9.png") 32 / 18px round;
+    box-shadow: 0 12px 28px rgba(30,22,16,0.45);
+    border-radius: 12px; padding: 8px 14px 10px; min-width: 300px; text-align: center; line-height: 1.6; color: var(--ui-ink);
   }
   .pause-card h2 { font-size: 19px; font-weight: 800; color: var(--ui-ink); margin-bottom: 4px; }
   .pause-card p { font-size: 12px; color: var(--ui-ink-soft); margin-bottom: 12px; }
@@ -144,10 +158,12 @@
   .p1-overlay.open { display: flex; }
   .p1-card {
     background: linear-gradient(180deg, #fff5dc 0%, #f1e3bd 100%);
-    border: 2.5px solid var(--ui-ink); border-radius: 16px; padding: 18px 22px;
-    width: min(460px, 94vw); color: var(--ui-ink); line-height: 1.6; text-align: center;
-    box-shadow: inset 0 0 0 2px var(--ui-brass), 0 14px 36px rgba(30,22,16,0.48);
+    border: 18px solid transparent; border-image: url("./assets/ui/cozy_v1/ui_panel_9.png") 32 / 18px round;
+    border-radius: 14px; padding: 4px 10px 8px;
+    width: min(468px, 94vw); color: var(--ui-ink); line-height: 1.6; text-align: center;
+    box-shadow: 0 14px 36px rgba(30,22,16,0.48);
   }
+  .p1-intro-emblem { width: 108px; height: 64px; object-fit: contain; margin: -6px auto -8px; display: block; pointer-events: none; }
   .p1-intro-hero {
     width: 82px; height: 82px; margin: 0 auto 8px; border-radius: 50%;
     background: radial-gradient(circle at 35% 30%, #fffaf0, #e1cda0);
@@ -171,24 +187,28 @@
     background: var(--ui-paper-light); color: var(--ui-ink-soft); border: 1.5px solid var(--ui-ink-soft);
     border-radius: 8px; padding: 6px 14px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
   }
-  /* Cozy Atlas NPC Dialogue Box with Live Cute Portrait Frame! */
+  /* Cozy Atlas NPC Dialogue Box with Hand-Painted Parchment Frame & Live Cute Portrait! */
   .p1-dialog {
-    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
-    display: none; flex-direction: row; align-items: flex-start; gap: 12px; width: min(740px, 95vw);
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+    display: none; flex-direction: row; align-items: flex-start; gap: 12px; width: min(760px, 95vw);
     background: linear-gradient(180deg, #fff5dc 0%, #f1e3bd 100%);
-    border: 2.5px solid var(--ui-ink); border-radius: 14px; padding: 12px 15px; z-index: 26;
-    box-shadow: inset 0 0 0 2px var(--ui-brass), 0 10px 28px rgba(32,24,18,0.45);
+    border: 20px solid transparent; border-image: url("./assets/ui/cozy_v1/ui_dialog_9.png") 36 40 / 20px 24px stretch;
+    border-radius: 12px; padding: 2px 6px 4px; z-index: 26;
+    box-shadow: 0 12px 30px rgba(32,24,18,0.48);
     color: var(--ui-ink);
   }
   .p1-dialog.open { display: flex; }
   .p1-portrait-frame {
-    width: 108px; height: 108px; border-radius: 12px; flex-shrink: 0;
+    width: 112px; height: 112px; border-radius: 14px; flex-shrink: 0; position: relative;
     background: radial-gradient(circle at 40% 28%, #fffaf0, #dfd0a8);
-    border: 2.5px solid var(--ui-ink); box-shadow: inset 0 0 0 2px var(--ui-brass), 0 3px 0 rgba(56,47,41,0.22);
     overflow: hidden; display: flex; align-items: center; justify-content: center;
   }
   .p1-portrait-frame.hidden { display: none; }
-  .p1-portrait-frame canvas { width: 108px; height: 108px; display: block; image-rendering: pixelated; }
+  .p1-portrait-frame canvas { width: 96px; height: 96px; display: block; image-rendering: pixelated; border-radius: 10px; }
+  .p1-portrait-frame::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: url("./assets/ui/cozy_v1/ui_portrait_npc.png") center/100% 100% no-repeat;
+  }
   .p1-dialog-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
   .p1-dialog-speaker {
     display: inline-block; align-self: flex-start; font-size: 13px; font-weight: 800;
@@ -219,10 +239,11 @@
   /* Tabbed Traveler's Ledger ([K] 旅人の手帳) */
   .p2-panel {
     position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    display: none; flex-direction: column; gap: 8px; width: min(760px, 95vw); max-height: min(560px, calc(100vh - 28px));
-    background: linear-gradient(180deg, #fff5dc 0%, #f1e3bd 100%); border: 2.5px solid var(--ui-ink);
-    box-shadow: inset 0 0 0 2px var(--ui-brass), 0 16px 40px rgba(30,22,16,0.52);
-    border-radius: 14px; padding: 12px 15px; font-size: 12px; z-index: 26; color: var(--ui-ink);
+    display: none; flex-direction: column; gap: 8px; width: min(780px, 95vw); max-height: min(560px, calc(100vh - 28px));
+    background: linear-gradient(180deg, #fff5dc 0%, #f1e3bd 100%);
+    border: 22px solid transparent; border-image: url("./assets/ui/cozy_v1/ui_ledger_9.png") 48 / 22px round;
+    box-shadow: 0 16px 40px rgba(30,22,16,0.52);
+    border-radius: 12px; padding: 2px 6px 4px; font-size: 12px; z-index: 26; color: var(--ui-ink);
   }
   .p2-panel.open { display: flex; }
   .p2-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1.5px solid var(--ui-paper-shadow); padding-bottom: 6px; }
@@ -251,18 +272,19 @@
     display: flex; gap: 5px; align-items: flex-end; pointer-events: auto;
   }
   .sd-slot {
-    min-width: 66px; height: 54px; padding: 3px 6px; border-radius: 10px;
-    background: var(--ui-paper); border: 2px solid var(--ui-ink);
-    box-shadow: inset 0 0 0 1px rgba(255,250,234,0.85), 0 3px 0 var(--ui-shadow);
+    width: 68px; height: 64px; padding: 3px 4px 4px; border-radius: 10px;
+    background: url("./assets/ui/cozy_v1/ui_slot_skill.png") center/100% 100% no-repeat, var(--ui-paper);
+    border: 0; box-shadow: 0 3px 0 rgba(56,47,41,0.28);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
     cursor: pointer; position: relative; color: var(--ui-ink); font: inherit; overflow: hidden;
   }
-  .sd-slot.primary { background: linear-gradient(180deg, #fff5d8 0%, #f1d99a 100%); }
-  .sd-slot:hover { background: var(--ui-water-light); }
+  .sd-slot.primary { background: url("./assets/ui/cozy_v1/ui_slot_skill.png") center/100% 100% no-repeat, linear-gradient(180deg, #fff5d8 0%, #ecd08a 100%); }
+  .sd-slot:hover { filter: brightness(1.06); transform: translateY(-1px); }
   .sd-slot:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ui-shadow); }
   .sd-slot.on-cd { filter: saturate(0.45) brightness(0.92); }
-  .sd-key { font-size: 9.5px; font-weight: 800; color: var(--ui-ink-soft); line-height: 1; }
-  .sd-name { font-size: 11px; font-weight: 800; color: var(--ui-ink); line-height: 1.15; white-space: nowrap; }
+  .sd-ic { width: 26px; height: 26px; object-fit: contain; pointer-events: none; margin-top: 1px; }
+  .sd-key { position: absolute; top: 3px; left: 6px; font-size: 8.5px; font-weight: 800; color: var(--ui-ink); background: rgba(255,243,213,0.92); border: 1px solid var(--ui-ink-soft); border-radius: 4px; padding: 0 3px; line-height: 1.2; }
+  .sd-name { font-size: 9.5px; font-weight: 800; color: var(--ui-ink); line-height: 1.1; white-space: nowrap; }
   .sd-cd {
     position: absolute; inset: 0; background: rgba(56, 47, 41, 0.72); color: #fff3d5;
     display: none; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums;
@@ -406,12 +428,11 @@
   @media (pointer: coarse) and (orientation: landscape) { .touch-hud { display: block; } .keys { display: none; } }
   .touch-stick {
     position: fixed; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom));
-    width: 104px; height: 104px; border-radius: 50%; pointer-events: auto; touch-action: none;
-    background: rgba(241, 227, 189, 0.48); border: 2px solid var(--ui-ink);
-    box-shadow: inset 0 0 0 2px rgba(201,157,86,0.65);
+    width: 106px; height: 106px; border-radius: 50%; pointer-events: auto; touch-action: none;
+    background: url("./assets/ui/cozy_v1/ui_joystick_base.png") center/contain no-repeat;
     display: flex; align-items: center; justify-content: center;
   }
-  .touch-knob { width: 42px; height: 42px; border-radius: 50%; background: var(--ui-paper-light); border: 2px solid var(--ui-ink); box-shadow: 0 2px 0 var(--ui-shadow); }
+  .touch-knob { width: 46px; height: 46px; border-radius: 50%; background: url("./assets/ui/cozy_v1/ui_joystick_knob.png") center/contain no-repeat; }
   .touch-btn {
     position: fixed; border-radius: 50%; pointer-events: auto; touch-action: none;
     background: var(--ui-paper-light); border: 2px solid var(--ui-ink); color: var(--ui-ink);
@@ -457,9 +478,9 @@
 <div class="compass" id="compass"></div>
 <div class="boss-bar" id="boss-bar"><span id="boss-name">大苔スライム</span><div class="bar"><i id="boss-fill" style="width:100%"></i></div></div>
 <div class="hud-tr" id="hud-tr">
-  <button class="map-btn" id="btn-map" aria-expanded="false">地図[M]</button>
-  <button class="build-btn" id="btn-build" aria-expanded="false">手帳[K]</button>
-  <button class="menu-btn" id="btn-menu" aria-expanded="false">メニュー</button>
+  <button class="map-btn" id="btn-map" aria-expanded="false"><img class="ui-ic" src="./assets/ui/cozy_v1/ic_map.png" alt="" /><span id="lbl-map">地図[M]</span></button>
+  <button class="build-btn" id="btn-build" aria-expanded="false"><img class="ui-ic" src="./assets/ui/cozy_v1/ic_ledger.png" alt="" /><span id="lbl-build">手帳[K]</span></button>
+  <button class="menu-btn" id="btn-menu" aria-expanded="false"><img class="ui-ic" src="./assets/ui/cozy_v1/ic_menu.png" alt="" />メニュー</button>
 </div>
 <div class="wm-overlay" id="world-map" role="dialog" aria-modal="true" aria-label="旅人の地図">
   <div class="wm-stage" id="wm-stage" data-mood="morning">
@@ -557,6 +578,7 @@
 </div>
 <div class="p1-overlay" id="p1-intro">
   <div class="p1-card">
+    <img class="p1-intro-emblem" src="./assets/ui/cozy_v1/ui_intro_emblem.png" alt="" />
     <div class="p1-intro-hero"><canvas id="intro-portrait-cv" width="64" height="64"></canvas></div>
     <h2>渡し場に灯る朝</h2>
     <p>停電の夜、対岸に並んだ灯りを見つめていたはずが、気づけば見知らぬ川岸で目を覚ました。
@@ -577,14 +599,14 @@
   </div>
 </div>
 <div class="skill-dock" id="skill-dock" aria-label="スキルと操作">
-  <button class="sd-slot primary" id="sd-atk" type="button"><span class="sd-key" id="sdk-atk">1</span><span class="sd-name" id="sdn-atk">斬</span><span class="sd-cd" id="sdc-atk"></span></button>
-  <button class="sd-slot" id="sd-s0" type="button"><span class="sd-key" id="sdk-s0">2</span><span class="sd-name" id="sdn-s0">技1</span><span class="sd-cd" id="sdc-s0"></span></button>
-  <button class="sd-slot" id="sd-s1" type="button"><span class="sd-key" id="sdk-s1">3</span><span class="sd-name" id="sdn-s1">技2</span><span class="sd-cd" id="sdc-s1"></span></button>
-  <button class="sd-slot" id="sd-s2" type="button"><span class="sd-key" id="sdk-s2">4</span><span class="sd-name" id="sdn-s2">技3</span><span class="sd-cd" id="sdc-s2"></span></button>
-  <button class="sd-slot" id="sd-s3" type="button"><span class="sd-key" id="sdk-s3">5</span><span class="sd-name" id="sdn-s3">技4</span><span class="sd-cd" id="sdc-s3"></span></button>
-  <button class="sd-slot" id="sd-dg" type="button"><span class="sd-key" id="sdk-dg">Space</span><span class="sd-name">回避</span><span class="sd-cd" id="sdc-dg"></span></button>
-  <button class="sd-slot" id="sd-bell" type="button"><span class="sd-key" id="sdk-bell">B</span><span class="sd-name">寄せ鈴</span><span class="sd-cd" id="sdc-bell"></span></button>
-  <button class="sd-slot sd-ctx" id="sd-ctx" type="button"><span class="sd-key" id="sdk-ctx">E</span><span class="sd-name" id="sdn-ctx">話す</span></button>
+  <button class="sd-slot primary" id="sd-atk" type="button"><span class="sd-key" id="sdk-atk">1</span><img class="sd-ic" id="sdi-atk" src="./assets/ui/cozy_v1/ic_atk_slash.png" alt="" /><span class="sd-name" id="sdn-atk">斬</span><span class="sd-cd" id="sdc-atk"></span></button>
+  <button class="sd-slot" id="sd-s0" type="button"><span class="sd-key" id="sdk-s0">2</span><img class="sd-ic" id="sdi-s0" src="./assets/ui/cozy_v1/ic_spin.png" alt="" /><span class="sd-name" id="sdn-s0">技1</span><span class="sd-cd" id="sdc-s0"></span></button>
+  <button class="sd-slot" id="sd-s1" type="button"><span class="sd-key" id="sdk-s1">3</span><img class="sd-ic" id="sdi-s1" src="./assets/ui/cozy_v1/ic_thrust.png" alt="" /><span class="sd-name" id="sdn-s1">技2</span><span class="sd-cd" id="sdc-s1"></span></button>
+  <button class="sd-slot" id="sd-s2" type="button"><span class="sd-key" id="sdk-s2">4</span><img class="sd-ic" id="sdi-s2" src="./assets/ui/cozy_v1/ic_fireball.png" alt="" /><span class="sd-name" id="sdn-s2">技3</span><span class="sd-cd" id="sdc-s2"></span></button>
+  <button class="sd-slot" id="sd-s3" type="button"><span class="sd-key" id="sdk-s3">5</span><img class="sd-ic" id="sdi-s3" src="./assets/ui/cozy_v1/ic_snipe.png" alt="" /><span class="sd-name" id="sdn-s3">技4</span><span class="sd-cd" id="sdc-s3"></span></button>
+  <button class="sd-slot" id="sd-dg" type="button"><span class="sd-key" id="sdk-dg">Space</span><img class="sd-ic" src="./assets/ui/cozy_v1/ic_dodge.png" alt="" /><span class="sd-name">回避</span><span class="sd-cd" id="sdc-dg"></span></button>
+  <button class="sd-slot" id="sd-bell" type="button"><span class="sd-key" id="sdk-bell">B</span><img class="sd-ic" src="./assets/ui/cozy_v1/ic_bell.png" alt="" /><span class="sd-name">寄せ鈴</span><span class="sd-cd" id="sdc-bell"></span></button>
+  <button class="sd-slot sd-ctx" id="sd-ctx" type="button"><span class="sd-key" id="sdk-ctx">E</span><img class="sd-ic" id="sdi-ctx" src="./assets/ui/cozy_v1/ic_rumor.png" alt="" /><span class="sd-name" id="sdn-ctx">話す</span></button>
 </div>
 <div class="touch-hud" id="touch-hud">
   <div class="touch-stick" id="touch-stick"><div class="touch-knob" id="touch-knob"></div></div>
@@ -653,14 +675,16 @@ function syncInputPrompts() {
   if (tbAtk) tbAtk.textContent = atkL;
   const tbCtx = document.getElementById('tb-ctx');
   if (tbCtx) tbCtx.textContent = inputMode === 'touch' ? '調' : (isPad ? 'A' : '話');
-  if (typeof buildBtn !== 'undefined' && buildBtn) {
-    buildBtn.textContent = isPad ? '手帳[View]' : (inputMode === 'touch' ? '手帳' : '手帳[K]');
-  }
-  const mapBtnEl = document.getElementById('btn-map');
-  if (mapBtnEl) {
-    mapBtnEl.textContent = isPad ? '地図[出口]' : (inputMode === 'touch' ? '地図' : '地図[M]');
-  }
+  const lblBuild = document.getElementById('lbl-build');
+  if (lblBuild) lblBuild.textContent = isPad ? '手帳[View]' : (inputMode === 'touch' ? '手帳' : '手帳[K]');
+  const lblMap = document.getElementById('lbl-map');
+  if (lblMap) lblMap.textContent = isPad ? '地図[出口]' : (inputMode === 'touch' ? '地図' : '地図[M]');
   const sdk = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
+  const atkIcons = { sword: 'ic_atk_slash.png', bow: 'ic_atk_shot.png', staff: 'ic_atk_magic.png', chime: 'ic_atk_strike.png' };
+  const skillIcons = { spin: 'ic_spin.png', thrust: 'ic_thrust.png', parry: 'ic_parry.png', fireball: 'ic_fireball.png', frost_ring: 'ic_frost_ring.png', lamp_shield: 'ic_lamp_shield.png', snipe: 'ic_snipe.png', snare_trap: 'ic_trap.png', scatter: 'ic_scatter.png' };
+  const wk = JOBS[jobIdx]?.weaponKind || 'sword';
+  const sdiAtk = document.getElementById('sdi-atk');
+  if (sdiAtk) sdiAtk.src = `./assets/ui/cozy_v1/${atkIcons[wk] || 'ic_atk_slash.png'}`;
   sdk('sdk-atk', isPad ? 'X' : '1');
   sdk('sdn-atk', atkL);
   sdk('sdk-s0', isPad ? 'LB' : '2');
@@ -674,6 +698,8 @@ function syncInputPrompts() {
     combat.p2.equippedSkills.forEach((sid, i) => {
       const sk = SKILLS_P2[sid];
       sdk(`sdn-s${i}`, sk ? sk.name.slice(0, 4) : `技${i + 1}`);
+      const sdi = document.getElementById(`sdi-s${i}`);
+      if (sdi && skillIcons[sid]) sdi.src = `./assets/ui/cozy_v1/${skillIcons[sid]}`;
       const tb = document.getElementById(`tb-s${i + 1}`);
       if (tb && sk) tb.textContent = sk.name.slice(0, 3);
     });

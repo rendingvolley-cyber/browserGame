@@ -68,6 +68,14 @@
       "submissionAllowed": false
     },
     {
+      "assetId": "ui_cozy_kit_v1",
+      "paths": ["assets/ui/cozy_v1/*.png"],
+      "generator": "Muse (ui_cozy_kit_v1.zip, Drive 1BOxOUSaALqxXHC4VEmeHR9YDrXdSyKuA, ZIP SHA256 58e04c17078ac5e2c7efc6f4907b7b149a200c7f02e767a49aaa8c48b7bf0742; designed against UI_DESIGN_ASTRA.md, 40 transparent PNGs)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
       "assetId": "fox_ice_swordsman",
       "paths": ["chars/fox_*.png"],
       "generator": "Muse (mossvale_fox_hero_v1.zip / mossvale_fox_motion_pack_v2.zip)",
