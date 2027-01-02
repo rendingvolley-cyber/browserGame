@@ -137,19 +137,148 @@ const S38 = Math.sqrt(3 / 8);
 const S34 = Math.sqrt(0.75);
 
 export class PixelAudio {
-  constructor() { this.ctx = null; this.muted = false; }
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.master = null;
+    this.sfxGain = null;
+    this.ambGain = null;
+    this.ambSrc = null;
+    this.ambFilter = null;
+    this.ambArea = null;
+    this.noiseBuf = null;
+  }
   ensure() {
-    if (this.muted) return null;
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) this.ctx = new AC();
+      if (!AC) return null;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.85;
+      this.master.connect(this.ctx.destination);
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.value = 0.9;
+      this.sfxGain.connect(this.master);
+      this.ambGain = this.ctx.createGain();
+      this.ambGain.gain.value = 0.0001;
+      this.ambGain.connect(this.master);
+      // Reusable 2s pink-ish filtered noise buffer for gentle water/wind/cavern beds
+      const sr = this.ctx.sampleRate;
+      const len = sr * 2;
+      this.noiseBuf = this.ctx.createBuffer(1, len, sr);
+      const data = this.noiseBuf.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + white * 0.029;
+        b1 = 0.985 * b1 + white * 0.032;
+        b2 = 0.950 * b2 + white * 0.048;
+        data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.06) * 2.2));
+      }
+    }
+    if (this.ctx.state === "suspended") {
+      try { this.ctx.resume(); } catch {}
     }
     return this.ctx;
   }
-  play(kind) {
+  setMuted(flag) {
+    this.muted = Boolean(flag);
+    if (this.master && this.ctx) {
+      const t = this.ctx.currentTime;
+      this.master.gain.cancelScheduledValues(t);
+      this.master.gain.setTargetAtTime(this.muted ? 0 : 0.85, t, 0.03);
+    }
+  }
+  duckAmbience(active) {
+    if (!this.ambGain || !this.ctx) return;
+    const target = this.muted ? 0.0001 : (active ? 0.055 : 0.14);
+    this.ambGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.18);
+  }
+  setAmbience(areaId) {
+    if (!areaId) return;
+    this.ambArea = areaId;
+    if (this.muted) return;
     const c = this.ensure();
-    if (!c) return;
+    if (!c || !this.noiseBuf) return;
+    const profiles = {
+      litna_town: { freq: 340, q: 0.7, gain: 0.13 },
+      riverside_meadow: { freq: 520, q: 0.9, gain: 0.11 },
+      mist_forest: { freq: 290, q: 1.2, gain: 0.14 },
+      old_mine: { freq: 135, q: 2.0, gain: 0.16 },
+    };
+    const pr = profiles[areaId] || profiles.litna_town;
+    if (!this.ambSrc) {
+      const src = c.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.loop = true;
+      const flt = c.createBiquadFilter();
+      flt.type = "bandpass";
+      flt.frequency.value = pr.freq;
+      flt.Q.value = pr.q;
+      src.connect(flt);
+      flt.connect(this.ambGain);
+      src.start();
+      this.ambSrc = src;
+      this.ambFilter = flt;
+    } else if (this.ambFilter) {
+      this.ambFilter.frequency.setTargetAtTime(pr.freq, c.currentTime, 0.35);
+      this.ambFilter.Q.setTargetAtTime(pr.q, c.currentTime, 0.35);
+    }
+    this.ambGain.gain.setTargetAtTime(pr.gain, c.currentTime, 0.45);
+  }
+  play(kind) {
+    if (this.muted) return;
+    const c = this.ensure();
+    if (!c || !this.sfxGain) return;
     const t = c.currentTime;
+    const out = this.sfxGain;
+    if (kind === "bell") {
+      // Rich harmonic bronze harbor bell toll (fundamental + metallic partials)
+      const partials = [
+        [220, 0.18, 2.8],
+        [440, 0.09, 2.1],
+        [523.25, 0.07, 1.8],
+        [659.25, 0.055, 1.4],
+        [987.77, 0.03, 0.85],
+      ];
+      for (const [hz, vol, dur] of partials) {
+        const osc = c.createOscillator(), gn = c.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(hz, t);
+        gn.gain.setValueAtTime(0.0001, t);
+        gn.gain.linearRampToValueAtTime(vol, t + 0.012);
+        gn.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+        osc.connect(gn); gn.connect(out);
+        osc.start(t); osc.stop(t + dur + 0.04);
+      }
+      return;
+    }
+    if (kind === "clang") {
+      // Sharp boss stagger interrupt metallic clang
+      [[420, 0.16, 0.32], [790, 0.11, 0.24], [1180, 0.07, 0.18]].forEach(([hz, vol, dur]) => {
+        const osc = c.createOscillator(), gn = c.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(hz, t);
+        osc.frequency.exponentialRampToValueAtTime(hz * 0.72, t + dur);
+        gn.gain.setValueAtTime(vol, t);
+        gn.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+        osc.connect(gn); gn.connect(out);
+        osc.start(t); osc.stop(t + dur + 0.02);
+      });
+      return;
+    }
+    if (kind === "step") {
+      const o = c.createOscillator(), gn = c.createGain();
+      const base = this.ambArea === "old_mine" ? 130 : (this.ambArea === "mist_forest" ? 96 : 112);
+      o.type = "triangle";
+      o.frequency.setValueAtTime(base + (Math.random() - 0.5) * 26, t);
+      o.frequency.exponentialRampToValueAtTime(52, t + 0.045);
+      gn.gain.setValueAtTime(0.028 + Math.random() * 0.012, t);
+      gn.gain.exponentialRampToValueAtTime(0.0008, t + 0.05);
+      o.connect(gn); gn.connect(out);
+      o.start(t); o.stop(t + 0.06);
+      return;
+    }
     if (kind === "levelup" || kind === "quest") {
       const notes = kind === "quest" ? [587.33, 739.99, 880, 1174.66] : [523.25, 659.25, 783.99, 1046.5];
       notes.forEach((hz, idx) => {
@@ -159,16 +288,16 @@ export class PixelAudio {
         gn.gain.setValueAtTime(0.0001, t + idx * 0.075);
         gn.gain.linearRampToValueAtTime(idx === 3 ? 0.09 : 0.08, t + idx * 0.075 + 0.015);
         gn.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (idx === 3 ? 0.52 : 0.20));
-        osc.connect(gn); gn.connect(c.destination);
+        osc.connect(gn); gn.connect(out);
         osc.start(t + idx * 0.075); osc.stop(t + idx * 0.075 + (idx === 3 ? 0.55 : 0.22));
       });
       return;
     }
     const o = c.createOscillator(), g = c.createGain();
-    o.connect(g); g.connect(c.destination);
+    o.connect(g); g.connect(out);
     const map = {
-      swing: ["triangle", 360, 125, 0.08, 0.095],
-      hit: ["square", 240, 88, 0.10, 0.11],
+      swing: ["triangle", 360 + (Math.random() - 0.5) * 35, 125, 0.08, 0.095],
+      hit: ["square", 240 + (Math.random() - 0.5) * 30, 88, 0.10, 0.11],
       guard: ["triangle", 520, 280, 0.08, 0.08],
       bigHit: ["sawtooth", 290, 52, 0.14, 0.24],
       kill: ["square", 330, 659, 0.09, 0.20],
@@ -348,7 +477,7 @@ export class PixelCombat {
     const keyTag = imode === "gamepad" ? "[A]" : (imode === "touch" ? "タップ" : "[E]");
     if (this.areaId === "old_mine") {
       const bossAlive = this.enemies.some(e => e.boss && !e.dead);
-      return bossAlive ? "旧鉱山：鐘喰いを討伐（溜め突きで妨害可）" : "旧鉱山制圧（[K]で再遠征）";
+      return bossAlive ? "旧鉱山：鐘喰いを討伐（予兆中に溜め突き！）" : "鐘喰い討伐完了！ リトナのオルへ戻ろう";
     }
     if (this.areaId === "riverside_meadow") {
       const alive = this.enemies.filter(e => !e.dead).length;
@@ -357,7 +486,7 @@ export class PixelCombat {
     if (this.areaId === "mist_forest") {
       const alive = this.enemies.filter(e => !e.dead).length;
       if (this.p1?.pierLit) return alive > 0 ? `霧杉の森・再訪（残${alive}体）` : "霧杉の森・再訪制圧（[K]で再配置）";
-      return alive > 0 ? `霧杉の森（残${alive}体）` : "霧杉の森制圧（[K]で再配置）";
+      return alive > 0 ? `霧杉の森（残${alive}体）` : "霧杉の森制圧（東の坑道から旧鉱山へ）";
     }
     const p1 = this.p1;
     if (p1 && (this.areaId === "litna_town" || this.areaId === "mossvale_valley")) {
@@ -371,8 +500,8 @@ export class PixelCombat {
         if (p1.pierLit) return `リトナ再訪（${p1.rank}・第1章完）`;
         return `自由行動（${p1.rank}・鳴り銅${p1.ringCopper}／再生${p1.reclaimedCopper}）`;
       }
-      if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return "鳴り銅を届ける（オル／ガロ／ニイ）";
-      return "鳴り銅を探す（川岸討伐／漂着箱／鍋修理）";
+      if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return "鳴り銅を桟橋のオルへ届け、船鐘を鳴らそう";
+      return "「鳴り銅」を探す（セナ／漂着箱／ガロの鍋）";
     }
     if (this.questStage === "intro") return "ミエルと話す";
     if (this.questStage === "carry") return "大苔を倒し水門へ";
@@ -634,21 +763,20 @@ export class PixelCombat {
   handlePierBellClue() {
     this.p1.pierBellHeard = true;
     if (this.p1.arrivalStep === "pier") this.p1.arrivalStep = "inn_door";
-    this.sfx.play("echo");
-    setTimeout(() => { try { this.sfx.play("echo"); } catch {} }, 420);
+    this.sfx.play("bell");
     addLog(this.p1, {
-      id: "pier_two_knocks",
+      id: "pier_bell_stolen",
       kind: "clue",
       actorIds: ["player", "oru"],
       place: "litona_pier",
-      method: "listen",
-      provenance: "折れた船鐘と山の二打",
+      method: "talk",
+      provenance: "オルから聞いた昨夜の襲撃",
       witnesses: ["oru"],
-      result: "コッ、コッ……",
-      text: "舌の折れた船鐘を調べると、遠く山の方から「コッ、コッ」と二打だけ返った。",
+      result: "船鐘を奪った『鐘喰い』",
+      text: "旧鉱山の魔物『鐘喰い』が町の船鐘を奪い、船が来られなくなっている。",
     });
-    this.lastSummary = "山から「コッ、コッ」と二打。まずは宿のトワへ";
-    this.notify("山の方から「コッ、コッ」と二打……。宿のトワのもとへ行こう", 4.0);
+    this.lastSummary = "船鐘を奪われたリトナ。まずは宿のトワへ";
+    this.notify("まずは赤いひさしの宿でトワと話そう", 3.6);
     this.saveNow();
   }
 
@@ -724,8 +852,8 @@ export class PixelCombat {
       const { granted, promoted } = grantCopper(this.p1, "salvage", [], "shallow_crate", "trust", 0, this);
       if (granted) {
         this.sfx.play("quest");
-        this.lastSummary = "浅瀬の漂着箱から鳴り銅を見つけた（目撃者なし）";
-        this.notify(promoted ? "浅瀬から鳴り銅を入手！ → Eランク昇格！" : "浅瀬の漂着箱から「鳴り銅」を入手！（非戦闘・信頼印）", 3.4);
+        this.lastSummary = "嵐の漂着箱から船鐘用の鳴り銅を見つけた";
+        this.notify(promoted ? "漂着箱から鳴り銅を入手！ → Eランク昇格！" : "嵐で流れた荷箱から「鳴り銅」を発見！", 3.4);
         this.saveNow();
       }
       return;
@@ -733,8 +861,8 @@ export class PixelCombat {
     if (propId === "guild_board") {
       if (this.onDialogOpen) {
         this.onDialogOpen("board", {
-          speaker: "ギルド掲示板（受注不要）",
-          line: `登録後、異なる2件を達成するとEランクへ自動昇格します（現在 ${this.p1.postFJobs.length}/2件）。\n・セナと川岸のスライム2体（実力）\n・浅瀬の漂着箱を調べる（信頼）\n・ガロの鍋を直す（生活）\n※渡し場の船鐘復旧はランクと別判定です。`,
+          speaker: "ギルド掲示板",
+          line: `【緊急依頼】奪われた「船鐘」を復旧せよ！\n『鳴り銅』の入手先（どれか1つでも可）：\n・セナと川縁のスライム2体（実力）\n・浅瀬の漂着箱を調べる（信頼）\n・鍛冶のガロの鍋を直す（生活）\n※本物の鐘を抱えた『鐘喰い』は旧鉱山の奥（2件達成でEランク昇格・現在 ${this.p1.postFJobs.length}/2件）。`,
           choices: [{ id: "close", label: "閉じる" }],
         });
       }
@@ -755,25 +883,39 @@ export class PixelCombat {
     if (choiceId === "wick_split") { this.lightInn("split"); return { close: true }; }
     if (choiceId === "open_gear_shop") {
       const p2 = this.p2;
+      const curMelee = getCombatStats(this.lv, p2, "melee");
+      const curRange = getCombatStats(this.lv, p2, "ranged");
+      const hpBonus = this.upgrades.hp ? 10 : 0;
       const stock = [
         { id: "buy_coat_patch", itemId: "coat_patch", slot: "coat", label: "補強の旅外套（DEF+2 / HP+8）", cost: 16 },
         { id: "buy_sword_good", itemId: "sword_good", slot: "sword", label: "良質の鋼剣（ATK+4）", cost: 90 },
-        { id: "buy_bow_good", itemId: "bow_good", slot: "bow", label: "良質の狩弓（ATK+4）", cost: 90 },
+        { id: "buy_bow_good", itemId: "bow_good", slot: "bow", label: "良質の狩弓（射撃ATK+4）", cost: 90 },
         { id: "buy_coat_good", itemId: "coat_good", slot: "coat", label: "良質の旅外套（DEF+4 / HP+16）", cost: 90 },
         { id: "buy_boots_good", itemId: "boots_good", slot: "boots", label: "良質の革靴（DEF+2 / HP+8）", cost: 90 },
       ];
+      const diffPreview = (st) => {
+        const fakeP2 = { ...p2, loadouts: p2.loadouts.map((l, i) => i === (p2.activeLoadout === 1 ? 1 : 0) ? { ...l, [st.slot]: st.itemId } : l) };
+        const nSt = getCombatStats(this.lv, fakeP2, st.slot === "bow" ? "ranged" : "melee");
+        const oSt = st.slot === "bow" ? curRange : curMelee;
+        const parts = [];
+        if (nSt.atk !== oSt.atk) parts.push(`ATK ${oSt.atk}→${nSt.atk}`);
+        if (nSt.def !== oSt.def) parts.push(`DEF ${oSt.def}→${nSt.def}`);
+        if (nSt.maxHp !== oSt.maxHp) parts.push(`HP ${oSt.maxHp + hpBonus}→${nSt.maxHp + hpBonus}`);
+        return parts.length ? parts.join(" / ") : "変化なし";
+      };
       return {
         openDialog: {
           speaker: "ガロ（武器・防具屋）",
-          line: `鍛えたての武具が揃ってるよ！ 補強の外套ならすぐ着られるぞ。（所持金: ${this.gold}G）`,
+          line: `鍛えたての武具が揃ってるぞ！ 装備するとそのまま数値が反映される。（所持金: ${this.gold}G）`,
           choices: [
             ...stock.map(st => {
               const owned = p2?.ownedItems?.includes(st.itemId);
+              const dTxt = diffPreview(st);
               return {
                 id: st.id,
                 label: owned ? `${st.label} — 所持済み` : `${st.label} — ${st.cost}G`,
                 disabled: Boolean(owned || this.gold < st.cost),
-                preview: owned ? "すでに所有しています（手帳の装備で変更可）" : (this.gold < st.cost ? `あと ${st.cost - this.gold}G（鍋修理や草原で稼げます）` : `購入後すぐに装備（残り ${this.gold - st.cost}G）`),
+                preview: owned ? "すでに所有しています（手帳の装備で変更可）" : (this.gold < st.cost ? `${dTxt}｜あと ${st.cost - this.gold}G` : `${dTxt}｜残り ${this.gold - st.cost}G・即装備`),
               };
             }),
             { id: "close", label: "戻る" },
@@ -1018,23 +1160,28 @@ export class PixelCombat {
         if (!p1.firstCopperUse) p1.firstCopperUse = "pier";
         p1.markerCleared = true;
         const promoted = checkERankPromotion(p1);
+        const bossDefeated = Boolean(this.p3?.bossFirstDefeat || this.p3?.bossKillCount > 0);
         addLog(p1, {
           id: "oru_pier_bell",
           kind: "pier_lit",
           actorIds: ["player", "oru"],
           place: "litona_pier",
           method: useReclaimed ? "reclaimed_copper" : "ring_copper",
-          provenance: useReclaimed ? "再生銅" : "鳴り銅",
+          provenance: bossDefeated ? "鐘喰い討伐と船鐘復旧" : (useReclaimed ? "再生銅" : "鳴り銅"),
           witnesses: ["oru"],
           result: "桟橋点灯 / 第1章完",
-          text: `オルと船鐘を鳴らし、渡し場に灯りと最初の客が戻った（${useReclaimed ? "再生銅" : "鳴り銅"}使用・Eランクとは別判定）`,
+          text: `オルと船鐘を鳴らし、渡し場に灯りと最初のお客さんが戻った（${bossDefeated ? "鐘喰い討伐済み" : (useReclaimed ? "再生銅使用" : "鳴り銅使用")}）`,
         });
-        this.bannerTitle = "★ 渡し場に灯った ★";
-        this.bannerSub = "最初の客が到着";
-        this.levelUpFx = 2.0;
-        this.sfx.play("levelup");
-        this.lastSummary = "船鐘が鳴り、渡し場に灯と最初の客が戻った";
-        this.notify(promoted ? "船鐘点灯！最初の客が到着 & Eランク昇格！" : "船鐘が鳴った！渡し場に灯と最初の客が到着（第1章完）", 4.0);
+        // Single clean finale banner + resonant bronze bell toll (NO duplicate corner toast!)
+        this.toast = null;
+        this.bannerDur = 4.2;
+        this.bannerTitle = "第1章 完 — 渡し場に灯る朝";
+        this.bannerSub = promoted ? "最初の客が到着・Eランク昇格！" : (bossDefeated ? "鐘喰い討伐・最初の客が到着！" : "船鐘が鳴り響き、最初の客が到着！");
+        this.levelUpFx = 4.2;
+        this.sfx.play("bell");
+        setTimeout(() => { try { this.sfx.play("levelup"); } catch {} }, 650);
+        this.lastSummary = "船鐘が鳴り響き、最初のお客さんがリトナへ到着した";
+        if (this.onChapter1Finale) this.onChapter1Finale();
         this.saveNow();
       }
       return { close: true };
@@ -1058,11 +1205,11 @@ export class PixelCombat {
       return { close: true };
     }
     if (choiceId === "oru_hint") {
-      this.notify("オル「川岸のセナ、浅瀬の箱、鍛冶のガロの鍋仕事のどれでも手に入るよ」", 3.2);
+      this.notify("オル「セナと川岸へ行くか、浅瀬の漂着箱、鍛冶屋のガロの鍋仕事で『鳴り銅』が手に入るぞ」", 3.4);
       return { close: true };
     }
     if (choiceId === "oru_next") {
-      this.notify("オル「第2章の対岸の河港は未提供だ。同じセーブでこのまま街を歩けるぞ」", 3.2);
+      this.notify("オル「第2章の対岸の河港はこれからだ。このままリトナや旧鉱山を自由に歩けるぞ」", 3.4);
       return { close: true };
     }
     if (choiceId === "show_log") {
@@ -1782,9 +1929,16 @@ export class PixelCombat {
           }
         }
       }
-      this.lastSummary = `${e.name}を退け、ボス証を手に入れた`;
-      this.notify(`${e.name}撃破！ +${goldGain}G / +${xpGain}XP ・ ボス証+1！`, 3.4);
-      this.sfx.play("quest");
+      this.lastSummary = `${e.name}を討伐し、ボス証を手に入れた`;
+      this.toast = null;
+      this.bannerDur = 3.2;
+      this.bannerTitle = e.id === "om_bell_eater" ? "鐘喰い 討伐！" : `${e.name} 討伐！`;
+      this.bannerSub = `+${goldGain}G / +${xpGain}XP ・ 討伐証を入手（オルへ報告しよう）`;
+      this.levelUpFx = 3.2;
+      this.hitStop = 0.085;
+      this.shake = 5.0;
+      this.sfx.play("bell");
+      setTimeout(() => { try { this.sfx.play("quest"); } catch {} }, 280);
     } else if (
       this.p1 &&
       this.p1.senaFollowing &&
@@ -1847,6 +2001,38 @@ export class PixelCombat {
   popup(u, v, text, color = "#fff4d0", force = false) {
     if (!this.showPopups && !force) return;
     this.popups.push({ x: u, y: v, text, color, life: 0.72, maxLife: 0.72 });
+  }
+
+  fillGroundCircle(g, cx, cy, z, r, color) {
+    const segs = 24;
+    g.save();
+    g.fillStyle = color;
+    g.beginPath();
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const [pu, pv] = this.w.px([cx + Math.cos(a) * r, cy + Math.sin(a) * r, z]);
+      if (i === 0) g.moveTo(pu, pv); else g.lineTo(pu, pv);
+    }
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+
+  fillGroundCone(g, cx, cy, z, angle, halfArc, r, color) {
+    const segs = 14;
+    g.save();
+    g.fillStyle = color;
+    g.beginPath();
+    const [ou, ov] = this.w.px([cx, cy, z]);
+    g.moveTo(ou, ov);
+    for (let i = 0; i <= segs; i++) {
+      const a = angle - halfArc + (halfArc * 2) * (i / segs);
+      const [pu, pv] = this.w.px([cx + Math.cos(a) * r, cy + Math.sin(a) * r, z]);
+      g.lineTo(pu, pv);
+    }
+    g.closePath();
+    g.fill();
+    g.restore();
   }
 
   drawGroundCircle(g, cx, cy, z, r, color, dashed = false) {
@@ -1999,6 +2185,7 @@ export class PixelCombat {
           const base = p2Stats.atk;
           const mult = a.kind === "spin" ? 1.6 : (a.kind === "thrust" ? (1.25 + a.charge * 1.15) : 1.0);
           let dmg = calcDamage({ atk: base, mult, targetDef: e.def || 0 });
+          if (e.boss && e.vulnT > 0) dmg = Math.round(dmg * 1.35);
           if (this.p2.dodgeStrikeT > 0 && this.p2.equippedPassives.includes("dodge_strike")) {
             dmg = Math.round(dmg * 1.2); this.p2.dodgeStrikeT = 0;
           }
@@ -2009,10 +2196,12 @@ export class PixelCombat {
           }
           e.hp = Math.max(0, e.hp - dmg); e.flash = 0.15;
           if (e.boss && a.kind === "thrust" && e.telegraph > 0) {
-            e.telegraph = 0; e.vulnT = 2.0; e.atkCd = 2.6;
+            e.telegraph = 0; e.vulnT = 2.8; e.atkCd = 3.0;
+            this.hitStop = 0.08; this.shake = 4.6;
             const [bu, bv] = this.w.px([e.x, e.y, e.z]);
-            this.spawnSparks(bu, bv - 18, 16, "#ffe86b");
-            this.notify("鐘を妨害した！ 大きな隙だ！", 2.0);
+            this.spawnSparks(bu, bv - 18, 22, "#ffe86b");
+            this.sfx.play("clang");
+            this.notify("鐘喰いを妨害！ 大チャンス（与ダメ+35%）！", 2.4);
           }
           // Spin micro-tree: pull / push!
           if (a.kind === "spin" && this.p2.skillBranches.spin === "pull" && d > 0.6) {
@@ -2025,8 +2214,9 @@ export class PixelCombat {
           e.rx = sdx * (guarded ? 2 : (a.kind === "thrust" ? 9 + a.charge * 5 : 6));
           e.ry = sdy * (guarded ? 1 : (a.kind === "thrust" ? 5 + a.charge * 3 : 3));
           const [eu, ev] = this.w.px([e.x, e.y, e.z]);
-          this.shake = guarded ? 0.8 : (a.charge >= 0.65 ? 3.2 : (a.kind === "spin" ? 2.2 : 1.3));
-          if (a.charge >= 0.65 && !guarded) this.hitStop = 0.04;
+          this.shake = guarded ? 0.8 : (a.charge >= 0.65 ? 3.5 : (a.kind === "spin" ? 2.4 : 1.4));
+          if (a.charge >= 0.65 && !guarded) this.hitStop = Math.max(this.hitStop, 0.048);
+          else if (a.kind === "spin" && !guarded) this.hitStop = Math.max(this.hitStop, 0.028);
           this.spawnSparks(eu, ev - 7, guarded ? 4 : (a.charge >= 0.65 ? 10 : 6), guarded ? "#d8dce0" : (a.kind === "spin" ? wp.spin : wp.spark));
           this.popup(eu, ev - (e.boss ? 26 : 18), guarded ? `半減 -${dmg}` : `-${dmg}`, guarded ? "#cbd5e1" : (a.charge >= 0.65 ? wp.edge : wp.core));
           if (e.hp <= 0) this.killEnemy(e, eu, ev);
@@ -2047,7 +2237,12 @@ export class PixelCombat {
       if (keys[0] || keys[1]) this.w.step(dt * 0.72 * spMul, keys);
     } else {
       const spMul = (this.p2?.equippedPassives?.includes("shore_step") ? 1.1 : 1) * (this.p2?.hasteT > 0 ? 1.25 : 1);
+      const prevX = this.w.p[0], prevY = this.w.p[1];
       this.w.step(dt * 1.25 * spMul, keys);
+      if (Math.hypot(this.w.p[0] - prevX, this.w.p[1] - prevY) > 0.008) {
+        this._stepSfxT = (this._stepSfxT || 0) - dt;
+        if (this._stepSfxT <= 0) { this.sfx.play("step"); this._stepSfxT = 0.30; }
+      }
     }
     if (this.walkGoal && (!this.w.way.length || this.w.seat)) this.walkGoal = null;
     if (this.invalidClickFx) { this.invalidClickFx.t -= dt; if (this.invalidClickFx.t <= 0) this.invalidClickFx = null; }
@@ -2159,13 +2354,15 @@ export class PixelCombat {
             this.projectiles.push({ x: e.x, y: e.y, z: e.z, vx: Math.cos(e.teleAngle) * 4.4, vy: Math.sin(e.teleAngle) * 4.4, life: 1.6 });
             e.atkCd = 2.4;
           } else if (e.teleKind === "cone") {
-            const r = e.boss ? 2.4 : 1.5, halfArc = e.boss ? (60 * Math.PI) / 180 : (40 * Math.PI) / 180;
+            const r = e.boss ? 2.55 : 1.5, halfArc = e.boss ? (62 * Math.PI) / 180 : (40 * Math.PI) / 180;
             const diff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - e.teleAngle), Math.cos(Math.atan2(dy, dx) - e.teleAngle)));
-            if (d <= r && diff <= halfArc && sameFloor && this.invuln <= 0) this.damagePlayer(e.boss ? 22 : 12);
-            e.vulnT = e.boss ? 1.4 : 1.0; e.atkCd = e.boss ? 2.2 : 2.3;
+            if (e.boss) this.sfx.play("bell");
+            if (d <= r && diff <= halfArc && sameFloor && this.invuln <= 0) this.damagePlayer(e.boss ? 32 : 12);
+            e.vulnT = e.boss ? 1.2 : 1.0; e.atkCd = e.boss ? 1.65 : 2.3;
           } else {
-            if (d <= (e.boss ? 1.55 : 1.1) && sameFloor && this.invuln <= 0) this.damagePlayer(e.boss ? 14 : 8);
-            e.atkCd = e.boss ? 2.0 : 2.2;
+            if (e.boss) this.sfx.play("bell");
+            if (d <= (e.boss ? 1.65 : 1.1) && sameFloor && this.invuln <= 0) this.damagePlayer(e.boss ? 24 : 8);
+            e.atkCd = e.boss ? 1.50 : 2.2;
           }
         }
         continue;
@@ -2724,8 +2921,9 @@ export class PixelCombat {
         const sr = e.boss ? 12 : (e.kind === "shield" ? 9 : 7);
         g.fillStyle = "rgba(24,18,22,0.38)"; g.fillRect(ux - sr, vy - 1, sr * 2, 3); g.fillRect(ux - sr + 2, vy - 2, sr * 2 - 4, 5);
         if (e.telegraph > 0) {
-          const urgent = e.telegraph < 0.30;
+          const urgent = e.telegraph < 0.34;
           const col = urgent ? "#ff4e42" : "#ffcb48";
+          const fillCol = urgent ? "rgba(255, 68, 52, 0.34)" : "rgba(255, 200, 62, 0.22)";
           if (e.teleKind === "line") {
             for (let k = 1; k <= 12; k++) {
               const [lu, lv] = this.w.px([e.x + Math.cos(e.teleAngle) * k * 0.42, e.y + Math.sin(e.teleAngle) * k * 0.42, e.z]);
@@ -2733,11 +2931,15 @@ export class PixelCombat {
               g.fillStyle = col; g.fillRect(Math.round(lu), Math.round(lv), 2, 1);
             }
           } else if (e.teleKind === "cone") {
-            this.drawGroundCone(g, e.x, e.y, e.z, e.teleAngle, e.boss ? (60 * Math.PI) / 180 : (40 * Math.PI) / 180, e.boss ? 2.4 : 1.5, "#221210");
-            this.drawGroundCone(g, e.x, e.y, e.z, e.teleAngle, e.boss ? (60 * Math.PI) / 180 : (40 * Math.PI) / 180, (e.boss ? 2.4 : 1.5) - 0.06, col);
+            const cr = e.boss ? 2.55 : 1.5, ha = e.boss ? (62 * Math.PI) / 180 : (40 * Math.PI) / 180;
+            this.fillGroundCone(g, e.x, e.y, e.z, e.teleAngle, ha, cr - 0.04, fillCol);
+            this.drawGroundCone(g, e.x, e.y, e.z, e.teleAngle, ha, cr, "#221210");
+            this.drawGroundCone(g, e.x, e.y, e.z, e.teleAngle, ha, cr - 0.06, col);
           } else {
-            this.drawGroundCircle(g, e.x, e.y, e.z, (e.boss ? 1.55 : 1.1) + 0.06, "#221210", false);
-            this.drawGroundCircle(g, e.x, e.y, e.z, e.boss ? 1.55 : 1.1, col, false);
+            const rad = e.boss ? 1.65 : 1.1;
+            this.fillGroundCircle(g, e.x, e.y, e.z, rad - 0.04, fillCol);
+            this.drawGroundCircle(g, e.x, e.y, e.z, rad + 0.06, "#221210", false);
+            this.drawGroundCircle(g, e.x, e.y, e.z, rad, col, false);
           }
         }
         const hop = Math.sin(this.t * (e.boss ? 2.4 : 3.4) + e.phase) > 0.55 ? -1 : 0;
