@@ -143,6 +143,29 @@
   .dev-details summary { cursor: pointer; font-size: 9.5px; color: #c8bea8; border-top: 1px solid rgba(255,226,170,0.18); padding-top: 4px; margin-top: 2px; list-style: none; }
   .dev-details summary::-webkit-details-marker { display: none; }
   .dev-details .menu-row { margin-top: 5px; }
+  .p2-panel {
+    position: fixed; top: 38px; left: 50%; transform: translateX(-50%);
+    display: none; flex-direction: column; gap: 6px; width: min(560px, 95vw); max-height: calc(100vh - 90px);
+    overflow-y: auto; background: rgba(22, 16, 28, 0.96); border: 1.5px solid rgba(158, 250, 230, 0.48);
+    border-radius: 10px; padding: 11px 14px; font-size: 11px; z-index: 26;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.48);
+  }
+  .p2-panel.open { display: flex; }
+  .p2-sec { border-top: 1px solid rgba(255,226,170,0.16); padding-top: 5px; display: flex; flex-direction: column; gap: 4px; }
+  .p2-sec-title { font-size: 10.5px; font-weight: 800; color: #9efae6; }
+  .p2-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .p2-btn {
+    border: 1px solid rgba(255,226,170,0.28); background: rgba(255,255,255,0.08); color: #f6eedc;
+    border-radius: 5px; padding: 3px 8px; font: inherit; font-size: 10.5px; cursor: pointer; font-weight: 700;
+  }
+  .p2-btn[aria-pressed=true] { background: #9efae6; color: #1b1620; }
+  .p2-btn:disabled { opacity: 0.45; cursor: default; }
+  .build-btn {
+    position: fixed; top: 8px; right: 78px;
+    background: rgba(24, 16, 28, 0.78); border: 1px solid rgba(158, 250, 230, 0.42);
+    color: #b8f6ff; border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
+    backdrop-filter: blur(3px);
+  }
   @media (min-width: 1600px) {
     .hud-tl { padding: 6px 12px; gap: 9px; font-size: 13px; }
     .hud-tl .bar { width: 108px; height: 8px; }
@@ -191,7 +214,9 @@
 <div class="rumor-chip" id="rumor-chip"></div>
 <div class="compass" id="compass"></div>
 <div class="boss-bar" id="boss-bar"><span id="boss-name">大苔スライム</span><div class="bar"><i id="boss-fill" style="width:100%"></i></div></div>
+<button class="build-btn" id="btn-build" aria-expanded="false">育成[K]</button>
 <button class="menu-btn" id="btn-menu" aria-expanded="false">メニュー</button>
+<div class="p2-panel" id="p2-panel"></div>
 <div class="menu-panel" id="menu-panel">
   <div class="menu-row"><span>場所</span><strong id="area-txt">モスヴェール谷</strong></div>
   <div class="menu-row"><span>所持 / 討伐</span><strong id="stats">0G / 0体</strong></div>
@@ -270,14 +295,15 @@
   <div class="p1-choices" id="p1-choices"></div>
 </div>
 <div class="toast" id="toast"></div>
-<div class="keys" id="keys">[WASD/クリック] 移動　[1] 斬　[2] 回転　[3長押し] 突　[B] 寄せ鈴　[Space] 回避　[E] 調べる/会話　[P] 停止</div>
+<div class="keys" id="keys">[WASD/クリック] 移動　[1] 斬　[2〜5] 技4枠　[Space] 回避　[B] 寄せ鈴　[K] 育成・装備　[E] 会話　[P] 停止</div>
 
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=av2';
-import { CharacterRoster } from './character-composer.js?v=av2';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=av2';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=p2v2';
+import { CharacterRoster } from './character-composer.js?v=p2v2';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=p2v2';
+import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=p2v2';
 
 const view = document.getElementById('view');
 const out = view.getContext('2d');
@@ -303,9 +329,10 @@ function setMoodBtns() {
 }
 async function loadAreaAssets(areaId) {
   if (areaCache.has(areaId)) return areaCache.get(areaId);
+  const folder = AREAS[areaId]?.sceneId || areaId;
   const [sc, wk] = await Promise.all([
-    Scene.load(`./live/${areaId}/`),
-    Walker.load(`./live/${areaId}/walk/`, { walk: './hero_walk.png', sit: './hero_sit.png' }),
+    Scene.load(`./live/${folder}/`),
+    Walker.load(`./live/${folder}/walk/`, { walk: './hero_walk.png', sit: './hero_sit.png' }),
   ]);
   const entry = { scene: sc, walker: wk };
   areaCache.set(areaId, entry);
@@ -344,7 +371,7 @@ function peekSavedAreaId() {
   for (const k of [SAVE_KEY, BACKUP_KEY]) {
     try {
       const s = JSON.parse(localStorage.getItem(k) || 'null');
-      if (s && (s.schemaVersion === 1 || s.schemaVersion === 2) && s.areaId === 'mossvale_valley') return 'mossvale_valley';
+      if (s && (s.schemaVersion === 1 || s.schemaVersion === 2) && (s.areaId === 'mossvale_valley' || s.areaId === 'mist_forest')) return s.areaId;
     } catch {}
   }
   return 'mossvale_valley';
@@ -529,20 +556,143 @@ function tryInteract() {
     if (npc) { combat.interactNpc(npc); syncMenuLabels(); return; }
   }
   const pe = combat.area.portalEast, pw = combat.area.portalWest;
-  if (pe && Math.hypot(walker.p[0] - pe[0], walker.p[1] - pe[1]) < 1.55) {
-    if (combat.areaId === 'heron_mill') switchArea('canal_ridge', 'west');
-    else if (combat.areaId === 'canal_ridge') switchArea('sluice_gate', 'west');
-    return;
+  if (pe && Math.hypot(walker.p[0] - pe[0], walker.p[1] - pe[1]) < 1.85) {
+    if (combat.areaId === 'mossvale_valley') { combat.p2.visitedForest = true; switchArea('mist_forest', 'west'); return; }
+    if (combat.areaId === 'heron_mill') { switchArea('canal_ridge', 'west'); return; }
+    if (combat.areaId === 'canal_ridge') { switchArea('sluice_gate', 'west'); return; }
   }
-  if (pw && Math.hypot(walker.p[0] - pw[0], walker.p[1] - pw[1]) < 1.55) {
-    if (combat.areaId === 'canal_ridge') switchArea('heron_mill', 'east');
-    else if (combat.areaId === 'sluice_gate') switchArea(combat.questStage === 'boss_down' ? 'heron_mill' : 'canal_ridge', 'east');
+  if (pw && Math.hypot(walker.p[0] - pw[0], walker.p[1] - pw[1]) < 1.85) {
+    if (combat.areaId === 'mist_forest') { switchArea('mossvale_valley', 'west'); return; }
+    if (combat.areaId === 'canal_ridge') { switchArea('heron_mill', 'east'); return; }
+    if (combat.areaId === 'sluice_gate') { switchArea(combat.questStage === 'boss_down' ? 'heron_mill' : 'canal_ridge', 'east'); }
   }
 }
 
 const menuBtn = document.getElementById('btn-menu');
 const menuPanel = document.getElementById('menu-panel');
 menuBtn.onclick = () => { const open = menuPanel.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', open); };
+const buildBtn = document.getElementById('btn-build');
+const p2Panel = document.getElementById('p2-panel');
+function renderP2Panel() {
+  if (!combat?.p2) return;
+  const p2 = combat.p2;
+  const st = getCombatStats(combat.lv, p2, 'melee');
+  const rst = getCombatStats(combat.lv, p2, 'ranged');
+  const gear = getActiveLoadout(p2);
+  const mk = (txt, pressed, dis, fn) => {
+    const b = document.createElement('button');
+    b.className = 'p2-btn'; b.textContent = txt;
+    if (pressed !== null) b.setAttribute('aria-pressed', Boolean(pressed));
+    if (dis) b.disabled = true;
+    b.onclick = () => { fn(); renderP2Panel(); syncMenuLabels(); };
+    return b;
+  };
+  p2Panel.innerHTML = '';
+  const hdr = document.createElement('div');
+  hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;font-weight:800;color:#ffe278';
+  hdr.innerHTML = `<span>育成・装備（近接ATK ${st.atk} / 射撃ATK ${rst.atk} / DEF ${st.def} / 最大HP ${st.maxHp}）</span>`;
+  const closeB = mk('閉じる', null, false, () => { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); });
+  hdr.appendChild(closeB); p2Panel.appendChild(hdr);
+
+  // Jobs
+  const js = document.createElement('div'); js.className = 'p2-sec';
+  js.innerHTML = '<div class="p2-sec-title">ジョブ（戦闘外・無料・既習技保持・CD維持）</div>';
+  const jr = document.createElement('div'); jr.className = 'p2-row';
+  for (const j of Object.values(JOBS_P2)) {
+    const ok = p2.unlockedJobs.includes(j.id);
+    jr.appendChild(mk(ok ? j.name : `${j.name}(未解放)`, p2.job === j.id, !ok, () => combat.setP2Job(j.id)));
+  }
+  if (checkSpellbladeEligible(p2) && combat.areaId === 'mossvale_valley') {
+    jr.appendChild(mk('ガロ試練「鋼に宿る灯」', null, false, () => combat.unlockSpellbladeTrial()));
+  }
+  js.appendChild(jr); p2Panel.appendChild(js);
+
+  // Active Skills & Micro-Trees
+  const ss = document.createElement('div'); ss.className = 'p2-sec';
+  ss.innerHTML = '<div class="p2-sec-title">技スロット [2][3][4][5] ＆ 主力分岐（2勝で解放・無料変更）</div>';
+  const sr = document.createElement('div'); sr.className = 'p2-row';
+  p2.equippedSkills.forEach((sid, idx) => {
+    const sk = SKILLS_P2[sid];
+    sr.appendChild(mk(`[${idx + 2}] ${sk ? sk.name : sid}`, true, false, () => {
+      const others = new Set(p2.equippedSkills.filter((_, i) => i !== idx));
+      const candidates = p2.learnedSkills.filter(id => !others.has(id));
+      if (!candidates.length) return;
+      const nextIdx = (candidates.indexOf(sid) + 1) % candidates.length;
+      p2.equippedSkills[idx] = candidates[nextIdx];
+      combat.saveNow();
+    }));
+  });
+  ss.appendChild(sr);
+  const br = document.createElement('div'); br.className = 'p2-row';
+  const spPts = getSkillPoints(p2, 'spin');
+  const fbPts = getSkillPoints(p2, 'fireball');
+  br.appendChild(mk(`回転:引き寄せ(${spPts}pt)`, p2.skillBranches.spin === 'pull', spPts < 1, () => combat.setSkillBranch('spin', 'pull')));
+  br.appendChild(mk(`回転:吹き飛ばし(${spPts}pt)`, p2.skillBranches.spin === 'push', spPts < 1, () => combat.setSkillBranch('spin', 'push')));
+  br.appendChild(mk(`火球:着弾爆発(${fbPts}pt)`, p2.skillBranches.fireball === 'explode', fbPts < 1, () => combat.setSkillBranch('fireball', 'explode')));
+  br.appendChild(mk(`火球:貫通弾(${fbPts}pt)`, p2.skillBranches.fireball === 'pierce', fbPts < 1, () => combat.setSkillBranch('fireball', 'pierce')));
+  ss.appendChild(br); p2Panel.appendChild(ss);
+
+  // Passives & Gifts
+  const ps = document.createElement('div'); ps.className = 'p2-sec';
+  ps.innerHTML = `<div class="p2-sec-title">行動パッシブ（戦闘${p2.equippedPassives.length}/3枠・情報は常時）＆ 固有能力(1枠)</div>`;
+  const pr = document.createElement('div'); pr.className = 'p2-row';
+  for (const pv of PASSIVES_P2) {
+    const un = p2.unlockedPassives.includes(pv.id);
+    const eq = pv.infoOnly ? un : p2.equippedPassives.includes(pv.id);
+    pr.appendChild(mk(un ? (pv.infoOnly ? `★${pv.name}` : pv.name) : `？${pv.name}`, eq, !un, () => combat.togglePassiveSlot(pv.id)));
+  }
+  ps.appendChild(pr);
+  const gr = document.createElement('div'); gr.className = 'p2-row';
+  for (const gf of GIFTS_P2) {
+    const un = p2.unlockedGifts.includes(gf.id);
+    gr.appendChild(mk(un ? `固有:${gf.name}` : `固有:?`, p2.activeGift === gf.id, !un, () => combat.setGift(gf.id)));
+  }
+  ps.appendChild(gr); p2Panel.appendChild(ps);
+
+  // Loadouts & Gear
+  const gs = document.createElement('div'); gs.className = 'p2-sec';
+  gs.innerHTML = '<div class="p2-sec-title">装備セット（攻撃武器のみ参照・裏装備加算なし）</div>';
+  const lr = document.createElement('div'); lr.className = 'p2-row';
+  lr.appendChild(mk('セットA', p2.activeLoadout === 0, false, () => combat.switchLoadout(0)));
+  lr.appendChild(mk('セットB', p2.activeLoadout === 1, false, () => combat.switchLoadout(1)));
+  for (const sl of ['sword', 'bow', 'coat', 'boots', 'ring']) {
+    const cur = ITEM_BY_ID[gear[sl]];
+    lr.appendChild(mk(`${cur ? cur.name : sl}`, false, false, () => {
+      const owned = ITEMS_P2.filter(x => x.slot === sl && p2.ownedItems.includes(x.id));
+      const nx = owned[(owned.indexOf(cur) + 1) % owned.length];
+      if (nx) combat.equipItem(nx.id);
+    }));
+  }
+  gs.appendChild(lr);
+  const shopR = document.createElement('div'); shopR.className = 'p2-row';
+  for (const sid of ['sword_good', 'bow_good', 'coat_good', 'boots_good', 'ring_good']) {
+    const it = ITEM_BY_ID[sid];
+    const owned = p2.ownedItems.includes(sid);
+    shopR.appendChild(mk(owned ? `${it.name}(所持)` : `${it.name} ${it.cost}G`, owned, owned || combat.gold < it.cost, () => combat.buyGoodGear(sid)));
+  }
+  gs.appendChild(shopR); p2Panel.appendChild(gs);
+
+  // Mist Cedar Forest travel!
+  const fs = document.createElement('div'); fs.className = 'p2-sec';
+  fs.innerHTML = '<div class="p2-sec-title">エリア移動（戦闘外ファストトラベル）</div>';
+  const fr = document.createElement('div'); fr.className = 'p2-row';
+  fr.appendChild(mk('リトナ（宿場）', combat.areaId === 'mossvale_valley', combat.areaId === 'mossvale_valley', async () => { await switchArea('mossvale_valley', 'west'); }));
+  fr.appendChild(mk('霧杉の森（集団戦）', combat.areaId === 'mist_forest', combat.areaId === 'mist_forest', async () => { combat.p2.visitedForest = true; await switchArea('mist_forest', 'west'); }));
+  if (combat.areaId === 'mist_forest') {
+    fr.appendChild(mk('森の群れを再配置', null, false, () => combat.respawnForestPack()));
+  }
+  fs.appendChild(fr); p2Panel.appendChild(fs);
+}
+buildBtn.onclick = () => {
+  const open = p2Panel.classList.toggle('open');
+  buildBtn.setAttribute('aria-expanded', open);
+  if (open) {
+    keys.clear();
+    if (combat) { combat.buffer = null; combat.charging = false; combat.chargeT = 0; combat.pendingCharge = false; }
+    if (walker) walker.way = [];
+    renderP2Panel();
+  }
+};
 document.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => light(b.dataset.mood));
 document.getElementById('btn-route-canal').onclick = () => { if (!combat) return; combat.route = 'canal'; syncMenuLabels(); combat.notify('水路ルート（報酬: 渡り鈴）'); combat.saveNow(); };
 document.getElementById('btn-route-ridge').onclick = () => { if (!combat) return; combat.route = 'ridge'; syncMenuLabels(); combat.notify('尾根ルート（報酬: 留め金）'); combat.saveNow(); };
@@ -650,6 +800,7 @@ async function boot() {
         enemies: combat.enemies.map(e => ({ id: e.id, kind: e.kind, boss: e.boss, hp: e.hp, dead: e.dead, p: [e.x, e.y, e.z], px: walker.px([e.x, e.y, e.z]) })),
         action: combat.action?.kind || (combat.charging ? 'charge' : 'idle'),
         p1: combat.p1 ? JSON.parse(JSON.stringify(combat.p1)) : null,
+        p2: combat.p2 ? JSON.parse(JSON.stringify(combat.p2)) : null,
         rumor: combat.p1 ? getRumorSummary(combat.p1) : null,
         dialogOpen: activeDialogOpen,
         props: P1_PROPS.map(pr => ({ id: pr.id, name: pr.name, pos: pr.pos, px: walker.px(pr.pos) })),
@@ -813,7 +964,7 @@ function tick(now) {
   if (rawDt > 0 && rawDt < 200) { frameTimes.push(rawDt); if (frameTimes.length > 90) frameTimes.shift(); }
   const dt = Math.min(0.05, rawDt / 1000);
   if (scene && combat && dt > 0) {
-    const uiBlocking = activeDialogOpen || Boolean(combat.p1 && !combat.p1.named && combat.areaId === 'mossvale_valley');
+    const uiBlocking = activeDialogOpen || p2Panel.classList.contains('open') || Boolean(combat.p1 && !combat.p1.named && combat.areaId === 'mossvale_valley');
     if (!combat.paused && !uiBlocking) {
       S.T += dt;
       const [px, py] = pollPad();
@@ -842,7 +993,7 @@ view.addEventListener('wheel', (e) => { e.preventDefault(); S.zoom = Math.min(3,
 view.addEventListener('pointerdown', (e) => {
   if (!walker || !combat || combat.paused) return;
   if (combat.p1 && !combat.p1.named) return;
-  if (activeDialogOpen) return;
+  if (activeDialogOpen || p2Panel.classList.contains('open')) return;
   const p = view.at(e.clientX, e.clientY);
   if (combat.areaId === 'mossvale_valley') {
     for (const pr of P1_PROPS) {
@@ -874,14 +1025,22 @@ view.addEventListener('pointerdown', (e) => {
 addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.code === 'Escape' && p2Panel.classList.contains('open')) { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); return; }
+  if (e.code === 'KeyK' && combat && !combat.paused && !activeDialogOpen && (!combat.p1 || combat.p1.named)) { buildBtn.click(); return; }
   if (e.code === 'Escape' && activeDialogOpen) { closeDialog(); return; }
-  if (activeDialogOpen || (combat?.p1 && !combat.p1.named && combat.areaId === 'mossvale_valley')) return;
+  if (activeDialogOpen || p2Panel.classList.contains('open') || (combat?.p1 && !combat.p1.named && combat.areaId === 'mossvale_valley')) return;
   if (e.code === 'KeyP' || e.code === 'Escape') { triggerPause(!combat?.paused, '手動一時停止'); return; }
   if (!combat || combat.paused) return;
   keys.add(e.code);
+  if (e.code === 'KeyK') { buildBtn.click(); return; }
   if (e.code === 'Digit1') combat.queueAction('slash');
-  if (e.code === 'Digit2') combat.queueAction('spin');
-  if (e.code === 'Digit3' && !e.repeat) combat.beginCharge();
+  if (e.code === 'Digit2') combat.castSkillSlot(0);
+  if (e.code === 'Digit3' && !e.repeat) {
+    if (combat.p2?.equippedSkills?.[1] === 'thrust') combat.beginCharge();
+    else combat.castSkillSlot(1);
+  }
+  if (e.code === 'Digit4') combat.castSkillSlot(2);
+  if (e.code === 'Digit5') combat.castSkillSlot(3);
   if (e.code === 'KeyB') combat.useBellRing();
   if (e.code === 'Space') combat.queueAction('dodge');
   if (e.code === 'KeyE') tryInteract();
@@ -896,7 +1055,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => {
   keys.delete(e.code);
-  if (e.code === 'Digit3' && combat && !combat.paused) combat.releaseCharge();
+  if (e.code === 'Digit3' && combat && !combat.paused && combat.p2?.equippedSkills?.[1] === 'thrust') combat.releaseCharge();
 });
 
 await boot();

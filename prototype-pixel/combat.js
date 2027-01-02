@@ -13,15 +13,28 @@ export const SAVE_SCHEMA = 2;
 export const AREAS = {
   mossvale_valley: {
     id: "mossvale_valley", name: "モスヴェール谷", mood: "morning", seamless: true,
-    spawn: [1.45, -7.25, 0.03], portalEast: null, portalWest: null,
+    spawn: [1.45, -7.25, 0.03], portalEast: [6.0, 5.0, 0.03], portalWest: null,
     enemies: [
-      { id: "mv_slime_terrace", kind: "slime", x: -7.4, y: -5.5, z: 1.03, hp: 60 },
-      { id: "mv_slime_jetty", kind: "slime", x: -8.0, y: -3.5, z: 1.0, hp: 60 },
-      { id: "mv_slime_bridge", kind: "slime", x: 6.0, y: 5.0, z: 0.03, hp: 60 },
-      { id: "mv_slime_east", kind: "slime", x: 9.0, y: 5.2, z: 0.03, hp: 60 },
-      { id: "mv_shield_east", kind: "shield", x: 9.2, y: 8.6, z: 0.0, hp: 84 },
-      { id: "mv_shooter_east", kind: "shooter", x: 13.4, y: 9.2, z: 0.0, hp: 48 },
-      { id: "mv_boss", kind: "boss", x: 11.0, y: 11.6, z: 0.0, hp: 520 },
+      { id: "mv_slime_terrace", kind: "slime", x: -7.4, y: -5.5, z: 1.03, hp: 35, def: 0, atk: 8, name: "苔スライム" },
+      { id: "mv_slime_jetty", kind: "slime", x: -8.0, y: -3.5, z: 1.0, hp: 35, def: 0, atk: 8, name: "苔スライム" },
+      { id: "mv_slime_bridge", kind: "slime", x: 6.0, y: 5.0, z: 0.03, hp: 43, def: 2, atk: 10, name: "苔スライム" },
+      { id: "mv_slime_east", kind: "slime", x: 9.0, y: 5.2, z: 0.03, hp: 43, def: 2, atk: 10, name: "苔スライム" },
+      { id: "mv_shield_east", kind: "shield", x: 9.2, y: 8.6, z: 0.0, hp: 74, def: 6, atk: 12, name: "盾蕾" },
+      { id: "mv_shooter_east", kind: "shooter", x: 13.4, y: 9.2, z: 0.0, hp: 48, def: 2, atk: 10, name: "莢射ち虫" },
+      { id: "mv_boss", kind: "boss", x: 11.0, y: 11.6, z: 0.0, hp: 520, def: 6, atk: 16, name: "大苔スライム" },
+    ],
+  },
+  mist_forest: {
+    id: "mist_forest", name: "霧杉の森（渓流道）", mood: "morning", seamless: false,
+    sceneId: "canal_ridge",
+    spawn: [-1.8, -6.5, 0.0], portalWest: [-1.8, -8.5, 0.0], portalEast: null,
+    enemies: [
+      { id: "mf_wolf_1", kind: "slime", x: -0.8, y: 1.2, z: 0.0, hp: 59, def: 6, atk: 12, name: "霧狼" },
+      { id: "mf_wolf_2", kind: "slime", x: 1.0, y: 0.6, z: 0.0, hp: 59, def: 6, atk: 12, name: "霧狼" },
+      { id: "mf_wolf_3", kind: "slime", x: 3.6, y: -1.8, z: 0.44, hp: 59, def: 6, atk: 12, name: "霧狼" },
+      { id: "mf_wolf_4", kind: "slime", x: 0.2, y: 3.0, z: 0.0, hp: 59, def: 6, atk: 12, name: "霧狼" },
+      { id: "mf_bee_1", kind: "shooter", x: -6.8, y: -2.5, z: 1.0, hp: 52, def: 4, atk: 13, name: "蜜羽" },
+      { id: "mf_vine_1", kind: "shield", x: 3.4, y: 4.4, z: 0.44, hp: 88, def: 8, atk: 14, name: "蔦守" },
     ],
   },
   heron_mill: {
@@ -76,6 +89,13 @@ import {
   createDefaultP1, normalizeP1, addLog, recordSettlement, checkERankPromotion,
   grantCopper, getRumorSummary, buildNpcDialog,
 } from "./p1-story.js";
+import {
+  LEVEL_CAP_CH1, nextXpForLevel, calcDamage,
+  JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID,
+  createDefaultP2, normalizeP2, getActiveLoadout, getCombatStats,
+  unlockPassive, unlockGift, checkSpellbladeEligible, syncP2History,
+  grantJobAchievement, getSkillPoints,
+} from "./p2-progression.js";
 
 const S38 = Math.sqrt(3 / 8);
 const S34 = Math.sqrt(0.75);
@@ -181,6 +201,10 @@ export class PixelCombat {
     this.paused = false; this.pauseReason = "";
     this.saveFailed = false;
     this.p1 = createDefaultP1();
+    this.p2 = createDefaultP2();
+    this.playerProjectiles = [];
+    this.traps = [];
+    this.lastMasteryWinT = -999;
     this.loadedLegacyRaw = null;
     this.senaRef = null;
     this.senaAtkCd = 0;
@@ -228,6 +252,8 @@ export class PixelCombat {
     this.toast = null; this.sparks = []; this.popups = []; this.drops = []; this.projectiles = []; this.echoes = [];
     this.t = 0; this.revision = 0; this.paused = false; this.pauseReason = "";
     this.p1 = createDefaultP1();
+    this.p2 = createDefaultP2();
+    this.playerProjectiles = []; this.traps = [];
     this.senaAtkCd = 0; this.bellPulseT = 0;
     const defSpawn = AREAS[this.areaId].spawn;
     const hc = this.w.ground.cell(defSpawn, 0.85);
@@ -245,6 +271,10 @@ export class PixelCombat {
   get cape() { return CAPES[this.capeIdx]; }
   get area() { return AREAS[this.areaId] || AREAS.mossvale_valley; }
   get objectiveText() {
+    if (this.areaId === "mist_forest") {
+      const alive = this.enemies.filter(e => !e.dead).length;
+      return alive > 0 ? `霧杉の森（集団戦・残${alive}体）` : "霧杉の森制圧！（[K]で再配置可）";
+    }
     const p1 = this.p1;
     if (p1 && this.areaId === "mossvale_valley") {
       if (!p1.innLit) return "宿の灯芯を調べて点灯";
@@ -764,6 +794,7 @@ export class PixelCombat {
       drops: this.drops.map(dr => ({ ...dr })),
       echoes: this.echoes.map(ec => ({ ...ec })),
       p1: normalizeP1(this.p1),
+      p2: normalizeP2(this.p2),
     };
   }
 
@@ -833,6 +864,10 @@ export class PixelCombat {
     this.capeIdx = (s.capeIdx ?? 0) % CAPES.length;
     this.defeatedIds = new Set(Array.isArray(s.defeatedIds) ? s.defeatedIds : []);
     this.p1 = s.p1 ? normalizeP1(s.p1) : createDefaultP1();
+    this.p2 = s.p2 ? normalizeP2(s.p2) : createDefaultP2();
+    syncP2History(this.p2, this.p1);
+    const cst = getCombatStats(this.lv, this.p2, "melee");
+    this.maxHp = Math.max(this.maxHp, cst.maxHp);
     const hasLegacyProgress = !s.p1 && (
       (s.questStage && s.questStage !== "intro") ||
       (s.kills || 0) > 0 || (s.gold || 0) > 0 || (s.lv || 1) > 1 ||
@@ -901,6 +936,8 @@ export class PixelCombat {
       const p = G.pos(c);
       this.enemies.push({
         id: tg.id, kind: tg.kind, boss: tg.kind === "boss",
+        name: tg.name || (tg.kind === "boss" ? "大苔スライム" : (tg.kind === "shield" ? "盾蕾" : (tg.kind === "shooter" ? "莢射ち虫" : "苔スライム"))),
+        def: tg.def ?? 0, atk: tg.atk ?? 8, slowT: 0, snareT: 0,
         x: p[0], y: p[1], z: p[2], homeX: p[0], homeY: p[1], homeZ: p[2],
         dirX: -0.707, dirY: -0.707, hp: tg.hp, maxHp: tg.hp, dead: false,
         phase: this.enemies.length * 1.17, flash: 0, rx: 0, ry: 0,
@@ -984,6 +1021,14 @@ export class PixelCombat {
     this.action = { kind, t: 0, dur, hit: new Set(), charge, dir: this.w.dir, combo: comboIdx };
     if (kind === "dodge") {
       this.cooldowns.dodge = 0.65; this.invuln = Math.max(this.invuln, 0.22);
+      if (this.p2) {
+        this.p2.dodgeStrikeT = 1.5;
+        if (getCombatStats(this.lv, this.p2, "melee").boots?.special === "dodge_haste") this.p2.hasteT = 2.0;
+        if (this.enemies.some(e => !e.dead && e.telegraph > 0 && Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]) < 4.0)) {
+          unlockPassive(this.p2, "dodge_strike");
+          unlockPassive(this.p2, "move_guard");
+        }
+      }
       this.sfx.play("dodge");
       // Relic: 渡り鈴 — wind burst on dodge (non-chaining!)
       if (this.activeRelic === "bell") {
@@ -1004,7 +1049,222 @@ export class PixelCombat {
     else this.sfx.play("swing");
   }
 
+  // --- P2 Build & Skill Methods (non-recursive, zero off-hand stacking, zero CD reset on job swap!) ---
+  setP2Job(jobId) {
+    if (!JOBS_P2[jobId] || !this.p2.unlockedJobs.includes(jobId)) { this.notify("未解放の職です"); return false; }
+    if (this.enemies.some(e => !e.dead && Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]) < 4.5)) {
+      this.notify("戦闘中は転職できません（安全地点へ移動）");
+      return false;
+    }
+    this.p2.job = jobId;
+    this.p1.jobLabel = JOBS_P2[jobId].name;
+    // Keep all cooldowns untouched!
+    this.notify(`ジョブ変更: ${JOBS_P2[jobId].name}（既習技保持・無料）`, 2.4);
+    this.saveNow();
+    return true;
+  }
+
+  unlockSpellbladeTrial() {
+    if (this.areaId !== "mossvale_valley") {
+      this.notify("リトナのガロの元でのみ試練に挑戦できます");
+      return false;
+    }
+    if (!checkSpellbladeEligible(this.p2)) {
+      this.notify("剣士・術師それぞれの3技目解放後に挑戦できます");
+      return false;
+    }
+    this.p2.spellbladeTrialDone = true;
+    this.p2.unlockedJobs.push("spellblade");
+    this.p2.job = "spellblade";
+    this.p1.jobLabel = "魔法剣士";
+    syncP2History(this.p2, this.p1);
+    addLog(this.p1, {
+      id: "spellblade_trial",
+      kind: "job_unlock",
+      actorIds: ["player", "garo"],
+      place: "litona_workshop",
+      method: "trial",
+      provenance: "鋼に宿る灯",
+      witnesses: ["garo"],
+      result: "魔法剣士解放",
+      text: "ガロの試練「鋼に宿る灯」を完了し、複合職「魔法剣士」を解放！",
+    });
+    this.sfx.play("levelup");
+    this.notify("複合職「魔法剣士」を解放！ 属性技の後の近接に1度だけ追撃！", 3.6);
+    this.saveNow();
+    return true;
+  }
+
+  setSkillBranch(skillId, branchId) {
+    if (getSkillPoints(this.p2, skillId) < 1) { this.notify("交戦2勝で分岐を解放できます（無料変更）"); return false; }
+    this.p2.skillBranches[skillId] = branchId;
+    this.notify(`${SKILLS_P2[skillId]?.name || skillId}: ${branchId === "pull" ? "引き寄せ" : (branchId === "push" ? "吹き飛ばし" : (branchId === "explode" ? "着弾爆発" : "直線貫通弾"))}`);
+    this.saveNow();
+    return true;
+  }
+
+  togglePassiveSlot(passiveId) {
+    const def = PASSIVES_P2.find(x => x.id === passiveId);
+    if (!def || !this.p2.unlockedPassives.includes(passiveId)) return false;
+    if (def.infoOnly) { this.notify("情報パッシブは常時有効です"); return true; }
+    const idx = this.p2.equippedPassives.indexOf(passiveId);
+    if (idx >= 0) this.p2.equippedPassives.splice(idx, 1);
+    else {
+      if (this.p2.equippedPassives.length >= 3) { this.notify("戦闘パッシブは最大3枠です"); return false; }
+      this.p2.equippedPassives.push(passiveId);
+    }
+    this.saveNow();
+    return true;
+  }
+
+  setGift(giftId) {
+    if (!this.p2.unlockedGifts.includes(giftId)) { this.notify("未解放の固有能力です"); return false; }
+    this.p2.activeGift = giftId;
+    this.p1.giftLabel = GIFTS_P2.find(g => g.id === giftId)?.name || giftId;
+    this.notify(`固有能力: ${this.p1.giftLabel}`);
+    this.saveNow();
+    return true;
+  }
+
+  equipItem(itemId) {
+    const item = ITEM_BY_ID[itemId];
+    if (!item || !this.p2.ownedItems.includes(itemId)) return false;
+    getActiveLoadout(this.p2)[item.slot] = itemId;
+    const st = getCombatStats(this.lv, this.p2, "melee");
+    this.maxHp = st.maxHp + (this.upgrades.hp ? 10 : 0);
+    this.hp = Math.min(this.hp, this.maxHp);
+    this.notify(`装備: ${item.name}`);
+    this.saveNow();
+    return true;
+  }
+
+  switchLoadout(idx) {
+    if (idx !== 0 && idx !== 1) return false;
+    this.p2.activeLoadout = idx;
+    const st = getCombatStats(this.lv, this.p2, "melee");
+    this.maxHp = st.maxHp + (this.upgrades.hp ? 10 : 0);
+    this.hp = Math.min(this.hp, this.maxHp);
+    this.notify(`装備セット ${idx === 0 ? "A" : "B"} に切替`);
+    this.saveNow();
+    return true;
+  }
+
+  buyGoodGear(itemId) {
+    const item = ITEM_BY_ID[itemId];
+    if (!item || !item.cost || this.p2.ownedItems.includes(itemId)) return false;
+    if (this.gold < item.cost) { this.notify(`${item.cost}G 必要`); return false; }
+    this.gold -= item.cost;
+    this.p2.ownedItems.push(itemId);
+    getActiveLoadout(this.p2)[item.slot] = itemId;
+    unlockPassive(this.p2, "frugal_trade");
+    unlockGift(this.p2, "bond_read");
+    this.sfx.play("coin");
+    this.notify(`購入＆装備: ${item.name}`);
+    this.saveNow();
+    return true;
+  }
+
+  castSkillSlot(slotIdx) {
+    if (this.paused) return false;
+    const sid = this.p2.equippedSkills[slotIdx];
+    if (!sid) return false;
+    if (sid === "spin") { this.queueAction("spin"); return true; }
+    if (sid === "thrust") { this.queueAction("thrust"); return true; }
+    if (!this.p2.learnedSkills.includes(sid)) { this.notify("未習得の技です"); return false; }
+    if ((this.p2.skillCooldowns[sid] || 0) > 0) return false;
+    const sk = SKILLS_P2[sid];
+    if (!sk) return false;
+    this.p2.skillCooldowns[sid] = sk.cd;
+    this.autoAim();
+    const [fx, fy] = this.dirVec(this.w.dir);
+    const [hu, hv] = this.w.px(this.w.p);
+    const stats = getCombatStats(this.lv, this.p2, sk.kind === "ranged" ? "ranged" : (sk.kind === "magic" ? "magic" : "melee"));
+    // STRICT single weapon source (no double-counting legacy this.weapon.atk!)
+    const baseAtk = stats.atk;
+
+    if (sid === "parry") {
+      this.p2.parryT = 1.2;
+      this.spawnSparks(hu, hv - 14, 10, "#fff8d6");
+      this.sfx.play("guard");
+      this.notify("受け流し構え！(1.2s被弾半減＋反撃)", 1.4);
+      return true;
+    }
+    if (sid === "lamp_shield") {
+      this.p2.shieldHp = 25; this.p2.shieldT = 6.0;
+      this.spawnSparks(hu, hv - 14, 12, "#ffe680");
+      this.sfx.play("heal");
+      this.notify("灯の盾！（最大25吸収・6s）", 1.5);
+      return true;
+    }
+    if (sid === "frost_ring") {
+      this.p2.imbueElem = "ice"; this.p2.imbueT = 6.0;
+      this.spawnSparks(hu, hv - 10, 18, "#88ecff");
+      this.sfx.play("echo");
+      for (const e of this.enemies) {
+        if (e.dead || Math.abs(e.z - this.w.p[2]) > 0.75) continue;
+        if (Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]) <= 2.3) {
+          const dmg = calcDamage({ atk: baseAtk, mult: sk.mult, targetDef: e.def || 0 });
+          e.slowT = 4.0;
+          this.applySecondaryDamage(e, dmg, "#88ecff");
+        }
+      }
+      this.notify("霜の輪！（周囲氷結・減速）", 1.4);
+      return true;
+    }
+    if (sid === "fireball") {
+      const hasBranch = Boolean(this.p2.skillBranches.fireball);
+      const spd = hasBranch || getSkillPoints(this.p2, "fireball") >= 1 ? 8.1 : 6.0;
+      this.p2.imbueElem = "fire"; this.p2.imbueT = 6.0;
+      this.playerProjectiles.push({
+        id: `fb_${Date.now()}`, kind: "fireball", elem: "fire",
+        x: this.w.p[0] + fx * 0.4, y: this.w.p[1] + fy * 0.4, z: this.w.p[2],
+        vx: fx * spd, vy: fy * spd, life: 1.4,
+        atk: baseAtk, mult: sk.mult,
+        branch: this.p2.skillBranches.fireball,
+        hitIds: new Set(),
+      });
+      this.sfx.play("shoot");
+      return true;
+    }
+    if (sid === "snare_trap") {
+      this.traps.push({ x: this.w.p[0], y: this.w.p[1], z: this.w.p[2], life: 12.0, atk: baseAtk, mult: sk.mult });
+      this.spawnSparks(hu, hv - 6, 8, "#c8a060");
+      this.sfx.play("swing");
+      this.notify("足止め罠を設置！", 1.2);
+      return true;
+    }
+    if (sid === "snipe" || sid === "scatter") {
+      const isPush = this.p2.job === "hunter" && this.p2.movedSinceShot;
+      this.p2.movedSinceShot = false;
+      const firstPierce = stats.activeWeapon?.special === "first_pierce" && this.p2.firstShotReady;
+      if (firstPierce) this.p2.firstShotReady = false;
+      const ang0 = Math.atan2(fy, fx);
+      const angles = sid === "scatter" ? [ang0 - 0.24, ang0, ang0 + 0.24] : [ang0];
+      for (const a of angles) {
+        this.playerProjectiles.push({
+          id: `ar_${Date.now()}_${a.toFixed(2)}`, kind: sid, elem: "phys",
+          x: this.w.p[0] + Math.cos(a) * 0.35, y: this.w.p[1] + Math.sin(a) * 0.35, z: this.w.p[2],
+          vx: Math.cos(a) * 8.6, vy: Math.sin(a) * 8.6, life: 1.15,
+          atk: baseAtk, mult: sk.mult, push: isPush,
+          branch: firstPierce ? "pierce" : null, hitIds: new Set(),
+        });
+      }
+      this.sfx.play("shoot");
+      return true;
+    }
+    return false;
+  }
+
+  respawnForestPack() {
+    if (this.areaId !== "mist_forest") return;
+    for (const tg of this.area.enemies) this.defeatedIds.delete(tg.id);
+    this.spawnAreaEnemies();
+    this.notify("霧杉の森の群れを再配置しました！", 2.0);
+    this.saveNow();
+  }
+
   applySecondaryDamage(e, dmg, color) {
+    // STRICT non-recursive: never triggers imbues, relics, or traps!
     e.hp = Math.max(0, e.hp - dmg); e.flash = 0.14;
     const [eu, ev] = this.w.px([e.x, e.y, e.z]);
     this.spawnSparks(eu, ev - 8, 6, color);
@@ -1032,6 +1292,25 @@ export class PixelCombat {
     this.gold += goldGain;
     this.sfx.play("kill");
     this.spawnSparks(eu, ev - 6, e.boss ? 20 : 9, "#a8ea82");
+    // P2 progress: encounter wins (deduplicated per encounter!), job 3rd skill, pack_guard passive!
+    if (this.p2) {
+      this.p2.encounterWins++;
+      this.p2.recentKills.push(this.t);
+      this.p2.recentKills = this.p2.recentKills.filter(ts => this.t - ts <= 8.0);
+      if (this.p2.recentKills.length >= 2) unlockPassive(this.p2, "pack_guard");
+      const allCleared = this.enemies.every(en => en.dead);
+      if (this.t - this.lastMasteryWinT >= 6.0 || allCleared) {
+        this.lastMasteryWinT = this.t;
+        const uniqueEquipped = [...new Set(this.p2.equippedSkills.filter(Boolean))];
+        for (const sid of uniqueEquipped) {
+          if (this.p2.learnedSkills.includes(sid)) {
+            this.p2.skillMastery[sid] = (this.p2.skillMastery[sid] || 0) + 1;
+          }
+        }
+      }
+      grantJobAchievement(this.p2, this);
+      syncP2History(this.p2, this.p1);
+    }
     if (e.boss) {
       const rid = this.route === "ridge" ? "clasp" : "bell";
       if (!this.relics.includes(rid)) this.relics.push(rid);
@@ -1069,8 +1348,11 @@ export class PixelCombat {
   }
 
   triggerLevelUp() {
-    this.lv++; this.nextXp = Math.round(this.nextXp * 1.4);
-    this.maxHp += 20; this.hp = this.maxHp; this.atk += 5;
+    if (this.lv >= LEVEL_CAP_CH1) return;
+    this.lv++; this.nextXp = nextXpForLevel(this.lv);
+    const cst = getCombatStats(this.lv, this.p2, "melee");
+    this.maxHp = cst.maxHp + (this.upgrades.hp ? 10 : 0);
+    this.hp = this.maxHp; this.atk = cst.atk;
     this.bannerTitle = null; this.bannerSub = null;
     this.levelUpFx = 2.2; this.hitStop = 0.055; this.shake = 3.8;
     this.sfx.play("levelup");
@@ -1084,8 +1366,10 @@ export class PixelCombat {
   }
 
   grantXp(amount) {
+    if (this.lv >= LEVEL_CAP_CH1) return;
     this.xp += amount;
-    while (this.xp >= this.nextXp) { this.xp -= this.nextXp; this.triggerLevelUp(); }
+    while (this.lv < LEVEL_CAP_CH1 && this.xp >= this.nextXp) { this.xp -= this.nextXp; this.triggerLevelUp(); }
+    if (this.lv >= LEVEL_CAP_CH1) this.xp = 0;
   }
 
   spawnSparks(u, v, n, color) {
@@ -1144,6 +1428,20 @@ export class PixelCombat {
     this.cooldowns.thrust = Math.max(0, this.cooldowns.thrust - dt);
     this.cooldowns.dodge = Math.max(0, this.cooldowns.dodge - dt);
     if (this.p1) this.p1.bellCooldown = Math.max(0, (this.p1.bellCooldown || 0) - dt);
+    if (this.p2) {
+      for (const k of Object.keys(this.p2.skillCooldowns)) {
+        this.p2.skillCooldowns[k] = Math.max(0, this.p2.skillCooldowns[k] - dt);
+      }
+      this.p2.imbueT = Math.max(0, this.p2.imbueT - dt);
+      if (this.p2.imbueT <= 0) this.p2.imbueElem = null;
+      this.p2.shieldT = Math.max(0, this.p2.shieldT - dt);
+      if (this.p2.shieldT <= 0) this.p2.shieldHp = 0;
+      this.p2.parryT = Math.max(0, this.p2.parryT - dt);
+      this.p2.poiseT = Math.max(0, this.p2.poiseT - dt);
+      this.p2.hasteT = Math.max(0, this.p2.hasteT - dt);
+      this.p2.dodgeStrikeT = Math.max(0, this.p2.dodgeStrikeT - dt);
+      if (keys[0] || keys[1]) this.p2.movedSinceShot = true;
+    }
     this.bellPulseT = Math.max(0, this.bellPulseT - dt);
     this.stepSena(dt);
     if (this.toast) { this.toast.life -= dt; if (this.toast.life <= 0) this.toast = null; }
@@ -1154,7 +1452,8 @@ export class PixelCombat {
     if (this.w.seat && this.hp < this.maxHp) {
       this.healTick += dt;
       if (this.healTick >= 0.85) {
-        this.healTick = 0; const gain = Math.min(12, this.maxHp - this.hp); this.hp += gain;
+        const frugalMul = this.p2?.equippedPassives?.includes("frugal_trade") ? 1.25 : 1.0;
+        this.healTick = 0; const gain = Math.min(Math.round(12 * frugalMul), this.maxHp - this.hp); this.hp += gain;
         const [hu, hv] = this.w.px(this.w.p); this.sfx.play("heal"); this.spawnSparks(hu, hv - 12, 5, "#9cf8c4");
       }
     }
@@ -1193,7 +1492,8 @@ export class PixelCombat {
         const [fx, fy] = this.dirVec(a.dir), [sdx, sdy] = this.screenDirVec(a.dir);
         const hx = this.w.p[0], hy = this.w.p[1], hz = this.w.p[2];
         const slashReach = 1.35 + wp.reachM + reachBonus;
-        const spinRadius = 1.55 + wp.reachM + reachBonus;
+        const spinWidened = a.kind === "spin" && (Boolean(this.p2?.skillBranches?.spin) || getSkillPoints(this.p2, "spin") >= 1) ? 0.35 : 0;
+        const spinRadius = 1.55 + wp.reachM + reachBonus + spinWidened;
         const thrustLen = 1.50 + a.charge * 0.90 + wp.reachM + reachBonus;
         const cosHalf = Math.cos((50 * Math.PI) / 180);
 
@@ -1209,13 +1509,28 @@ export class PixelCombat {
           }
           if (!hit || !this.hasLOS([hx, hy, hz], [e.x, e.y, e.z])) continue;
           a.hit.add(e.id);
-          const base = this.atk + wp.atk;
-          let dmg = a.kind === "spin" ? Math.round(base * 1.50) : (a.kind === "thrust" ? Math.round(base * (1.25 + a.charge * 1.25)) : base);
+          const p2Stats = getCombatStats(this.lv, this.p2, "melee");
+          // STRICT single weapon source (no double-counting legacy this.weapon.atk!)
+          const base = p2Stats.atk;
+          const mult = a.kind === "spin" ? 1.6 : (a.kind === "thrust" ? (1.25 + a.charge * 1.15) : 1.0);
+          let dmg = calcDamage({ atk: base, mult, targetDef: e.def || 0 });
+          if (this.p2.dodgeStrikeT > 0 && this.p2.equippedPassives.includes("dodge_strike")) {
+            dmg = Math.round(dmg * 1.2); this.p2.dodgeStrikeT = 0;
+          }
+          if (this.p2.job === "swordsman" && (a.kind === "spin" || a.kind === "thrust")) this.p2.poiseT = 0.45;
           let guarded = false;
           if (e.kind === "shield" && e.vulnT <= 0 && d > 0.05 && ((-dx / d) * e.dirX + (-dy / d) * e.dirY) > 0.35) {
             dmg = Math.max(1, Math.round(dmg * 0.5)); guarded = true;
           }
           e.hp = Math.max(0, e.hp - dmg); e.flash = 0.15;
+          // Spin micro-tree: pull / push!
+          if (a.kind === "spin" && this.p2.skillBranches.spin === "pull" && d > 0.6) {
+            const np = this.w.ground.step([e.x, e.y, e.z], (-dx / d) * 0.85, (-dy / d) * 0.85);
+            e.x = np[0]; e.y = np[1]; e.z = np[2];
+          } else if (a.kind === "spin" && this.p2.skillBranches.spin === "push" && d > 0.05) {
+            const np = this.w.ground.step([e.x, e.y, e.z], (dx / d) * 1.15, (dy / d) * 1.15);
+            e.x = np[0]; e.y = np[1]; e.z = np[2];
+          }
           e.rx = sdx * (guarded ? 2 : (a.kind === "thrust" ? 9 + a.charge * 5 : 6));
           e.ry = sdy * (guarded ? 1 : (a.kind === "thrust" ? 5 + a.charge * 3 : 3));
           const [eu, ev] = this.w.px([e.x, e.y, e.z]);
@@ -1224,18 +1539,80 @@ export class PixelCombat {
           this.spawnSparks(eu, ev - 7, guarded ? 4 : (a.charge >= 0.65 ? 10 : 6), guarded ? "#d8dce0" : (a.kind === "spin" ? wp.spin : wp.spark));
           this.popup(eu, ev - (e.boss ? 26 : 18), guarded ? `半減 -${dmg}` : `-${dmg}`, guarded ? "#cbd5e1" : (a.charge >= 0.65 ? wp.edge : wp.core));
           if (e.hp <= 0) this.killEnemy(e, eu, ev);
-          else this.sfx.play(guarded ? "guard" : (a.charge >= 0.65 ? "bigHit" : "hit"));
+          else {
+            this.sfx.play(guarded ? "guard" : (a.charge >= 0.65 ? "bigHit" : "hit"));
+            // NON-RECURSIVE elemental imbue (Mage / Spellblade!) — consumes imbueElem immediately!
+            if (this.p2.imbueElem && (this.p2.job === "spellblade" || (this.p2.job === "mage" && a.kind === "slash"))) {
+              const eCol = this.p2.imbueElem === "fire" ? "#ff9248" : "#88ecff";
+              this.p2.imbueElem = null; this.p2.imbueT = 0;
+              this.applySecondaryDamage(e, Math.max(1, Math.round(dmg * 0.45)), eCol);
+            }
+          }
         }
       }
       if (a.t >= a.dur) this.action = null;
     } else if (this.charging) {
-      if (keys[0] || keys[1]) this.w.step(dt * 0.72, keys);
+      const spMul = (this.p2?.equippedPassives?.includes("shore_step") ? 1.1 : 1) * (this.p2?.hasteT > 0 ? 1.25 : 1);
+      if (keys[0] || keys[1]) this.w.step(dt * 0.72 * spMul, keys);
     } else {
-      this.w.step(dt * 1.25, keys);
+      const spMul = (this.p2?.equippedPassives?.includes("shore_step") ? 1.1 : 1) * (this.p2?.hasteT > 0 ? 1.25 : 1);
+      this.w.step(dt * 1.25 * spMul, keys);
     }
     if (this.walkGoal && (!this.w.way.length || this.w.seat)) this.walkGoal = null;
     if (this.invalidClickFx) { this.invalidClickFx.t -= dt; if (this.invalidClickFx.t <= 0) this.invalidClickFx = null; }
     // Update quest marker global & recompute real A* breadcrumb path periodically
+    // Player projectiles (Fireball / Snipe / Scatter — non-recursive!)
+    for (let i = this.playerProjectiles.length - 1; i >= 0; i--) {
+      const pr = this.playerProjectiles[i]; pr.life -= dt;
+      const nx = pr.x + pr.vx * dt, ny = pr.y + pr.vy * dt;
+      if (this.w.ground.cell([nx, ny, pr.z], 0.55) < 0 || pr.life <= 0) {
+        this.playerProjectiles.splice(i, 1); continue;
+      }
+      pr.x = nx; pr.y = ny;
+      let remove = false;
+      for (const e of this.enemies) {
+        if (e.dead || pr.hitIds.has(e.id) || Math.abs(e.z - pr.z) > 0.75) continue;
+        if (Math.hypot(e.x - pr.x, e.y - pr.y) < (e.boss ? 0.95 : 0.65)) {
+          pr.hitIds.add(e.id);
+          const dmg = calcDamage({ atk: pr.atk, mult: pr.mult, targetDef: e.def || 0 });
+          this.applySecondaryDamage(e, dmg, pr.elem === "fire" ? "#ff9248" : "#ffe89a");
+          if (pr.push) {
+            const d = Math.hypot(pr.vx, pr.vy) || 1;
+            const np = this.w.ground.step([e.x, e.y, e.z], (pr.vx / d) * 0.75, (pr.vy / d) * 0.75);
+            e.x = np[0]; e.y = np[1]; e.z = np[2];
+          }
+          if (pr.kind === "fireball" && pr.branch === "explode") {
+            for (const o of this.enemies) {
+              if (o.dead || o.id === e.id || Math.abs(o.z - pr.z) > 0.75) continue;
+              if (Math.hypot(o.x - pr.x, o.y - pr.y) <= 1.65) {
+                this.applySecondaryDamage(o, Math.max(1, Math.round(dmg * 0.65)), "#ffaa44");
+              }
+            }
+          }
+          if (pr.branch !== "pierce") { remove = true; break; }
+        }
+      }
+      if (remove) this.playerProjectiles.splice(i, 1);
+    }
+    // Ground snare traps
+    for (let i = this.traps.length - 1; i >= 0; i--) {
+      const tr = this.traps[i]; tr.life -= dt;
+      let triggered = false;
+      for (const e of this.enemies) {
+        if (e.dead || Math.abs(e.z - tr.z) > 0.75) continue;
+        if (Math.hypot(e.x - tr.x, e.y - tr.y) <= 1.05) {
+          e.snareT = 3.5;
+          this.applySecondaryDamage(e, calcDamage({ atk: tr.atk, mult: tr.mult, targetDef: e.def || 0 }), "#d8c47a");
+          triggered = true; break;
+        }
+      }
+      if (triggered || tr.life <= 0) this.traps.splice(i, 1);
+    }
+    // Tick enemy slow/snare timers
+    for (const e of this.enemies) {
+      e.slowT = Math.max(0, (e.slowT || 0) - dt);
+      e.snareT = Math.max(0, (e.snareT || 0) - dt);
+    }
     window.__PIXEL_RPG_QUEST__ = this.questStage;
     window.__PIXEL_RPG_P1__ = this.p1;
     this.guideTimer -= dt;
@@ -1304,6 +1681,7 @@ export class PixelCombat {
       }
 
       if (this.t < 1.2 || e.vulnT > 0) continue;
+      const spdMul = (e.snareT > 0) ? 0 : ((e.slowT > 0) ? 0.5 : 1);
       if (d > 0.05 && sameFloor && d < 4.5) { e.dirX = dx / d; e.dirY = dy / d; }
       if (e.kind === "shooter") {
         if (sameFloor && d < 4.8 && e.atkCd <= 0 && this.globalTeleCd <= 0 && this.hasLOS([e.x, e.y, e.z], this.w.p)) {
@@ -1313,7 +1691,7 @@ export class PixelCombat {
         if (sameFloor && d < 1.55 && e.atkCd <= 0 && this.globalTeleCd <= 0) {
           e.telegraph = 0.90; e.teleMax = 0.90; e.teleKind = "cone"; e.teleAngle = Math.atan2(dy, dx); this.globalTeleCd = 0.30;
         } else if (sameFloor && d < 3.4 && d > 1.1) {
-          const np = this.w.ground.step([e.x, e.y, e.z], (dx / d) * 0.72 * dt, (dy / d) * 0.72 * dt);
+          const np = this.w.ground.step([e.x, e.y, e.z], (dx / d) * 0.72 * spdMul * dt, (dy / d) * 0.72 * spdMul * dt);
           e.x = np[0]; e.y = np[1]; e.z = np[2];
         }
       } else if (e.boss) {
@@ -1321,13 +1699,13 @@ export class PixelCombat {
           const doSweep = e.hp < e.maxHp * 0.75 && nextRand(this) < 0.55;
           e.teleKind = doSweep ? "cone" : "circle"; e.telegraph = doSweep ? 1.25 : 0.90; e.teleMax = e.telegraph; e.teleAngle = Math.atan2(dy, dx); this.globalTeleCd = 0.35;
         } else if (sameFloor && d < 3.8 && d > 1.2) {
-          const np = this.w.ground.step([e.x, e.y, e.z], (dx / d) * 0.78 * dt, (dy / d) * 0.78 * dt);
+          const np = this.w.ground.step([e.x, e.y, e.z], (dx / d) * 0.78 * spdMul * dt, (dy / d) * 0.78 * spdMul * dt);
           e.x = np[0]; e.y = np[1]; e.z = np[2];
         }
       } else if (sameFloor && d < 1.25 && e.atkCd <= 0 && this.globalTeleCd <= 0) {
         e.telegraph = 0.75; e.teleMax = 0.75; e.teleKind = "circle"; this.globalTeleCd = 0.28;
       } else if (sameFloor && d < 3.5 && d > 0.95) {
-        const np = this.w.ground.step([e.x, e.y, e.z], (dx / d) * 0.92 * dt, (dy / d) * 0.92 * dt);
+        const np = this.w.ground.step([e.x, e.y, e.z], (dx / d) * 0.92 * spdMul * dt, (dy / d) * 0.92 * spdMul * dt);
         e.x = np[0]; e.y = np[1]; e.z = np[2];
       } else {
         e.wanderT -= dt;
@@ -1337,7 +1715,7 @@ export class PixelCombat {
           const dd = Math.hypot(tx - e.x, ty - e.y) || 1;
           e.wx = (tx - e.x) / dd * 0.30; e.wy = (ty - e.y) / dd * 0.30;
         }
-        const np = this.w.ground.step([e.x, e.y, e.z], e.wx * dt, e.wy * dt);
+        const np = this.w.ground.step([e.x, e.y, e.z], e.wx * spdMul * dt, e.wy * spdMul * dt);
         e.x = np[0]; e.y = np[1]; e.z = np[2];
       }
     }
@@ -1361,9 +1739,27 @@ export class PixelCombat {
   }
 
   damagePlayer(dmg) {
-    this.hp = Math.max(0, this.hp - dmg); this.hurtFlash = 0.22; this.invuln = 0.65; this.shake = 2.8;
+    const p2 = this.p2;
+    let d = dmg;
+    if (p2) {
+      const st = getCombatStats(this.lv, p2, "melee");
+      d = calcDamage({ atk: dmg, mult: 1, targetDef: st.def });
+      if (p2.parryT > 0) { d = Math.max(1, Math.round(d * 0.5)); this.sfx.play("guard"); }
+      else if (p2.poiseT > 0) { d = Math.max(1, Math.round(d * 0.75)); }
+      else if (this.charging && st.activeWeapon?.special === "charge_dr") d = Math.max(1, Math.round(d * 0.75));
+      if (p2.equippedPassives.includes("pack_guard") && this.enemies.filter(e => !e.dead && Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]) < 3.5).length >= 2) {
+        d = Math.max(1, Math.round(d * 0.85));
+      }
+      if (p2.equippedPassives.includes("move_guard") && p2.dodgeStrikeT > 0) d = Math.max(1, Math.round(d * 0.85));
+      if (p2.equippedPassives.includes("ally_shield") && this.p1.senaFollowing) d = Math.max(1, Math.round(d * 0.90));
+      if (p2.shieldHp > 0) {
+        const abs = Math.min(p2.shieldHp, d);
+        p2.shieldHp -= abs; d -= abs;
+      }
+    }
+    this.hp = Math.max(0, this.hp - d); this.hurtFlash = 0.22; this.invuln = 0.65; this.shake = 2.8;
     this.sfx.play("hurt"); const [hu, hv] = this.w.px(this.w.p);
-    this.popup(hu, hv - 38, `-${dmg}`, "#ff7a66", true);
+    this.popup(hu, hv - 38, d > 0 ? `-${d}` : "盾吸収", d > 0 ? "#ff7a66" : "#ffe680", true);
     if (this.hp <= 0) {
       // Proper town defeat return (CHAPTER_01.md / GAME_BLUEPRINT.md):
       // Keep ALL earned gold/xp/lv/relics/settledIds, reset undefeated boss HP only, return safely to Litna inn plaza!
@@ -1452,6 +1848,9 @@ export class PixelCombat {
       g.fillStyle = "rgba(24,18,22,0.34)";
       g.fillRect(Math.round(u) - 7, Math.round(v) - 1, 14, 3);
       g.fillRect(Math.round(u) - 5, Math.round(v) - 2, 10, 5);
+      if (this.p2?.shieldHp > 0) {
+        this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.58, "#ffe680", false);
+      }
       this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.42, "rgba(182, 248, 255, 0.72)", false);
       if (this.charging) {
         const ch = Math.min(1, this.chargeT / 0.65);
@@ -1620,6 +2019,20 @@ export class PixelCombat {
         g.fillStyle = "#fffbe0"; g.fillRect(Math.round(u) - 1, Math.round(v) - 4 + bob, 2, 2);
       }]);
     }
+    for (const tr of this.traps) {
+      out.push([(tr.x - tr.y) * Math.SQRT1_2 + 0.02, (g) => {
+        this.drawGroundCircle(g, tr.x, tr.y, tr.z, 0.55, "#e0b868", true);
+      }]);
+    }
+    for (const pr of this.playerProjectiles) {
+      out.push([(pr.x - pr.y) * Math.SQRT1_2 + 0.06, (g) => {
+        const [u, v] = this.w.px([pr.x, pr.y, pr.z]);
+        const c = pr.elem === "fire" ? "#ff9248" : "#fff8c4";
+        g.fillStyle = "#2b1610"; g.fillRect(Math.round(u) - 4, Math.round(v) - 10, 8, 8);
+        g.fillStyle = c; g.fillRect(Math.round(u) - 3, Math.round(v) - 9, 6, 6);
+        g.fillStyle = "#fffef0"; g.fillRect(Math.round(u) - 1, Math.round(v) - 7, 2, 2);
+      }]);
+    }
     for (const pr of this.projectiles) {
       out.push([(pr.x - pr.y) * Math.SQRT1_2 + 0.06, (g) => {
         const [u, v] = this.w.px([pr.x, pr.y, pr.z]);
@@ -1668,6 +2081,16 @@ export class PixelCombat {
           g.fillStyle = "#221814"; g.fillRect(bx, by, bw, 3);
           g.fillStyle = e.boss ? "#f4a438" : (e.vulnT > 0 ? "#ff98aa" : "#e06444");
           g.fillRect(bx + 1, by + 1, Math.max(0, Math.round((bw - 2) * (e.hp / e.maxHp))), 1);
+        }
+        // Info passive: weak_sight (常時有効・防御値表示!)
+        if (this.p2?.unlockedPassives?.includes("weak_sight")) {
+          g.font = "bold 7px sans-serif"; g.textAlign = "center";
+          const lbl = `${e.name} D${e.def || 0}`;
+          g.fillStyle = "rgba(20,16,26,0.78)";
+          const lw = Math.ceil(g.measureText(lbl).width) + 6;
+          g.fillRect(ux - Math.floor(lw / 2), vy - (e.boss ? 56 : 41), lw, 9);
+          g.fillStyle = "#b8f6ff";
+          g.fillText(lbl, ux, vy - (e.boss ? 49 : 34));
         }
       }]);
     }
