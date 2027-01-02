@@ -160,24 +160,24 @@ export function grantCopper(p1, origin, witnesses, settlementId, sealKind, rewar
 export function getRumorSummary(p1) {
   if (!p1.firstCopperUse) return null;
   if (p1.firstCopperUse === "sell") {
-    return "噂: 町に鳴り銅が流通した。ニイが次の仕入れ先を広げている。";
+    return "噂: 町に鳴り銅が回った。ニイの店にも新しい荷が届きそうだ。";
   }
   if (p1.firstCopperUse === "bell") {
-    return "噂: 寄せ鈴の澄んだ音が川辺に響いた。セナが腕試しに誘っている。";
+    return "噂: 寄せ鈴の澄んだ音が川辺に響いた。セナも一緒に狩りたがっている。";
   }
-  return "噂: 桟橋で船鐘が鳴った！対岸からも返事の灯が見えたという。";
+  return "噂: リトナの船鐘が再び鳴り響いた！ 対岸からも返事の灯が見えた。";
 }
 
-// Strict character voices & constraints (CHAPTER_01.md §7):
-// トワ: short warm caretaker
-// オル: cautious ferryman listening to sound
-// ガロ: blacksmith speaking in measurements
-// ニイ: merchant asking questions
-// イサ: concise guild clerk, NEVER asserts unconfirmed kills
-// セナ: vanguard companion; uses HEARSAY if she wasn't a witness!
+// Crystal-clear Chapter 1 story voices (zero cryptic poetry, one unified plot):
+// 1. Storm swept you into Litna town; monster 「鐘喰い」 in the Old Mine stole the harbor bell.
+// 2. Relight Towa's inn lamp -> warm dawn -> Isa registers you (F rank) & assigns bell recovery.
+// 3. Three clear sources of bell bronze (鳴り銅): Sena river slimes / drift crate / Garo's spare bronze pot repair.
+// 4. Optional climax: defeat 「鐘喰い」 in the Old Mine (or craft Garo's reflector) -> ring the harbor bell!
 export function buildNpcDialog(npcId, p1, combat) {
   const name = p1.playerName || "旅人";
   const hasAnyCopper = p1.ringCopper > 0 || p1.reclaimedCopper > 0;
+  const bossDefeated = Boolean(combat?.p3?.bossFirstDefeat || combat?.p3?.bossKillCount > 0);
+  const reflectorDone = Boolean(combat?.p3?.reflectorCrafted);
 
   if (npcId === "towa") {
     if (!p1.named) {
@@ -185,13 +185,13 @@ export function buildNpcDialog(npcId, p1, combat) {
         speaker: "トワ（宿主）",
         lines: [
           p1.innLit
-            ? "あっ、灯りはありがとう！ そういえば名前をまだ宿帳に書いてなかったね。"
-            : "ずぶ濡れだね。ほら、これ巻いときな。……あんたを捜しに出て、火を濡らしちまった。",
-          "宿帳、ここに名前を書きな。保証人の欄は私が書いとくよ。所持金 0G、仕事なし……まずはここからだね。",
+            ? "灯りは本当に助かったよ！ そういえば、まだ名前を聞いてなかったね。"
+            : "まあ、ずぶ濡れじゃないか！ ほら、タオルをお使い。昨夜の嵐で川から流れ着いたんだってね。",
+          "行くあてがないなら、しばらくうちにいな。身元引受人は私が書いておくよ。宿帳に名前を書いておくれ。",
         ],
-        line: "宿帳、ここに名前。保証人の欄は私が書くよ。",
+        line: "宿帳に名前を書いておくれ。行くあてがないなら、私が引き受けるよ。",
         choices: [
-          { id: "open_ledger", label: "宿帳に名前を書く（身元保証: トワ）", preview: "記名するとギルド登録へ進めます（空欄なら「旅人」）" },
+          { id: "open_ledger", label: "宿帳に名前を書く（身元保証: トワ）", preview: "記名すると次の案内へ進めます（空欄なら「旅人」）" },
           { id: "close", label: "少し息を整える" },
         ],
       };
@@ -200,27 +200,27 @@ export function buildNpcDialog(npcId, p1, combat) {
       return {
         speaker: "トワ（宿主）",
         lines: [
-          "あんたを捜しに出て、厨房の灯芯まで濡らしちまった。",
-          "鍋は煮えてるんだけどね、暗くて椀がどこだか。入口の灯芯か、軒下の予備、見てきてくれるかい？",
+          "……ごめんね、嵐の吹き込みで宿のランプが消えちまったんだ。暗いと料理も出せないよ。",
+          "入口の「濡れた灯芯」は中身が乾いてるかもしれないし、軒下にも予備を置いてるよ。どっちか点けてくれるかい？",
         ],
-        line: "鍋は煮えてるんだけどね、椀がどこだか。入口の灯芯か、軒下の予備を見てきてくれるかい？",
+        line: "嵐で宿のランプが消えちまってね。入口の灯芯か、軒下の予備を点けてくれるかい？",
         choices: [
-          { id: "open_wick", label: "濡れた灯芯を調べる（手帳鑑定）" },
+          { id: "open_wick", label: "濡れた灯芯を調べる（手帳で鑑定）" },
           { id: "use_spare", label: "軒下の予備を使う" },
           { id: "close", label: "少し見て回る" },
         ],
       };
     }
     if (p1.rank === "UNREG") {
-      const legacyNote = combat?.questStage === "carry" ? "（引き継いだ水門の用件も、東の橋からそのまま続けられるよ）"
-        : (combat?.questStage === "boss_down" ? "（大苔を退けた記録、ちゃんと残ってるよ）" : "");
+      const legacyNote = combat?.questStage === "carry" ? "（引き継いだ用件も東の橋から続けられるよ）"
+        : (combat?.questStage === "boss_down" ? "（魔物を退けた記録はちゃんと残ってるよ）" : "");
       return {
         speaker: "トワ（宿主）",
         lines: [
-          `${name}、おかげで厨房に灯りが戻ったよ！ ほっとして膝が抜けそう。名前、もう宿帳に書いておいたからね。`,
-          `冷める前に食べな。広場のイサに話せばギルド登録（Fランク）できるよ。紹介状は私から出しとくね。${legacyNote}`,
+          `${name}、ありがとう！ 宿に温かい灯りが戻ったよ。ほら、もう夜も明けてきたね。`,
+          `お礼に 20G を持っておいき。広場のイサに話せば、ギルドで仕事を始められるよ。町の船鐘を取り戻す手伝い、頼まれておくれ。${legacyNote}`,
         ],
-        line: `${name}、もう名前は宿帳に書いといたよ。冷める前に食べな。広場のイサに [E] で話せばギルド登録（Fランク）できるよ。紹介状は出しとくね。${legacyNote}`,
+        line: `${name}、宿に灯りが戻ったよ！ お礼に20G持っておいき。広場のイサに話せばギルド登録できるよ。${legacyNote}`,
         choices: [
           { id: "heal_rest", label: "宿で一息つく（HP全回復）" },
           { id: "close", label: "ありがとう、行ってくる" },
@@ -232,9 +232,11 @@ export function buildNpcDialog(npcId, p1, combat) {
         speaker: "トワ（宿主）",
         lines: [
           `${name}、さっき船鐘の音がここまで響いたよ……！`,
-          "宿の窓と桟橋、これでやっと朝が来たね。帰ってくる場所は、ちゃんと温めておくよ。",
+          bossDefeated
+            ? "旧鉱山の『鐘喰い』まで倒したんだってね。本当にこの町の恩人だよ。いつでも帰っておいで。"
+            : "渡し場に船もお客さんも戻ってきた。やっとリトナに朝が来たね。いつでも休んでいきな。",
         ],
-        line: `${name}、聞いたよ。渡し場まで灯ったって。宿の窓と桟橋、これでやっと朝が来たね。`,
+        line: `${name}、船鐘の音がここまで響いたよ！ やっとリトナに朝が来たね。`,
         choices: [
           { id: "heal_rest", label: "宿で休む（HP全回復）" },
           { id: "close", label: "ただいま" },
@@ -244,10 +246,10 @@ export function buildNpcDialog(npcId, p1, combat) {
     return {
       speaker: "トワ（宿主）",
       lines: [
-        `${name}、宿の灯りは消さないからね。疲れたらいつでも休んでいきな。`,
-        "川岸のオルや鍛冶のガロ、商人のニイもみんな話したがってたよ。顔を出しておいで。",
+        `${name}、疲れたらいつでも宿で休んでいきな。ご飯はいつも温かくしとくよ。`,
+        "船鐘を鳴らすための『鳴り銅』は、川岸のセナか鍛冶屋のガロ、それに浅瀬の漂着箱から見つかるはずだよ。",
       ],
-      line: `${name}、宿の灯りは消さないよ。川岸のオルや鍛冶のガロ、商人のニイにも顔を出しておいで。`,
+      line: `${name}、疲れたらいつでも休んでいきな。鳴り銅のことはセナかガロに聞いておいで。`,
       choices: [
         { id: "heal_rest", label: "宿で休む（HP全回復）" },
         { id: "close", label: "了解" },
@@ -261,12 +263,12 @@ export function buildNpcDialog(npcId, p1, combat) {
         return {
           speaker: "イサ（ギルド書記）",
           lines: [
-            "保証人の欄が空いています。",
-            "宿でトワさんに宿帳を書いてもらうか、この場で控えに記名することもできます。",
+            "ようこそ冒険者ギルドへ。まず宿帳の記名が必要ですね。",
+            "宿でトワさんに書いてもらうか、この場で控えに記名することもできますよ。",
           ],
-          line: "保証人の欄が空いています。宿でトワさんに、またはこの場で記名できます。",
+          line: "まず宿帳の記名が必要です。トワさんに、またはこの場で記名できます。",
           choices: [
-            { id: "open_ledger", label: "この場で宿帳に記名する（トワ保証）", preview: "記名後にそのままFランク登録へ進めます" },
+            { id: "open_ledger", label: "この場で宿帳に記名する（トワ保証）", preview: "記名後にFランク登録へ進めます" },
             { id: "close", label: "宿へ戻る" },
           ],
         };
@@ -275,57 +277,62 @@ export function buildNpcDialog(npcId, p1, combat) {
         return {
           speaker: "イサ（ギルド書記）",
           lines: [
-            "保証は確認しました。ただ、トワさんからの紹介状がまだ届いていません。",
-            "宿の窓が灯ってから、もう一度どうぞ。……急ぎであれば貸与灯芯でも構いません。",
+            "トワさんからのお話は聞いています。先に宿のランプを点けてあげてから、また来てください。",
+            "急ぎなら、こちらの貸与灯芯ですぐに登録を進めることもできます。",
           ],
-          line: "保証は確認しました。紹介状はまだ届いていません。宿の窓が灯ってからどうぞ。",
+          line: "先に宿のランプを点けてあげてください。急ぎなら貸与灯芯でも登録できます。",
           choices: [
             { id: "open_job_select", label: "貸与灯芯で登録を進める（職業を選ぶ）", preview: "宿を点灯し、Fランク登録と職業選択を行います" },
             { id: "close", label: "宿へ戻って灯りをつける" },
           ],
         };
       }
-      const preNote = p1.postFJobs.length > 0 ? `（登録前の実績${p1.postFJobs.length}件も算入されます）` : "";
+      const preNote = p1.postFJobs.length > 0 ? `（先に済ませた${p1.postFJobs.length}件も実績に入ります）` : "";
       return {
         speaker: "イサ（ギルド書記）",
         lines: [
-          `保証人、トワさん。${name}様、登録はＦ。`,
-          `職業欄ですか。今すぐ書いてもいいし、町で技を試してからでも、空けておけます。${preNote}`,
+          `${name}さんですね。今日からFランクの冒険者です！`,
+          `町の依頼はひとつ——昨夜の嵐で奪われた「船鐘」を鳴らすため、『鳴り銅』を渡し場へ届けることです。${preNote}`,
+          "まずは職業を選びましょう。今決めずに「旅人」のまま技を試してから選んでも大丈夫ですよ。",
         ],
-        line: `保証人、トワさん。${name}様、登録はＦ。職業欄ですか。今決めても、試してからでも空けておけます。${preNote}`,
+        line: `${name}さん、今日からFランクです！ 船鐘を直す「鳴り銅」を探して、渡し場へ届けてください。`,
         choices: [
-          { id: "open_job_select", label: "Fランク登録・職業欄を書く（選ぶ／空けておく）", preview: "剣士・術師・狩人から選択、または旅人のまま保留できます" },
+          { id: "open_job_select", label: "Fランク登録・職業を選ぶ（保留も可）", preview: "剣士・術師・狩人から選択、または旅人のまま保留できます" },
           { id: "close", label: "あとで登録する" },
         ],
       };
     }
     if (p1.rank === "F") {
       const count = p1.postFJobs.length;
-      const doneText = count > 0 ? `現在の記録: ${count}/2件（${p1.postFJobs.map(id => JOB_LABELS[id] || id).join("・")}）` : "現在の記録: 0/2件";
+      const doneText = count > 0 ? `現在の実績: ${count}/2件（${p1.postFJobs.map(id => JOB_LABELS[id] || id).join("・")}）` : "現在の実績: 0/2件";
       return {
         speaker: "イサ（ギルド書記）",
         lines: [
-          "ギルドの記録は、目撃された事実だけを記載します。異なる仕事を2件済ませればEランクへ昇格です。",
-          `${doneText}。なお、渡し場の船鐘が戻るかどうかは、ランク昇格とは別の記録です。`,
+          "『鳴り銅』の入手先は3つあります。セナと川岸のスライムを倒す、浅瀬の漂着箱を調べる、鍛冶のガロの鍋を直す——どれでも大丈夫です。",
+          `それと、本物の鐘を抱え込んだ魔物『鐘喰い』が東の奥、旧鉱山に潜んでいます。2件の仕事を済ませればEランク昇格です（${doneText}）。`,
         ],
-        line: `記録は事実だけ記載します。異なる仕事を2件済ませればEランクです。${doneText}。なお、渡し場の船鐘が戻るかどうかは別の記録です。`,
+        line: `鳴り銅は3つの道から手に入ります。本物の鐘を奪った『鐘喰い』は旧鉱山にいます（${doneText}）。`,
         choices: [
           { id: "show_log", label: "手帳の記録を見る" },
           { id: "close", label: "閉じる" },
         ],
       };
     }
-    // E rank — strictly factual! Never asserts unconfirmed kills
-    const factLine = p1.firstCopperOrigin === "battle"
-      ? "訂正は不要。セナとの川岸討伐と別件の2件を確認済みです。"
-      : "訂正。討伐ではなく、拾得・修理等の活動実績としてEランクを認定しています。";
+    // E rank — crisp, warm, accurate!
+    const factLine = bossDefeated
+      ? "旧鉱山の『鐘喰い』討伐も確認済みです。素晴らしい働きでした。"
+      : (reflectorDone
+        ? "ガロさんと反射板で避難路を整えてくれました。町のみんなが感謝しています。"
+        : (p1.firstCopperOrigin === "battle"
+          ? "セナとの川岸討伐をはじめ、2件の仕事をしっかり確認済みです。"
+          : "拾得・修理など確かな実績をもとにEランクへ認定しています。"));
     return {
       speaker: "イサ（ギルド書記）",
       lines: [
-        `${name}様、Eランク待遇（指名・宿の机）が有効です。`,
-        `${factLine} 渡し場: ${p1.pierLit ? "点灯済み" : "未復旧"}。`,
+        `${name}さん、Eランク昇格おめでとうございます！`,
+        `${factLine} 渡し場の船鐘: ${p1.pierLit ? "復旧済み" : "未復旧"}。`,
       ],
-      line: `${name}様、Eランク待遇（指名・宿の机）が有効です。${factLine} 渡し場: ${p1.pierLit ? "点灯済み" : "未復旧"}。`,
+      line: `${name}さん、Eランク認定済みです！ ${factLine}`,
       choices: [
         { id: "show_log", label: "手帳の記録を見る" },
         { id: "close", label: "閉じる" },
@@ -342,15 +349,15 @@ export function buildNpcDialog(npcId, p1, combat) {
       return {
         speaker: "ガロ（鍛冶師）",
         lines: [
-          "あっ、ちょうどいいところに来たね！ ほら、この鍋底、三ミリの穴があるんだ。あと一打で割れちゃうよ。",
-          "支給材で直してくれるなら、お礼に鳴り銅を一片あげるね！ 剣や防具も置いてるから、ついでに見ていく？",
+          "よう、嵐の生き残りだな！ ちょうどいいところに来た。昨夜、避難民に飯を炊いたら大鍋の底に穴が開いちまってな。",
+          "修理を手伝ってくれるなら、昔「船鐘」を鋳造したときの余り銅——『鳴り銅』を一片やるぞ！ 武器や防具も安く置いといたから見ていけ。",
         ],
-        line: "鍋底に三ミリの穴があるね。あと一打で割れちゃうよ。支給材で直してくれるなら、お礼に鳴り銅を一片あげるね！ 受注？ いらないよ、今ここで直しちゃおう。",
+        line: "嵐で割れた鍋を直してくれるなら、船鐘を作った時の余り銅「鳴り銅」を一片やるぞ！",
         choices: [
           { id: "open_gear_shop", label: "武器・防具を買う（剣／弓／外套／靴）", preview: `所持金: ${combat.gold}G / 購入して即装備` },
           { id: "garo_pot_repair", label: "鍋の修理を手伝う（鳴り銅をもらう）", preview: "費用なし・戦わずに鳴り銅を1片受け取れます" },
           ...(p1.innLit && combat?.p2 && !combat.p2.unlockedJobs?.includes("mage") ? [{ id: "try_job_mage", label: "「火球」を試してみる（術師体験）", preview: "1技だけ仮貸与して試射できます（後で就任／保留を選択）" }] : []),
-          ...(canReflector ? [{ id: "craft_reflector", label: "避難路用の反射板を作る（坑道の案内）", preview: "戦わずに坑道のお仕事を解決し、称号「坑道の案内人」を得ます" }] : []),
+          ...(canReflector ? [{ id: "craft_reflector", label: "避難路用の反射板を作る（旧鉱山の別解）", preview: "戦わずに船の航路を誘導し、称号「坑道の案内人」を得ます" }] : []),
           { id: "close", label: "今はやめとく" },
         ],
       };
@@ -359,12 +366,12 @@ export function buildNpcDialog(npcId, p1, combat) {
       return {
         speaker: "ガロ（鍛冶師）",
         lines: [
-          "手持ちの鳴り銅が切れちゃった？ 大丈夫、お金がなくても詰まないようにしてるからね。",
-          "支給材の反復修理をやれば「再生銅」を一片出せるよ。船鐘か鈴用で、店には売れないけどしっかり鳴るよ。",
+          "おお、鳴り銅を売ったか鈴にしたか？ 安心しろ、鐘の分なら余り銅を溶かして「再生銅」を作ってやれる。",
+          "もう一回修理を手伝ってくれ。店じゃ売れないが、船鐘を鳴らすには十分な音が出るぞ！",
         ],
-        line: "手持ちの鳴り銅が切れちゃった？ 大丈夫、お金がなくても詰まないよ。支給材の反復修理をやれば「再生銅」を一片出せるよ。船鐘か鈴用で、店には売れないからね。",
+        line: "鳴り銅が切れたか？ 修理を手伝ってくれれば、船鐘や鈴に使える「再生銅」を出してやるぞ。",
         choices: [
-          { id: "garo_reclaimed", label: "修理をもう一件手伝う（再生銅をもらう）", preview: "船鐘や寄せ鈴に使える再生銅が1片もらえます（お店では売れません）" },
+          { id: "garo_reclaimed", label: "修理をもう一件手伝う（再生銅をもらう）", preview: "船鐘や寄せ鈴に使える再生銅が1片もらえます（転売不可）" },
           { id: "close", label: "あとで来る" },
         ],
       };
@@ -376,7 +383,7 @@ export function buildNpcDialog(npcId, p1, combat) {
       choices.push({
         id: "craft_bell",
         label: "鳴り銅で「寄せ鈴」を作る（[B]集敵）",
-        preview: "消費: 鳴り銅1片 / 効果: [B]で周囲の敵を引き寄せ / 再取得: 別経路またはガロの再生銅",
+        preview: "消費: 鳴り銅1片 / 効果: [B]で周囲の敵を引き寄せ / 船鐘用は再生銅で補えます",
       });
     } else if (bellRescueReady) {
       choices.push({
@@ -388,8 +395,8 @@ export function buildNpcDialog(npcId, p1, combat) {
     if (canReflector) {
       choices.push({
         id: "craft_reflector",
-        label: "避難路用の反射板を作る（坑道の案内）",
-        preview: "戦わずに坑道のお仕事を解決し、称号「坑道の案内人」を得ます",
+        label: "避難路用の反射板を作る（旧鉱山の別解）",
+        preview: "戦わずに船の航路を誘導し、称号「坑道の案内人」を得ます",
       });
     }
     if (p1.innLit && combat?.p2 && !combat.p2.unlockedJobs?.includes("mage")) {
@@ -401,19 +408,16 @@ export function buildNpcDialog(npcId, p1, combat) {
     }
     choices.push({ id: "open_gear_shop", label: "武器・防具を買う（剣／弓／外套／靴）", preview: `所持金: ${combat.gold}G / 購入して即装備` });
     choices.push({ id: "close", label: "道具を見直す" });
-    const line = p1.hasBellRing
-      ? "その寄せ鈴、いい鳴りだね！ 三歩の距離で止めれば群れが寄るよ。あと一打で割れるところで止めたのがいいんだ。"
-      : (p1.firstCopperWitnesses.includes("garo")
-        ? "さっきの鍋、いい仕上がりだったよ！ 鳴り銅を売るか、鈴にするか、オルの船鐘にするかは、きみが決めてね。"
-        : "噂は聞いたよ！ 鳴り銅がいるなら鍋仕事はまだあるから、無理に戦う必要はないよ。");
     return {
       speaker: "ガロ（鍛冶師）",
       lines: p1.hasBellRing
-        ? ["その寄せ鈴、いい鳴りだね！ 三歩の距離で止めれば群れが寄るよ。", "あと一打で割れるところで止めたのがいいんだ。武器や防具もいつでも見せてね。"]
+        ? ["その寄せ鈴、澄んだ音だろ！ 敵の群れに鳴らせば一気に寄ってくるぞ。", "旧鉱山の『鐘喰い』に行くなら、防具も整えていけよ。"]
         : (p1.firstCopperWitnesses.includes("garo")
-          ? ["さっきの鍋、いい仕上がりだったよ！", "鳴り銅を売るか、鈴にするか、オルの船鐘にするかは、きみが決めてね。"]
-          : ["噂は聞いたよ！ いい調子みたいだね。", "鳴り銅がいるなら鍋仕事はまだあるから、無理に戦う必要はないよ。"]),
-      line,
+          ? ["助かったぜ、鍋はバッチリ直った！", "『鳴り銅』はオルの船鐘に渡すのが本命だが、鈴に加工してもいいしニイに売ってもいい。お前が決めな。"]
+          : ["聞いたぞ、いい腕してるな！ 船鐘の銅が必要なら、いつでも鍋直しを手伝いに来いよ。"]),
+      line: p1.hasBellRing
+        ? "その寄せ鈴、いい音だろ！ 防具もいつでも見ていけよ。"
+        : "船鐘の銅が必要なら、いつでも鍋直しを手伝いに来いよ。",
       choices,
     };
   }
@@ -424,7 +428,7 @@ export function buildNpcDialog(npcId, p1, combat) {
       choices.push({
         id: "sell_copper",
         label: "鳴り銅を買い取ってもらう（+40G）",
-        preview: "旅費40Gと、ニイの特別な仕入れ話が聞けるようになります",
+        preview: "旅費40Gを手に入れ、装備を揃えやすくなります",
       });
     }
     if (p1.reclaimedCopper >= 1 && p1.ringCopper === 0) {
@@ -442,15 +446,12 @@ export function buildNpcDialog(npcId, p1, combat) {
         preview: "消費: 50G / 取得: 鳴り銅1片（船鐘・寄せ鈴に使用可）",
       });
     }
-    if (p1.hasBellRing || p1.firstCopperUse === "bell") {
-      // Optional workshop note
-    }
     choices.push({ id: "open_item_shop", label: "道具・装飾を買う（回復薬 8G／銅環）", preview: `所持金: ${combat.gold}G / 回復薬: ${combat.potions || 0}本` });
     if (combat?.p3 && !combat.p3.niiShelfDone) {
       choices.push({
         id: "nii_shelf_apothecary",
         label: "「空いた棚」湿った薬草束を薬棚へ置く",
-        preview: "根の香りがまだ生きている。謝礼に30Gと信頼が得られるはず",
+        preview: "根の香りがまだ生きている。謝礼に30Gもらえるはず",
       });
       choices.push({
         id: "nii_shelf_smith",
@@ -466,22 +467,14 @@ export function buildNpcDialog(npcId, p1, combat) {
       });
     }
     choices.push({ id: "close", label: "見るだけにする" });
-    let line;
-    if (p1.firstCopperUse === "sell") {
-      line = `その銅、売ったおかげで買い付けが進んだよ。次、川の向こうの仕入れ、手伝ってみる？ 買い戻したいなら50Gで取っとくよ。`;
-    } else if (p1.reclaimedCopper >= 1 && p1.ringCopper === 0) {
-      line = "おっ、それはガロの再生銅だね。渡し場と鈴専用だから、うちじゃ買い取れないよ。何に使う？";
-    } else {
-      line = "その銅、売る？ それとも次の客を連れてくる？ 決めるのはあんただよ。勝手に渡す真似はしない。";
-    }
     return {
       speaker: "ニイ（商人）",
       lines: p1.firstCopperUse === "sell"
-        ? ["その銅、売ったおかげで買い付けが進んだよ。", "次、川の向こうの仕入れ、手伝ってみる？ 買い戻したいなら50Gで取っとくよ。"]
+        ? ["おかげで仕入れの目処が立ったよ！ 回復薬は8Gでいつでも売ってるからね。", "もし船鐘用に鳴り銅が欲しくなったら、50Gで買い戻せるように取っとくよ。"]
         : (p1.reclaimedCopper >= 1 && p1.ringCopper === 0
-          ? ["おっ、それはガロの再生銅だね。渡し場と鈴専用だから、うちじゃ買い取れないよ。", "……で、回復薬とか銅環、いるかい？ 旅は準備が九割だよ。"]
-          : ["よう、いい目をしてるね！ 回復薬も装飾も揃えてあるよ。", "その銅、売る？ それとも次の客を連れてくる？ 決めるのはあんただよ。"]),
-      line,
+          ? ["おっ、それはガロの再生銅だね。船鐘専用だからうちじゃ買い取れないよ。", "旅は準備が九割だよ。回復薬とか銅環、見ていくかい？"]
+          : ["いらっしゃい！ 鐘が鳴らないせいで船が止まって困ってたんだ。", "回復薬も揃えてあるよ。もし余りの『鳴り銅』があるなら高値（40G）で買い取るけど……船鐘に使うのもありだね。"]),
+      line: "いらっしゃい！ 回復薬も揃えてあるよ。船鐘が戻って船が来る日を待ってるんだ。",
       choices,
     };
   }
@@ -491,22 +484,22 @@ export function buildNpcDialog(npcId, p1, combat) {
     if (!p1.pierBellHeard && !p1.pierLit) {
       choices.push({
         id: "oru_bell_clue",
-        label: "折れた船鐘を調べる（山からの音に耳を澄ます）",
-        preview: "洪水の夜から鳴らなくなった鐘と、遠くの合図を確かめます",
+        label: "船鐘の話を聞く（うなずく）",
+        preview: "『鐘喰い』に奪われた船鐘の手掛かりを記録します",
       });
     }
     if (!p1.pierLit && p1.ringCopper >= 1) {
       choices.push({
         id: "give_pier_ring",
-        label: "鳴り銅を船鐘に渡す（桟橋に灯りを戻す）",
-        preview: "渡し場に灯りと船便が戻り、第1章の節目を迎えます",
+        label: "鳴り銅を渡し、船鐘を鳴らす！（第1章クライマックス）",
+        preview: "渡し場に灯りと船便が戻り、最初のお客さんが到着します",
       });
     }
     if (!p1.pierLit && p1.reclaimedCopper >= 1) {
       choices.push({
         id: "give_pier_reclaimed",
-        label: "再生銅を船鐘に渡す（桟橋に灯りを戻す）",
-        preview: "渡し場に灯りと船便が戻り、第1章の節目を迎えます",
+        label: "再生銅を渡し、船鐘を鳴らす！（第1章クライマックス）",
+        preview: "渡し場に灯りと船便が戻り、最初のお客さんが到着します",
       });
     }
     if (p1.innLit && combat?.p2 && !combat.p2.unlockedJobs?.includes("hunter")) {
@@ -519,34 +512,55 @@ export function buildNpcDialog(npcId, p1, combat) {
     if (!p1.pierLit && !hasAnyCopper && p1.pierBellHeard) {
       choices.push({
         id: "oru_hint",
-        label: "銅の入手先を聞く",
+        label: "「鳴り銅」の探し方を聞く",
       });
     }
     if (p1.pierLit) {
-      choices.push({ id: "oru_next", label: "対岸の様子を聞く（再訪の誘い）" });
+      choices.push({ id: "oru_next", label: "対岸の様子を聞く（第2章予告）" });
     }
     choices.push({ id: "close", label: "波音だけ聞く" });
-    const line = p1.pierLit
-      ? "……聞こえた。今度は、向こうも。最初のお客さんが着いたね。次は霧の薄い朝に、向こう岸へ案内するよ。"
-      : (!p1.pierBellHeard
-        ? "息、してるな。……おい、こっちだ。舌が折れた鐘だぞ。……今の二つ、どこで鳴った？"
-        : (!p1.innLit
-          ? "まずは宿へ行きな。トワが暗い厨房で待ってる。窓が一つ灯れば、帰る岸が分かる。"
-          : (hasAnyCopper
-            ? "その音、きれいな銅だね。……でも先に売るのも鈴にするのも、きみの自由だよ。船鐘に使うと決めたら渡してね。"
-            : "風の鳴らない夜が続くな。鳴り銅か、ガロの再生銅が一片あれば舌が打てる。……急がなくていい。")));
+
+    let lines;
+    if (p1.pierLit) {
+      lines = bossDefeated
+        ? ["……聞こえたか、あの鐘の音！ 旧鉱山の『鐘喰い』も片付けて、船まで戻ってきたぞ。", "ほら、宿の前に最初のお客さんが着いた。あんたがリトナに朝を連れてきたんだ。"]
+        : ["……聞こえたぞ。今度は対岸からも返事の灯が見えた！", "ほら、宿の前に最初のお客さんが着いた。本当にありがとうな。"];
+    } else if (!p1.pierBellHeard) {
+      lines = [
+        "息、してるな！ ……嵐の川から引き上げた時は肝が冷えたぞ。",
+        "昨夜の嵐に乗じて、旧鉱山の魔物『鐘喰い』が町の船鐘を奪っていっちまった。鐘が鳴らねえと、船が一艘も近づけねえ。",
+        "細かい話はあとだ。赤いひさしの宿でトワが待ってる。まず体を温めてきな。",
+      ];
+    } else if (!p1.innLit) {
+      lines = [
+        "まずは宿のトワのところへ行きな。嵐で灯りが消えて困ってるはずだ。",
+        "宿の窓が灯れば、町にも元気が出る。……頼んだぞ。",
+      ];
+    } else if (hasAnyCopper && bossDefeated) {
+      lines = [
+        "おい……聞いたぞ！ 旧鉱山の『鐘喰い』を叩き伏せてきたんだってな！",
+        "……そいつの鳴り銅をここに。さあ、リトナの船鐘を鳴らしてやろう！",
+      ];
+    } else if (hasAnyCopper && reflectorDone) {
+      lines = [
+        "ガロの反射板で航路まで整えてくれたか……大したもんだ！",
+        "その銅をくれ。これで安全に船を呼べる。さあ、鐘を鳴らそう！",
+      ];
+    } else if (hasAnyCopper) {
+      lines = [
+        "おおっ、いい音が出る銅だな！ こいつがあれば仮の船鐘が鳴らせるぞ。",
+        "旧鉱山の『鐘喰い』を倒してからでも、今すぐ鳴らしてもいい。どうする？",
+      ];
+    } else {
+      lines = [
+        "船鐘が戻らねえと、港はずっと静かなままだ……。",
+        "『鳴り銅』が一片あれば仮の鐘を鳴らせるぞ。セナと川岸へ出るか、浅瀬の漂着箱、鍛冶屋のガロを当たってみな。",
+      ];
+    }
     return {
       speaker: "オル（渡し守）",
-      lines: p1.pierLit
-        ? ["……聞こえた。今度は、向こうも。最初のお客さんが着いたね。", "次は霧の薄い朝に、向こう岸へ案内するよ。……本当に、ありがとう。"]
-        : (!p1.pierBellHeard
-          ? ["息、してるな。……おい、こっちだ。流木に舟をぶつけて、鐘の舌が折れた。", "……待て。山の方から、二つ鳴ったか？ 宿の窓も消えたままだ。"]
-          : (!p1.innLit
-            ? ["まずは宿のトワのところへ行きな。あんたを捜しに出て、火を濡らしちまった。", "窓が一つ灯れば……これなら、帰る岸は分かる。"]
-            : (hasAnyCopper
-              ? ["あっ……その音、きれいな銅だね。風よりずっと澄んでる。", "先に売るのも鈴にするのも、きみの自由だ。船鐘に使うと決めたら渡してな。"]
-              : ["今日も風が鳴らないね。川面ばっかり静かだ……。", "鳴り銅か、ガロの再生銅が一片あれば舌が打てるよ。急がなくていいからね。"]))),
-      line,
+      lines,
+      line: lines[0],
       choices,
     };
   }
@@ -557,12 +571,12 @@ export function buildNpcDialog(npcId, p1, combat) {
       choices.push({
         id: p1.senaFollowing ? "sena_dismiss" : "sena_follow",
         label: p1.senaFollowing ? "セナの同行を解く" : "セナと川岸へ行く（同行ON・共闘）",
-        preview: p1.senaFollowing ? "いつでも呼び戻せます（損失なし）" : "川岸のスライム2体を共闘で倒すと鳴り銅1片（目撃者: セナ）",
+        preview: p1.senaFollowing ? "いつでも呼び戻せます（損失なし）" : "草原のスライム2体を倒して「鳴り銅」を取り返す",
       });
     } else {
       choices.push({
         id: p1.senaFollowing ? "sena_dismiss" : "sena_follow",
-        label: p1.senaFollowing ? "セナの同行を解く" : "セナを呼ぶ（集団狩りの誘い）",
+        label: p1.senaFollowing ? "セナの同行を解く" : "セナを呼ぶ（共闘）",
       });
     }
     if (p1.innLit && combat?.p2 && !combat.p2.unlockedJobs?.includes("swordsman")) {
@@ -574,31 +588,32 @@ export function buildNpcDialog(npcId, p1, combat) {
     }
     choices.push({ id: "close", label: "今は一人でいい" });
 
-    let line;
+    let lines;
     if (p1.settledIds["sena_battle"]) {
-      line = p1.hasBellRing
-        ? "さっきの寄せ鈴、最高だったよ！ 私が前で受け止めるから、次は集団狩りに行こう。"
-        : "川岸、ちゃんと守れたね。鳴り銅の件は私が見てたから、イサにもそのまま話せるよ。";
+      lines = p1.hasBellRing
+        ? ["さっきの寄せ鈴、最高だったよ！ 私が前で止めるから、旧鉱山にも行こうよ。"]
+        : ["ナイス連携！ これで『鳴り銅』が取り返せたね。", "オルの船鐘に渡すもよし、鍛冶のガロに預けてもよし。次は旧鉱山の『鐘喰い』だね！"];
     } else if (p1.firstCopperOrigin && !p1.firstCopperWitnesses.includes("sena")) {
-      // STRICT HEARSAY when Sena did NOT witness it, plus bell reaction if crafted!
       const how = p1.firstCopperOrigin === "salvage" ? "浅瀬で見つけたんだって？" : "ガロの鍋を直したんだって？";
-      const bellExtra = p1.hasBellRing ? " ……しかもその寄せ鈴、いい音だね！ 今度は一緒に集団狩りに行こうよ。" : " 次は一緒に川岸を回ってみない？";
-      line = `へえ、${how} 町で噂になってたよ。私は見てないけど、すごいね。${bellExtra}`;
+      lines = [
+        `へえ、${how} すごいね！`,
+        p1.hasBellRing ? "しかもその寄せ鈴、いい音！ 今度は一緒に戦ってみようよ。" : "私はまだ見てないけど頼りになりそう。川岸へ行くときは声かけてね！",
+      ];
     } else if (p1.senaFollowing) {
-      line = "前に出るよ。川岸のスライムを2体片付ければ、鳴り銅の目撃証言もバッチリ残せる。";
+      lines = [
+        "よし、東の橋から「川縁の草原」へ出よう！",
+        "スライムを2体倒せば、呑み込まれた『鳴り銅』を取り返せるはずだよ。",
+      ];
     } else {
-      line = "川岸のスライム、放っておくと危ないよ。同行が要るなら声をかけて。断っても損はないからね。";
+      lines = [
+        "嵐で流れた船鐘の欠片、『鳴り銅』を草原のスライムが呑み込んじゃってるの！",
+        "私と一緒に行って2体退治すれば取り返せるよ。背中は任せて！",
+      ];
     }
     return {
-      speaker: "セナ（前衛・AI同行）",
-      lines: p1.settledIds["sena_battle"]
-        ? [p1.hasBellRing ? "さっきの寄せ鈴、最高だったよ！" : "川岸、ちゃんと守れたね。", p1.hasBellRing ? "私が前で受け止めるから、次は集団狩りに行こう。" : "鳴り銅の件は私が見てたから、イサにもそのまま話せるよ。"]
-        : (p1.firstCopperOrigin && !p1.firstCopperWitnesses.includes("sena")
-          ? [`へえ、${p1.firstCopperOrigin === "salvage" ? "浅瀬で見つけたんだって？" : "ガロの鍋を直したんだって？"} 町で噂になってたよ。`, p1.hasBellRing ? "しかもその寄せ鈴、いい音だね！ 今度は一緒に集団狩りに行こうよ。" : "私は見てないけど、すごいね。次は一緒に川岸を回ってみない？"]
-          : (p1.senaFollowing
-            ? ["前に出るよ。背中は任せて！", "川岸のスライムを2体片付ければ、鳴り銅の目撃証言もバッチリ残せる。"]
-            : ["川岸のスライム、放っておくと危ないよ。", "同行が要るなら声をかけて。断っても損はないからね。"])),
-      line,
+      speaker: "セナ（前衛・仲間）",
+      lines,
+      line: lines[0],
       choices,
     };
   }

@@ -764,7 +764,7 @@
   <div class="p1-log" id="p1-log"></div>
   <details class="dev-details">
     <summary>開発・保存データ ▸</summary>
-    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v26</strong></div>
+    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v27</strong></div>
     <div class="menu-row"><span>データ</span>
       <div>
         <button id="btn-export">JSON</button>
@@ -787,7 +787,7 @@
   <div class="p1-title-stage">
     <div class="p1-title-kicker">MOSSVALE · 第1章</div>
     <h1 class="p1-title-main">渡し場に灯る朝</h1>
-    <p class="p1-title-hook">洪水の夜、見知らぬ桟橋で目を覚ました。<br />波音の先、暗い窓と折れた船鐘が待っている。</p>
+    <p class="p1-title-hook">嵐の夜、川に呑まれて流れ着いた宿場町リトナ。<br />旧鉱山の魔物に奪われた「船鐘」を取り戻し、朝を呼べ。</p>
     <div class="p1-title-actions">
       <button class="p1-btn-title-go" id="p1-intro-start">はじめる</button>
       <button class="p1-btn-title-skip" id="p1-intro-skip">すぐ歩く</button>
@@ -1030,11 +1030,11 @@ async function switchArea(targetId, fromDir = 'west', opts = {}) {
       if (!opts.keepState) combat.enterArea(targetId, fromDir);
       if (targetId === 'riverside_meadow' && combat.p1 && !combat.p1.meadowTwoKnocks) {
         combat.p1.meadowTwoKnocks = true;
-        setTimeout(() => { try { combat.sfx?.play('echo'); } catch {} }, 400);
-        setTimeout(() => { try { combat.sfx?.play('echo'); } catch {} }, 820);
-        combat.notify('……コン、コン。山の向こうから、また二つ鳴った', 3.8);
-      } else if (targetId === 'mist_forest' && combat.lv < 3) combat.notify('霧杉の森（推奨 Lv.3〜7）— 無理は禁物', 3.2);
-      else if (targetId === 'old_mine' && combat.lv < 5) combat.notify('旧鉱山（推奨 Lv.6〜10）— 強敵に注意', 3.2);
+        setTimeout(() => { try { combat.sfx?.play('bell'); } catch {} }, 380);
+        combat.notify('……キィン。山の奥、旧鉱山の方から低い鐘の音が響いた', 4.0);
+      } else if (targetId === 'mist_forest' && combat.lv < 3) combat.notify('霧杉の森（推奨 Lv.3〜7）— 東の先に旧鉱山がある', 3.4);
+      else if (targetId === 'old_mine') combat.notify('荷捌き場の奥に『鐘喰い』がいる！ 予兆中に溜め突きで妨害しよう', 4.0);
+      try { combat.sfx?.setAmbience(targetId); } catch {}
     }
     portalMustLeave = true;
     portalCooldown = Math.max(portalCooldown, 1.4);
@@ -1146,6 +1146,17 @@ function syncMenuLabels() {
 }
 let activeDialogOpen = false;
 let dialogState = null;
+let _lastPointerX = -999, _lastPointerY = -999;
+let _dialogOpenPointerX = -999, _dialogOpenPointerY = -999, _dialogPointerMoved = false;
+if (typeof addEventListener === 'function') {
+  addEventListener('pointermove', (e) => {
+    _lastPointerX = e.clientX; _lastPointerY = e.clientY;
+    if (activeDialogOpen && !_dialogPointerMoved) {
+      const dx = e.clientX - _dialogOpenPointerX, dy = e.clientY - _dialogOpenPointerY;
+      if (dx * dx + dy * dy > 9) _dialogPointerMoved = true;
+    }
+  }, { passive: true });
+}
 const HI_PORTRAIT_IDS = new Set(['hero', 'towa', 'garo', 'nii', 'isa', 'oru', 'sena']);
 const DIALOG_ROLE_MAP = {
   towa: 'inn', nii: 'shop', isa: 'guild', garo: 'smith', oru: 'ferry', sena: 'companion', hero: 'hero',
@@ -1335,6 +1346,7 @@ function closeDialog() {
   }
   document.getElementById('p1-portrait-frame')?.classList.add('hidden');
   document.body.classList.remove('dialog-open');
+  try { combat?.sfx?.duckAmbience(false); } catch {}
   view?.focus?.({ preventScroll: true });
 }
 const PORTRAIT_DECODED = new Map();
@@ -1408,7 +1420,11 @@ function openDialog(ownerId, dlg) {
   if (!dlg) return;
   clearDialogTimer();
   activeDialogOpen = true;
+  _dialogOpenPointerX = _lastPointerX;
+  _dialogOpenPointerY = _lastPointerY;
+  _dialogPointerMoved = false;
   document.body.classList.add('dialog-open');
+  try { combat?.sfx?.duckAmbience(true); } catch {}
   keys.clear();
   if (combat) {
     combat.buffer = null; combat.charging = false; combat.chargeT = 0; combat.pendingCharge = false;
@@ -1453,7 +1469,7 @@ function openDialog(ownerId, dlg) {
       btn.appendChild(prev);
     }
     btn.addEventListener('pointerenter', () => {
-      if (btn.disabled || !dialogState?.choicesReady || window.__PIXEL_RPG_INPUT_MODE__ === 'gamepad') return;
+      if (btn.disabled || !dialogState?.choicesReady || !_dialogPointerMoved || window.__PIXEL_RPG_INPUT_MODE__ === 'gamepad') return;
       const enabled = Array.from(document.querySelectorAll('#p1-choices .p1-choice-btn')).filter(b => !b.disabled);
       const ei = enabled.indexOf(btn);
       if (ei >= 0) { dialogState.focusIdx = ei; updateDialogFocusVisual(); }
@@ -1484,9 +1500,9 @@ let jobSelectOpen = false;
 let jobSelectFocusIdx = 0;
 
 const PROLOGUE_BEATS = [
-  '雨が叩く停電の夜、うちの窓が一つずつ消えた。',
-  '見上げた川向こうの闇に——\n同じ並びで、知らない灯が浮かんだ。',
-  '……気づけば、冷たい波音と木板の上だった。',
+  '嵐の停電の夜、川辺の道を歩いていて——\n足を踏み外し、濁流に呑まれた。',
+  '次に聞こえたのは、見知らぬ港の波音と、\n誰かの必死な呼び声だった。',
+  'そこは川と森に囲まれた宿場町、リトナ。\n昨夜の嵐で「船鐘」が奪われ、船が止まっていた。',
 ];
 function renderPrologueBeat() {
   if (prologueTimer) { clearTimeout(prologueTimer); prologueTimer = null; }
@@ -1546,23 +1562,22 @@ function finishPrologueToPier() {
     S.x = ix; S.y = iy;
   }
   openingPanActive = true;
-  // Trigger distant 2-knock mountain echo cue + auto-open Oru first-contact scene!
+  // Trigger distant harbor bell resonance + auto-open Oru first-contact scene!
   setTimeout(() => {
-    try { combat?.sfx?.play('echo'); } catch {}
-    setTimeout(() => { try { combat?.sfx?.play('echo'); } catch {} }, 420);
-  }, 550);
+    try { combat?.sfx?.setAmbience('litna_town'); combat?.sfx?.play('bell'); } catch {}
+  }, 450);
   setTimeout(() => {
     openingPanActive = false;
     if (!combat?.p1 || combat.p1.pierBellHeard || activeDialogOpen) return;
     openDialog('oru', {
       speaker: 'オル（渡し守）',
       lines: [
-        '……っ、息してるな！ よかった、冷たくなってたから焦ったぞ。',
-        '流木に舟をぶつけて、船鐘の舌が折れた。……ほら、耳を澄ませてみろ。山の方から「コン、コン」って二つ鳴ったか？',
-        'トワもずぶ濡れで捜し回ってたぞ。ほら、あの赤いひさしの宿だ。顔を見せてきてくれ。',
+        '……っ、息してるな！ 嵐の川から引き上げた時は肝が冷えたぞ。',
+        '昨夜の嵐に乗じて、旧鉱山の魔物『鐘喰い』が町の船鐘を奪っていっちまった。鐘が鳴らねえと、船が一艘も近づけねえ。',
+        '細かい話はあとだ。赤いひさしの宿でトワが待ってる。まず体を温めてきな！',
       ],
       choices: [
-        { id: 'oru_bell_clue', label: 'うなずいて、宿のトワに会いに行く', preview: '船鐘と「二打」の手掛かりを手帳に記録します' },
+        { id: 'oru_bell_clue', label: 'うなずいて、宿のトワに会いに行く', preview: '奪われた船鐘の手掛かりを手帳に記録します' },
         { id: 'close', label: '少し辺りを見てから行く' },
       ],
     });
@@ -1623,13 +1638,18 @@ function mkPips(lbl, n) {
   for (let i = 1; i <= 3; i++) dots += `<i class="job-pip${i <= n ? ' on' : ''}"></i>`;
   return `<span class="job-pips-row">${lbl} ${dots}</span>`;
 }
+function getJobFocusableButtons() {
+  const cards = Array.from(document.querySelectorAll('#job-grid .job-card:not(:disabled)'));
+  const skipBtn = document.getElementById('job-skip-btn');
+  return skipBtn ? [...cards, skipBtn] : cards;
+}
 function updateJobCardFocus() {
-  const btns = Array.from(document.querySelectorAll('#job-grid .job-card:not(:disabled)'));
+  const btns = getJobFocusableButtons();
   btns.forEach((b, i) => b.classList.toggle('is-pad-focus', i === jobSelectFocusIdx));
   if (btns[jobSelectFocusIdx]) btns[jobSelectFocusIdx].focus({ preventScroll: true });
 }
 function moveJobSelectFocus(delta) {
-  const btns = Array.from(document.querySelectorAll('#job-grid .job-card:not(:disabled)'));
+  const btns = getJobFocusableButtons();
   if (!btns.length) return;
   jobSelectFocusIdx = (jobSelectFocusIdx + delta + btns.length) % btns.length;
   updateJobCardFocus();
@@ -1665,7 +1685,9 @@ function openJobSelectModal() {
     }
     grid.appendChild(btn);
   }
-  jobSelectFocusIdx = 0;
+  // Safe default focus on 「まだ空けておく（旅人）」 so Enter spam from Isa never accidentally locks a job!
+  const allBtns = getJobFocusableButtons();
+  jobSelectFocusIdx = Math.max(0, allBtns.length - 1);
   document.getElementById('job-select-modal')?.classList.add('open');
   setTimeout(updateJobCardFocus, 40);
 }
@@ -2401,7 +2423,13 @@ document.getElementById('btn-pop').onclick = (e) => {
   if (!combat) return; combat.showPopups = !combat.showPopups;
   e.target.textContent = combat.showPopups ? '数値ON' : '数値OFF'; e.target.setAttribute('aria-pressed', combat.showPopups);
 };
-document.getElementById('btn-mute').onclick = (e) => { if (!combat) return; combat.sfx.muted = !combat.sfx.muted; e.target.textContent = combat.sfx.muted ? '音OFF' : '音ON'; };
+document.getElementById('btn-mute').onclick = (e) => {
+  if (!combat) return;
+  const nextMuted = !combat.sfx.muted;
+  combat.sfx.setMuted(nextMuted);
+  if (!nextMuted) { try { combat.sfx.setAmbience(combat.areaId); } catch {} }
+  e.target.textContent = nextMuted ? '音OFF' : '音ON';
+};
 const ZOOM_PRESETS = [0, 1.5, 1, 2];
 const ZOOM_LABELS = ['自動', '精細', '全体', '拡大'];
 let zoomPresetIdx = 0;
@@ -2464,6 +2492,27 @@ async function boot() {
   combat.onDawnShift = runDawnSequence;
   combat.onLedgerOpen = openLedgerModal;
   combat.onJobSelectOpen = openJobSelectModal;
+  combat.onChapter1Finale = () => {
+    // Gently pan camera to frame the arriving First Guest right after the harbor bell tolls!
+    if (!walker) return;
+    setTimeout(() => {
+      if (!isTownArea(combat?.areaId)) return;
+      const [gx, gy] = walker.px([2.4, -11.4, -0.9]);
+      S.x = gx; S.y = gy;
+    }, 350);
+    setTimeout(() => {
+      if (!isTownArea(combat?.areaId) || activeDialogOpen) return;
+      openDialog('first_guest', {
+        speaker: '最初の客（旅の娘）',
+        lines: [
+          '……あの、遠くまで鐘の音が聞こえて、舟が出たんです。',
+          '今夜、一人……泊まれますか？',
+        ],
+        choices: [{ id: 'close', label: '「ええ、温かい宿ですよ」（第1章 完）' }],
+      });
+    }, 1500);
+  };
+  try { addEventListener('pointerdown', () => { try { combat?.sfx?.setAmbience(combat.areaId); } catch {} }, { once: true }); } catch {}
   combat.onDefeatToTown = () => { switchArea('litna_town', 'west', { keepState: true }).then(() => { combat.areaId = 'litna_town'; const sp = AREAS.litna_town.spawn; const c = walker.ground.cell(sp, 0.9); if (c >= 0) walker.p = walker.ground.pos(c); [S.x, S.y] = walker.px(walker.p); combat.spawnAreaEnemies(); syncMenuLabels(); combat.saveNow(); }); };
   await Promise.all([combat.loadSprites(), loadAvatarRoster()]);
   const savedAvIdx = combat.avatarId ? JOBS.findIndex(j => j.id === combat.avatarId) : -1;
@@ -3182,8 +3231,8 @@ addEventListener('keydown', (e) => {
     if (e.code === 'ArrowRight' || e.code === 'KeyD' || e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); moveJobSelectFocus(1); return; }
     if (e.code === 'Enter' || e.code === 'Space') {
       e.preventDefault();
-      if (e.repeat || performance.now() - jobSelectOpenedAt < 350) return;
-      document.querySelectorAll('#job-grid .job-card:not(:disabled)')[jobSelectFocusIdx]?.click();
+      if (e.repeat || performance.now() - jobSelectOpenedAt < 450) return;
+      getJobFocusableButtons()[jobSelectFocusIdx]?.click();
       return;
     }
     return;
