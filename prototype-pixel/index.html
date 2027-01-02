@@ -275,9 +275,9 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=p1v5';
-import { CharacterRoster } from './character-composer.js?v=p1v5';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=p1v5';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=av2';
+import { CharacterRoster } from './character-composer.js?v=av2';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=av2';
 
 const view = document.getElementById('view');
 const out = view.getContext('2d');
@@ -363,7 +363,7 @@ let JOBS = [
 ];
 async function loadAvatarRoster() {
   try {
-    const r = await fetch('./avatars.json?v=p1v5');
+    const r = await fetch('./avatars.json?v=av2');
     if (r.ok) {
       const list = await r.json();
       if (Array.isArray(list) && list.length) {
@@ -394,7 +394,8 @@ async function setJob(idx) {
   }
   const { w, s, actBmps, seqBmps } = jobCache.get(jb.id);
   combat.swapBaseSheets(w, s);
-  if (jb.actions) combat.actionSprites = { ...combat.actionSprites, ...actBmps };
+  // Reset actionSprites cleanly so previous avatar's dodge/victory pose never leaks onto another job!
+  combat.actionSprites = { sit: combat.actionSprites.sit, ...actBmps };
   combat.seqSprites = seqBmps || {};
   combat.notify(`姿: ${jb.name}`);
   syncMenuLabels();

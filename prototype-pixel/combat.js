@@ -1513,8 +1513,8 @@ export class PixelCombat {
         this.blitClipped(g, Math.round(u) - 32, Math.round(v) - 58, this.w.p, 58, mood, 0.14, 64, false);
         drawnSeq = true;
       }
-      // Fallback for Courier / Knight jobs
-      const actSpr = !drawnSeq && this.action && this.action.kind !== "dodge" ? this.actionSprites[this.action.kind] : null;
+      // Fallback for single-pose avatars (Wolf Archer / Cat Mage / Rabbit Support / Courier / Knight)
+      const actSpr = !drawnSeq && this.action ? this.actionSprites[this.action.kind] : (!drawnSeq && this.victoryT > 0 ? this.actionSprites.victory : null);
       const sitSpr = !drawnSeq && this.w.seat ? this.actionSprites.sit : null;
       if (actSpr && !this.baseWalkSheet.__isKnight) {
         const flip = (this.w.dir >= 5 && this.w.dir <= 7);
