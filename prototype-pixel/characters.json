@@ -14,7 +14,7 @@
     "role": "innkeeper",
     "poseSet": "studio64_idle2",
     "sheet": "./chars/npc_towa.png",
-    "spawn": [ -10.819, -8.980, 0.0 ],
+    "spawn": [ -6.2, -1.6, 0.0 ],
     "line": "宿の灯りが消えて困ってるんだ。"
   },
   {
@@ -23,7 +23,7 @@
     "role": "blacksmith",
     "poseSet": "studio64_idle2",
     "sheet": "./chars/npc_garo.png",
-    "spawn": [ 9.051, 10.465, 0.0 ],
+    "spawn": [ 13.8, 1.8, 0.0 ],
     "line": "あと一打で割れる。そこで止めたのがいい。"
   },
   {
@@ -32,7 +32,7 @@
     "role": "merchant",
     "poseSet": "studio64_idle2",
     "sheet": "./chars/npc_nii.png",
-    "spawn": [ 8.768, 0.0, 0.0 ],
+    "spawn": [ 8.6, -3.2, 0.0 ],
     "line": "その銅、売る？ それとも次の客を連れてくる？"
   },
   {
@@ -41,7 +41,7 @@
     "role": "guild_clerk",
     "poseSet": "studio64_idle2",
     "sheet": "./chars/npc_isa.png",
-    "spawn": [ 3.606, 5.303, 0.0 ],
+    "spawn": [ 3.4, 1.8, 1.0 ],
     "line": "記録は事実だけ書きます。"
   },
   {
@@ -50,7 +50,7 @@
     "role": "ferryman",
     "poseSet": "studio64_idle2",
     "sheet": "./chars/npc_oru.png",
-    "spawn": [ 12.587, -0.707, 0.0 ],
+    "spawn": [ -0.2, -11.4, -0.9 ],
     "line": "船鐘が鳴れば、対岸にも届く。"
   },
   {
@@ -59,7 +59,7 @@
     "role": "companion",
     "poseSet": "studio64_idle2",
     "sheet": "./chars/npc_sena.png",
-    "spawn": [ 14.849, 6.364, 0.0 ],
+    "spawn": [ 12.0, -8.8, -0.9 ],
     "line": "前に出るよ。後ろの草むら、気をつけて。"
   }
 ]

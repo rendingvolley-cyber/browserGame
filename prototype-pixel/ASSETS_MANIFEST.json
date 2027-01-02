@@ -36,6 +36,14 @@
       "submissionAllowed": false
     },
     {
+      "assetId": "litna_living_pack_v1",
+      "paths": ["litna_town_v3/living_props/*.png"],
+      "generator": "Muse (mossvale_litna_living_pack_v1.zip, Drive 11tN9eoNVhIR8qBPcUT1_FO198NstpYbA, SHA256 5b957b19...)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
       "assetId": "fox_ice_swordsman",
       "paths": ["chars/fox_*.png"],
       "generator": "Muse (mossvale_fox_hero_v1.zip / mossvale_fox_motion_pack_v2.zip)",

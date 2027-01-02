@@ -5,14 +5,14 @@
 export const PRE_P1_BACKUP_KEY = "mossvale.pixel.slice.save.pre_p1_backup";
 
 export const P1_PROPS = [
-  { id: "wick", name: "濡れた灯芯", pos: [-8.415, -9.546, 0.0] },
-  { id: "spare_wick", name: "軒下の予備", pos: [-13.647, -12.374, 0.0] },
-  { id: "drift_crate", name: "浅瀬の漂着箱", pos: [14.60, 3.80, 0.0] },
-  { id: "guild_board", name: "ギルド掲示板", pos: [2.121, 3.253, 0.0] },
+  { id: "wick", name: "濡れた灯芯", pos: [-6.4, -4.2, 0.0] },
+  { id: "spare_wick", name: "軒下の予備", pos: [-9.2, -1.6, 0.0] },
+  { id: "drift_crate", name: "浅瀬の漂着箱", pos: [14.8, -9.2, -0.9] },
+  { id: "guild_board", name: "ギルド掲示板", pos: [0.6, 1.4, 1.0] },
 ];
 
-export const P1_PIER_BELL_POS = [15.061, 0.071, 0.0];
-export const P1_PIER_GUEST_POS = [13.294, -1.131, 0.0];
+export const P1_PIER_BELL_POS = [3.6, -12.2, -0.9];
+export const P1_PIER_GUEST_POS = [-7.8, -2.0, 0.0];
 
 export const P1_SLIME_TARGET_KILLS = 2;
 
@@ -558,18 +558,16 @@ export function paintInnAndPierOverlay(g, w, t, p1, mood) {
     g.fill();
   };
 
-  // Exact litna_town Inn facade + side-wall window polygons measured from litna_inn_grid.png (1600x720)
+  // Exact litna_town_v3 Inn facade + side-wall window polygons measured from v3_inn_grid.png (1440x810)
   const windows = [
-    [[252, 160], [271, 169], [271, 198], [252, 189]], // front upper-left
-    [[306, 187], [325, 196], [325, 224], [306, 215]], // front upper-right
-    [[318, 254], [337, 263], [337, 290], [318, 281]], // front lower-right kitchen
-    [[366, 206], [386, 197], [386, 222], [366, 231]], // side upper-left
-    [[406, 188], [425, 179], [425, 202], [406, 211]], // side upper-right
-    [[369, 255], [388, 246], [388, 276], [369, 285]], // side lower-left
-    [[406, 236], [426, 227], [426, 258], [406, 267]], // side lower-right
+    [[502, 192], [521, 201], [521, 226], [502, 217]], // front upper-left
+    [[544, 183], [557, 190], [557, 209], [544, 202]], // attic arched window
+    [[572, 227], [592, 237], [592, 261], [572, 251]], // front upper-right
+    [[580, 293], [599, 303], [599, 330], [580, 320]], // front lower-right kitchen
+    [[644, 247], [663, 239], [663, 257], [644, 265]], // side upper-left
   ];
-  const doorGlass = [[273, 218], [297, 229], [297, 272], [273, 261]];
-  const wallLamp = [271, 248];
+  const doorGlass = [[532, 264], [552, 274], [552, 315], [532, 305]];
+  const wallLamp = [526, 273];
 
   g.save();
   if (!p1.innLit) {

@@ -1,0 +1,227 @@
+{
+ "version": "1.0",
+ "id": "litna_town_v3",
+ "name": "Litna Town",
+ "width": 1440,
+ "height": 810,
+ "orthoPxPerM": 32.0,
+ "master": "../still_morning.webp",
+ "spawn": {
+  "x": -7.0,
+  "y": -9.2,
+  "z": -0.9,
+  "u": 342.12,
+  "v": 460.47,
+  "floor": 0,
+  "dirIdx": 3
+ },
+ "camera": {
+  "type": "ORTHO_2_1_ISOMETRIC",
+  "unit_m_per_px": 0.03125,
+  "ortho_px_per_m": 32.0,
+  "target": [
+   0.0,
+   0.5,
+   0.0
+  ],
+  "cam_pos": [
+   33.6805,
+   -33.1805,
+   27.5
+  ],
+  "sx": [
+   0.7071067811865476,
+   0.7071067811865476,
+   0.0
+  ],
+  "up": [
+   -0.3535533905932738,
+   0.3535533905932738,
+   0.8660254037844386
+  ],
+  "actorDBias": 0.14
+ },
+ "nav": {
+  "file": "nav.bin",
+  "compression": "zlib",
+  "dtype": "uint16_le",
+  "layout": "planar_layers_y_x",
+  "gw": 481,
+  "gh": 292,
+  "layers": 1,
+  "cellM": 0.1,
+  "xMin": -20.0,
+  "yMin": -13.1,
+  "blockedValue": 0,
+  "zOffsetM": 40.0,
+  "zScale": 100.0,
+  "maxStepDeltaM": 0.36
+ },
+ "depth": {
+  "file": "depth.bin",
+  "compression": "zlib",
+  "width": 1440,
+  "height": 810,
+  "layout": "planar_uint16le_depth_then_uint8_type",
+  "depthByteOffset": 0,
+  "typeByteOffset": 2332800,
+  "depthOffset": 64.0,
+  "depthScale": 100.0
+ },
+ "sitAnchors": [
+  {
+   "id": "chair_1",
+   "label": "Chair",
+   "kind": "chair",
+   "x": -10.06,
+   "y": -1.62,
+   "z": 0.0,
+   "seat_z": 0.45,
+   "u": 444.31,
+   "v": 315.15,
+   "cushion_u": 444.31,
+   "cushion_v": 302.68,
+   "floor": 0,
+   "look": 180,
+   "dirIdx": 5,
+   "approach_x": -9.5,
+   "approach_y": -1.6,
+   "approach_u": 457.52,
+   "approach_v": 320.42
+  },
+  {
+   "id": "bench_1",
+   "label": "Bench",
+   "kind": "bench",
+   "x": 0.51,
+   "y": 0.16,
+   "z": 1.0,
+   "seat_z": 1.47,
+   "u": 723.76,
+   "v": 386.88,
+   "cushion_u": 723.76,
+   "cushion_v": 373.86,
+   "floor": 0,
+   "look": 0,
+   "dirIdx": 1,
+   "approach_x": 1.0,
+   "approach_y": 0.2,
+   "approach_u": 735.84,
+   "approach_v": 391.14
+  },
+  {
+   "near": -0.11,
+   "id": "bench_2",
+   "label": "Bench",
+   "kind": "bench",
+   "x": 0.51,
+   "y": 1.0,
+   "z": 1.0,
+   "seat_z": 1.47,
+   "u": 742.76,
+   "v": 377.38,
+   "cushion_u": 742.76,
+   "cushion_v": 364.35,
+   "floor": 0,
+   "look": 0,
+   "dirIdx": 1,
+   "approach_x": 1.0,
+   "approach_y": 1.0,
+   "approach_u": 753.94,
+   "approach_v": 382.09
+  },
+  {
+   "near": 9.49,
+   "id": "bench_3",
+   "label": "Bench",
+   "kind": "bench",
+   "x": 4.18,
+   "y": -8.88,
+   "z": -0.9,
+   "seat_z": -0.43,
+   "u": 602.25,
+   "v": 583.38,
+   "cushion_u": 602.25,
+   "cushion_v": 570.35,
+   "floor": 0,
+   "look": 270,
+   "dirIdx": 7,
+   "approach_x": 4.2,
+   "approach_y": -9.5,
+   "approach_u": 588.76,
+   "approach_v": 590.58
+  },
+  {
+   "near": 10.23,
+   "id": "bench_4",
+   "label": "Bench",
+   "kind": "bench",
+   "x": 5.02,
+   "y": -8.88,
+   "z": -0.9,
+   "seat_z": -0.43,
+   "u": 621.25,
+   "v": 592.88,
+   "cushion_u": 621.25,
+   "cushion_v": 579.86,
+   "floor": 0,
+   "look": 270,
+   "dirIdx": 7,
+   "approach_x": 4.7,
+   "approach_y": -9.4,
+   "approach_u": 602.34,
+   "approach_v": 595.11
+  }
+ ],
+ "interacts": [],
+ "places": {
+  "inn_front": [
+   -7.0,
+   -1.4,
+   0.0
+  ],
+  "guild_court": [
+   2.5,
+   1.6,
+   1.0
+  ],
+  "east_stairs": [
+   9.5,
+   1.0,
+   0.0
+  ],
+  "workshop": [
+   12.5,
+   1.0,
+   0.0
+  ],
+  "market": [
+   8.8,
+   -3.8,
+   0.0
+  ],
+  "pier": [
+   0.5,
+   -11.5,
+   -0.9
+  ],
+  "bridge": [
+   19.5,
+   1.0,
+   0.42
+  ]
+ },
+ "links": [],
+ "light": {
+  "file": "light.bin",
+  "compression": "zlib",
+  "cell": 16,
+  "w": 90,
+  "h": 51,
+  "moods": [
+   "morning",
+   "sunset",
+   "night"
+  ]
+ }
+}

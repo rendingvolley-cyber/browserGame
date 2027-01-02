@@ -1,5 +1,5 @@
-"""Walk metadata for Litna Town (リトナ宿場)."""
+"""Walk metadata for Litna Town v2 (true isometric diorama)."""
 NAME = 'Litna Town'
-SPAWN = (-8.3439, -11.7380, 0.0)  # ms(-14.2, 2.4)
-FACE = 2  # facing east-north toward Towa & Inn
+SPAWN = (-1.9, -6.8, 0.0)
+FACE = 3
 NAMES = {}

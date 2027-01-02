@@ -12,8 +12,9 @@ export const SAVE_SCHEMA = 2;
 
 export const AREAS = {
   litna_town: {
-    id: "litna_town", name: "リトナ宿場", mood: "morning", seamless: true,
-    spawn: [-8.344, -11.738, 0.0], portalEast: [17.324, 14.496, 0.0], portalWest: null,
+    id: "litna_town", name: "リトナ宿場町", mood: "morning", seamless: true,
+    sceneId: "litna_town_v3",
+    spawn: [-7.0, -9.2, -0.9], portalEast: [19.5, 1.0, 0.42], portalWest: null,
     enemies: [],
   },
   riverside_meadow: {
@@ -350,10 +351,10 @@ export class PixelCombat {
     if (p1 && (this.areaId === "litna_town" || this.areaId === "mossvale_valley")) {
       if (p1.markerCleared) return null; // Clear guidance markers after first choice!
       if (this.areaId === "litna_town") {
-        if (!p1.innLit) return { pos: [-8.415, -9.546, 0.0], label: "灯芯" };
-        if (p1.rank === "UNREG") return { pos: [3.606, 5.303, 0.0], label: "イサ" };
-        if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return { pos: [12.940, 0.495, 0.0], label: "オル・ニイ" };
-        return { pos: [14.849, 6.364, 0.0], label: "セナ・橋" };
+        if (!p1.innLit) return { pos: [-6.4, -4.2, 0.0], label: "灯芯" };
+        if (p1.rank === "UNREG") return { pos: [3.4, 1.8, 1.0], label: "イサ" };
+        if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return { pos: [-0.2, -11.4, -0.9], label: "オル・ニイ" };
+        return { pos: [19.5, 1.0, 0.42], label: "東橋・草原" };
       }
       if (!p1.innLit) return { pos: [-0.55, -5.25, 0.03], label: "灯芯" };
       if (p1.rank === "UNREG") return { pos: [-0.65, -8.55, 0.0], label: "イサ" };
@@ -905,7 +906,7 @@ export class PixelCombat {
   buildSnapshot() {
     this.revision++;
     const core = {
-      schemaVersion: SAVE_SCHEMA, mapRev: 4, revision: this.revision,
+      schemaVersion: SAVE_SCHEMA, mapRev: 5, revision: this.revision,
       savedAt: new Date().toISOString(),
       avatarId: this.avatarId || null,
       areaId: this.areaId, questStage: this.questStage, route: this.route,
@@ -985,7 +986,7 @@ export class PixelCombat {
   applySnapshot(s) {
     // Seamless v1 -> v2 migration + auto-migrate old maps (incl. mossvale_valley) safely into new canonical litna_town!
     this.revision = s.revision || 0;
-    const isLegacyRoom = s.areaId === "heron_mill" || s.areaId === "canal_ridge" || s.areaId === "sluice_gate" || s.areaId === "mossvale_valley" || s.mapRev !== 4;
+    const isLegacyRoom = s.areaId === "heron_mill" || s.areaId === "canal_ridge" || s.areaId === "sluice_gate" || s.areaId === "mossvale_valley" || s.mapRev !== 5;
     this.areaId = AREAS[s.areaId] && !isLegacyRoom ? s.areaId : "litna_town";
     this.questStage = s.questStage || "intro";
     this.route = s.route === "ridge" ? "ridge" : "canal";

@@ -116,6 +116,9 @@ export class CharacterRoster {
     const out = [];
     const { width: W, height: H } = this.w.meta;
     for (const n of this.npcs) {
+      // Astra v3 rule: show ONLY Towa until the player lights the Inn / starts exploring!
+      const p1Init = window.__PIXEL_RPG_P1__;
+      if (p1Init && !p1Init.innLit && !p1Init.named && n.id !== "towa") continue;
       const near = (n.p[0] - n.p[1]) * Math.SQRT1_2 + 0.05;
       out.push([near, (g) => {
         const [u, v] = this.w.px(n.p);
@@ -189,7 +192,7 @@ export class CharacterRoster {
     // Arriving traveler on the wooden jetty once pierLit === true!
     const p1State = window.__PIXEL_RPG_P1__;
     if (p1State?.pierLit && this.pierGuestBmp) {
-      const gp = [13.294, -1.131, 0.0];
+      const gp = [-7.8, -2.0, 0.0];
       const near = (gp[0] - gp[1]) * Math.SQRT1_2 + 0.05;
       out.push([near, (g) => {
         const [u, v] = this.w.px(gp);
