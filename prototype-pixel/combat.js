@@ -2107,7 +2107,7 @@ export class PixelCombat {
           g.font = "bold 9px sans-serif";
           const tw = Math.ceil(g.measureText(label).width);
           const pw = Math.max(64, tw + 34);
-          const ph = sub ? 21 : 14;
+          const ph = sub ? 24 : 14;
           const lx = Math.round(bx - pw / 2);
           const ly = Math.round(by - ph / 2);
 
@@ -2128,7 +2128,7 @@ export class PixelCombat {
             g.fillRect(lx + 2, ly + ph - 2, pw - 4, 1);
           }
           // Tiny compass diamond emblem on left
-          const cy = Math.round(ly + (sub ? 7 : ph / 2));
+          const cy = Math.round(ly + (sub ? 8 : ph / 2));
           const dx = lx + 8;
           g.fillStyle = isEast ? "#23766b" : "#b86b24";
           g.fillRect(dx, cy - 3, 1, 7);
@@ -2163,7 +2163,7 @@ export class PixelCombat {
             g.font = "bold 7px sans-serif";
             g.textAlign = "center";
             g.fillStyle = isEast ? "#1d6e62" : "#8f5420";
-            g.fillText(sub, Math.round(lx + pw / 2 + 2), Math.round(ly + 15.5));
+            g.fillText(sub, Math.round(lx + pw / 2 + 2), Math.round(ly + 17));
           }
           g.restore();
         }

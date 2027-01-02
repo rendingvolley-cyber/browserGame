@@ -9,9 +9,9 @@
  "spawn": {
   "x": -1.8,
   "y": -9.0,
-  "z": 0.02,
+  "z": 0.08,
   "u": 464.31,
-  "v": 491.45,
+  "v": 490.04,
   "floor": 0,
   "dirIdx": 3
  },
@@ -47,7 +47,7 @@
   "dtype": "uint16_le",
   "layout": "planar_layers_y_x",
   "gw": 329,
-  "gh": 228,
+  "gh": 233,
   "layers": 1,
   "cellM": 0.1,
   "xMin": -14.3,
