@@ -83,11 +83,11 @@ export class CharacterRoster {
         tg.putImageData(im, 0, 0);
         finalBmp = tc;
       }
-      const c = walker.ground.cell(d.spawn, 0.85);
+      const c = walker.ground.cell(d.spawn, 0.9);
       const p = c >= 0 ? walker.ground.pos(c) : d.spawn;
       roster.npcs.push({
         id: d.id, name: d.name, role: d.role, line: d.line || "",
-        bmp: finalBmp, homeP: [...p], p: [...p], phase: roster.npcs.length * 1.9,
+        bmp: finalBmp, rawSpawn: [...d.spawn], homeP: [...p], p: [...p], phase: roster.npcs.length * 1.9,
       });
     }
     // Unique arriving traveler/guest sprite (npc_first_guest.png — NO recolor!) shown on the jetty once pierLit === true
@@ -98,6 +98,18 @@ export class CharacterRoster {
       }
     } catch {}
     return roster;
+  }
+
+  resnap(walker) {
+    this.w = walker;
+    if (!walker?.ground) return;
+    for (const n of this.npcs) {
+      if (!n.rawSpawn) continue;
+      const c = walker.ground.cell(n.rawSpawn, 1.0);
+      const p = c >= 0 ? walker.ground.pos(c) : n.rawSpawn;
+      n.homeP = [...p];
+      n.p = [...p];
+    }
   }
 
   step(dt) { this.t += dt; }
@@ -147,45 +159,58 @@ export class CharacterRoster {
           if (!a[k + 3]) continue;
           const q = X + x, r = Y + y;
           const d = q >= 0 && r >= 0 && q < W && r < H ? this.w.depth[r * W + q] : 0;
-          if (d && d / 100 - 64 > own + (58 - y) * 0.5 / (32 * S34) + 0.14) a[k + 3] = 0;
+          if (d && d / 100 - 64 > own + (58 - y) * 0.5 / (32 * S34) + 0.26) a[k + 3] = 0;
           a[k] = Math.min(255, a[k] * r1); a[k + 1] = Math.min(255, a[k + 1] * g1); a[k + 2] = Math.min(255, a[k + 2] * b1);
         }
         this.sg.putImageData(im, 0, 0);
         g.drawImage(this.sc, X, Y);
-        // P1 contextual quest markers (hidden once p1.markerCleared is true!)
+        // Always-clear JRPG quest & shop overhead markers (never disappear silently after markerCleared!)
         const p1 = window.__PIXEL_RPG_P1__;
-        const showMarker = p1 && !p1.markerCleared;
-        let marker = null, mCol = "#ffe25a";
-        if (showMarker) {
-          if (n.id === "towa" && !p1.innLit) { marker = "!"; mCol = "#ffe25a"; }
-          else if (n.id === "isa" && p1.innLit && p1.rank === "UNREG") { marker = "!"; mCol = "#78d8ff"; }
-          else if (n.id === "oru" && p1.rank === "F" && !p1.pierLit && (p1.ringCopper > 0 || p1.reclaimedCopper > 0)) { marker = "★"; mCol = "#8bf8cc"; }
+        let marker = null, mCol = "#ffe25a", roleTag = null, roleCol = "#f6e7c4";
+        if (n.id === "towa") {
+          if (p1 && !p1.innLit) { marker = "!"; mCol = "#ffe25a"; }
+          else { roleTag = "宿屋"; roleCol = "#f5cc6c"; }
+        } else if (n.id === "isa") {
+          if (p1 && p1.innLit && p1.rank === "UNREG") { marker = "!"; mCol = "#78d8ff"; }
+          else if (p1 && p1.rank === "F" && (p1.postFJobs?.length || 0) >= 2) { marker = "?"; mCol = "#8bf8cc"; }
+          else { roleTag = "ギルド"; roleCol = "#8cd8ff"; }
+        } else if (n.id === "oru") {
+          if (p1 && !p1.pierLit && (p1.ringCopper > 0 || p1.reclaimedCopper > 0)) { marker = "?"; mCol = "#8bf8cc"; }
+          else { roleTag = "渡し船"; roleCol = "#7fe6d2"; }
+        } else if (n.id === "garo") {
+          if (p1 && !p1.settledIds?.["garo_pot"] && p1.innLit) { marker = "!"; mCol = "#ffb84d"; }
+          else { roleTag = "武器・防具"; roleCol = "#ff9f78"; }
+        } else if (n.id === "nii") {
+          roleTag = "道具屋"; roleCol = "#9ef2a6";
+        } else if (n.id === "sena") {
+          if (p1?.senaFollowing) { roleTag = "同行中"; roleCol = "#ff9ea0"; }
+          else if (p1 && !p1.settledIds?.["sena_battle"] && p1.innLit) { marker = "!"; mCol = "#ff9e80"; }
         }
+        const bob = Math.round(Math.sin(this.t * 4 + n.phase) * 1.4);
         if (marker) {
-          const by = Math.round(v) - 48 + Math.round(Math.sin(this.t * 4) * 1.5);
-          g.fillStyle = "#221814"; g.fillRect(Math.round(u) - 5, by - 9, 10, 12);
+          const by = Math.round(v) - 49 + bob;
+          g.fillStyle = "#221814"; g.fillRect(Math.round(u) - 6, by - 10, 12, 13);
           g.fillStyle = mCol;
-          g.fillRect(Math.round(u) - 4, by - 8, 8, 10);
+          g.fillRect(Math.round(u) - 5, by - 9, 10, 11);
           g.fillStyle = "#221814"; g.font = "bold 9px monospace"; g.textAlign = "center";
           g.fillText(marker, Math.round(u), by);
-        } else if (this.nearNpc(this.w.p, 2.0) === n) {
+        } else if (this.nearNpc(this.w.p, 2.65) === n) {
           const im = (typeof window !== "undefined" && window.__PIXEL_RPG_INPUT_MODE__) || "keyboard";
           const kTag = im === "gamepad" ? "[A]" : (im === "touch" ? "タップ" : "[E]");
           const label = `${kTag} ${n.name}`;
           g.font = "bold 8px sans-serif";
           const tw = Math.ceil(g.measureText(label).width) + 10;
-          const by = Math.round(v) - 48 + breathe;
+          const by = Math.round(v) - 49 + breathe;
           g.fillStyle = "rgba(24,16,28,0.92)"; g.fillRect(Math.round(u) - Math.floor(tw / 2), by - 6, tw, 11);
           g.fillStyle = "#ffe89a"; g.textAlign = "center";
           g.fillText(label, Math.round(u), by + 2);
-        } else if (n.id === "sena" && p1?.senaFollowing) {
-          const label = "同行中";
+        } else if (roleTag) {
           g.font = "bold 7px sans-serif";
-          const tw = Math.ceil(g.measureText(label).width) + 8;
-          const by = Math.round(v) - 46 + breathe;
+          const tw = Math.ceil(g.measureText(roleTag).width) + 8;
+          const by = Math.round(v) - 47 + breathe;
           g.fillStyle = "rgba(24,16,28,0.88)"; g.fillRect(Math.round(u) - Math.floor(tw / 2), by - 5, tw, 10);
-          g.fillStyle = "#ff9ea0"; g.textAlign = "center";
-          g.fillText(label, Math.round(u), by + 2);
+          g.fillStyle = roleCol; g.textAlign = "center";
+          g.fillText(roleTag, Math.round(u), by + 2);
         }
       }]);
     }

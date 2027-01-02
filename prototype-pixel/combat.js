@@ -282,7 +282,7 @@ export class PixelCombat {
     this.lastSummary = "大苔を倒し、水門へ手紙を届ける";
     this.rngState = 20270101;
     this.hp = 100; this.maxHp = 100; this.xp = 0; this.nextXp = 80; this.lv = 1; this.atk = 24; this.gold = 0;
-    this.kills = 0; this.weaponIdx = 0; this.capeIdx = 0;
+    this.gold = 0; this.kills = 0; this.weaponIdx = 0; this.capeIdx = 0; this.potions = 0;
     this.defeatedIds = new Set();
     this.visitedAreas = new Set(["litna_town", this.areaId]);
     this.action = null; this.buffer = null;
@@ -426,6 +426,21 @@ export class PixelCombat {
     this.spawnSparks(hu, hv - 16, 6, cp.id === "moss" ? "#98f49a" : (cp.id === "cobalt" ? "#7cd0ff" : "#ff8878"));
     this.notify(`外套: ${cp.name}`);
     this.saveNow();
+  }
+
+  usePotion() {
+    if ((this.potions || 0) <= 0) { this.notify("回復薬がない（リトナの道具屋ニイで購入可）", 2.2); return false; }
+    if (this.hp >= this.maxHp) { this.notify("HPはすでに満タンだ", 1.8); return false; }
+    this.potions -= 1;
+    const bonus = this.p2?.equippedPassives?.includes("frugal_trade") ? 1.25 : 1.0;
+    const amt = Math.round(50 * bonus);
+    this.hp = Math.min(this.maxHp, this.hp + amt);
+    this.sfx.play("heal");
+    const [hu, hv] = this.w.px(this.w.p);
+    this.popup(hu, hv - 40, `+${amt}`, "#8bf8a6", true);
+    this.notify(`回復薬を使った（+${amt} HP・残り ${this.potions} 本）`, 2.4);
+    this.saveNow();
+    return true;
   }
 
   buyUpgrade(kind) {
@@ -597,6 +612,89 @@ export class PixelCombat {
     if (choiceId === "open_wick") { this.interactP1Prop("wick"); return { close: false }; }
     if (choiceId === "use_spare" || choiceId === "wick_spare") { this.lightInn("spare"); return { close: true }; }
     if (choiceId === "wick_split") { this.lightInn("split"); return { close: true }; }
+    if (choiceId === "open_gear_shop") {
+      const p2 = this.p2;
+      const stock = [
+        { id: "buy_sword_good", itemId: "sword_good", slot: "sword", label: "良質の鋼剣（ATK+4）", cost: 90 },
+        { id: "buy_bow_good", itemId: "bow_good", slot: "bow", label: "良質の狩弓（ATK+4）", cost: 90 },
+        { id: "buy_coat_good", itemId: "coat_good", slot: "coat", label: "良質の旅外套（DEF+4 / HP+16）", cost: 90 },
+        { id: "buy_boots_good", itemId: "boots_good", slot: "boots", label: "良質の革靴（DEF+2 / HP+8）", cost: 90 },
+      ];
+      return {
+        openDialog: {
+          speaker: "ガロ（武器・防具屋）",
+          line: `鍛えたての武具が揃ってるよ！ 買った品はその場で装備するかい？（所持金: ${this.gold}G）`,
+          choices: [
+            ...stock.map(st => {
+              const owned = p2?.ownedItems?.includes(st.itemId);
+              return {
+                id: st.id,
+                label: owned ? `${st.label} — 所持済み` : `${st.label} — ${st.cost}G`,
+                disabled: Boolean(owned || this.gold < st.cost),
+                preview: owned ? "すでに所有しています（手帳の装備で変更可）" : `購入後すぐに装備枠へ反映されます`,
+              };
+            }),
+            { id: "close", label: "戻る" },
+          ],
+        },
+      };
+    }
+    if (["buy_sword_good", "buy_bow_good", "buy_coat_good", "buy_boots_good", "buy_ring_good"].includes(choiceId)) {
+      const map = {
+        buy_sword_good: ["sword_good", "sword", "良質の鋼剣"],
+        buy_bow_good: ["bow_good", "bow", "良質の狩弓"],
+        buy_coat_good: ["coat_good", "coat", "良質の旅外套"],
+        buy_boots_good: ["boots_good", "boots", "良質の革靴"],
+        buy_ring_good: ["ring_good", "ring", "良質の銅環"],
+      };
+      const [itemId, slot, name] = map[choiceId];
+      if (this.gold >= 90 && !this.p2.ownedItems.includes(itemId)) {
+        this.gold -= 90;
+        this.p2.ownedItems.push(itemId);
+        this.p2.loadouts[this.p2.activeLoadout === 1 ? 1 : 0][slot] = itemId;
+        const cst = getCombatStats(this.lv, this.p2, "melee");
+        this.maxHp = cst.maxHp + (this.upgrades.hp ? 10 : 0);
+        this.hp = Math.min(this.maxHp, this.hp + 16);
+        this.sfx.play("coin");
+        this.notify(`「${name}」を購入し装備した！`, 3.0);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+    if (choiceId === "open_item_shop") {
+      return {
+        openDialog: {
+          speaker: "ニイ（道具・装飾屋）",
+          line: `旅の支度にどうぞ！ 回復薬は [H] キーでいつでも飲めるよ。（所持金: ${this.gold}G / 回復薬: ${this.potions || 0}本）`,
+          choices: [
+            { id: "buy_potion", label: "回復薬（HP+50）— 25G", disabled: this.gold < 25, preview: "持ち歩ける回復薬（[H]で使用）" },
+            { id: "buy_hi_heal", label: "その場で特製スープ（HP全回復）— 40G", disabled: this.gold < 40 || this.hp >= this.maxHp, preview: "HPを全回復" },
+            { id: "buy_ring_good", label: this.p2?.ownedItems?.includes("ring_good") ? "良質の銅環 — 所持済み" : "良質の銅環（ATK+2 DEF+1 HP+10）— 90G", disabled: Boolean(this.p2?.ownedItems?.includes("ring_good") || this.gold < 90), preview: "購入後すぐに装備" },
+            { id: "close", label: "戻る" },
+          ],
+        },
+      };
+    }
+    if (choiceId === "buy_potion") {
+      if (this.gold >= 25) {
+        this.gold -= 25;
+        this.potions = (this.potions || 0) + 1;
+        this.sfx.play("coin");
+        this.notify(`回復薬を購入！（残り ${this.potions} 本・[H]で使用）`, 2.8);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+    if (choiceId === "buy_hi_heal") {
+      if (this.gold >= 40) {
+        this.gold -= 40;
+        this.hp = this.maxHp;
+        this.sfx.play("heal");
+        this.notify("特製スープでHP全回復！", 2.6);
+        this.saveNow();
+      }
+      return { close: true };
+    }
     if (choiceId === "heal_rest") { this.hp = this.maxHp; this.sfx.play("heal"); this.notify("宿で一息ついた（HP全回復）"); this.saveNow(); return { close: true }; }
 
     if (choiceId === "register_f") {
@@ -926,7 +1024,7 @@ export class PixelCombat {
       relics: [...this.relics], activeRelic: this.activeRelic, upgrades: { ...this.upgrades },
       lastSummary: this.lastSummary, rngState: this.rngState,
       lv: this.lv, atk: this.atk, hp: this.hp, maxHp: this.maxHp, xp: this.xp, nextXp: this.nextXp,
-      gold: this.gold, kills: this.kills, weaponIdx: this.weaponIdx, capeIdx: this.capeIdx,
+      gold: this.gold, kills: this.kills, potions: this.potions || 0, weaponIdx: this.weaponIdx, capeIdx: this.capeIdx,
       defeatedIds: [...this.defeatedIds],
       visitedAreas: [...(this.visitedAreas || new Set(["litna_town", this.areaId]))],
       p: [Number(this.w.p[0].toFixed(2)), Number(this.w.p[1].toFixed(2)), Number(this.w.p[2].toFixed(2))],
@@ -1012,7 +1110,7 @@ export class PixelCombat {
     this.lv = s.lv ?? 1; this.atk = s.atk ?? 24;
     this.maxHp = s.maxHp ?? 100; this.hp = Math.min(this.maxHp, s.hp ?? this.maxHp);
     this.xp = s.xp ?? 0; this.nextXp = s.nextXp ?? 80;
-    this.gold = s.gold ?? 0; this.kills = s.kills ?? 0;
+    this.gold = s.gold ?? 0; this.kills = s.kills ?? 0; this.potions = s.potions ?? 0;
     this.weaponIdx = (s.weaponIdx ?? 0) % WEAPONS.length;
     this.capeIdx = (s.capeIdx ?? 0) % CAPES.length;
     this.defeatedIds = new Set(Array.isArray(s.defeatedIds) ? s.defeatedIds : []);

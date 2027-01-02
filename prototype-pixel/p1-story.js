@@ -269,6 +269,7 @@ export function buildNpcDialog(npcId, p1, combat) {
         speaker: "ガロ（鍛冶師）",
         line: "鍋底に三ミリの穴があるね。あと一打で割れちゃうよ。支給材で直してくれるなら、お礼に鳴り銅を一片あげるね！ 受注？ いらないよ、今ここで直しちゃおう。",
         choices: [
+          { id: "open_gear_shop", label: "武器・防具を買う（剣／弓／外套／靴）", preview: `所持金: ${combat.gold}G / 購入して即装備` },
           { id: "garo_pot_repair", label: "支給材で鍋を直す（鳴り銅+1・生活印）", preview: "結果: 鳴り銅1片＋署名見本＋生活印 / 費用: 0G（支給材） / 戦わずに取得可能" },
           ...(canReflector ? [{ id: "craft_reflector", label: "避難路用の反射板を共同製作（非戦闘で坑道解決）", preview: "結果: イサ「止まった坑道」達成（討伐放送なし）・加工証+1・称号「坑道の案内人」" }] : []),
           { id: "close", label: "今はやめとく" },
@@ -308,6 +309,7 @@ export function buildNpcDialog(npcId, p1, combat) {
         preview: "結果: イサ「止まった坑道」達成（討伐放送なし）・加工証+1・称号「坑道の案内人」",
       });
     }
+    choices.push({ id: "open_gear_shop", label: "武器・防具を買う（剣／弓／外套／靴）", preview: `所持金: ${combat.gold}G / 購入して即装備` });
     choices.push({ id: "close", label: "道具を見直す" });
     const line = p1.hasBellRing
       ? "その寄せ鈴、いい鳴りだね！ 三歩の距離で止めれば群れが寄るよ。あと一打で割れるところで止めたのがいいんだ。"
@@ -363,6 +365,7 @@ export function buildNpcDialog(npcId, p1, combat) {
         preview: "売却を選んだ常連向けの次回案内",
       });
     }
+    choices.push({ id: "open_item_shop", label: "道具・装飾を買う（回復薬／銅環）", preview: `所持金: ${combat.gold}G / 回復薬: ${combat.potions || 0}本` });
     choices.push({ id: "close", label: "見るだけにする" });
     let line;
     if (p1.firstCopperUse === "sell") {
