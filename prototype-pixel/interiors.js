@@ -2,8 +2,8 @@
 // Self-contained 960x540 cutaway 2:1 isometric rooms with automatic Muse BG upgrade + cozy fallback rendering.
 // Save-safe: never changes combat.areaId or visitedAreas; reload safely returns outside the matching door.
 
-// Flip room IDs on once Muse's final painted 960x540 PNGs are placed in ./assets/interiors/
-export const AVAILABLE_INTERIOR_BGS = new Set();
+// All 4 Muse hand-painted 960x540 cutaway interiors active!
+export const AVAILABLE_INTERIOR_BGS = new Set(['litna_inn', 'litna_guild', 'litna_smith', 'litna_shop']);
 
 export const INTERIOR_W = 960;
 export const INTERIOR_H = 540;
@@ -22,24 +22,25 @@ export const INTERIOR_DEFS = {
     npcId: 'towa',
     npcName: 'トワ',
     npcSheet: './chars/npc_towa.png?v=cute2',
-    npcPos: [414, 246],
-    talkSpot: [438, 294],
+    npcPos: [548, 212],
+    npcClipBottom: 15,
+    talkSpot: [498, 294],
     bgUrl: './assets/interiors/interior_inn_bg.png',
-    exitPos: [480, 492],
-    spawnPos: [480, 424],
+    exitPos: [584, 456],
+    spawnPos: [506, 392],
     colors: { void: '#201410', wallL: '#6e4933', wallR: '#593928', trim: '#382218', floorA: '#b48252', floorB: '#a47244', rug: '#9e3e36', rugTrim: '#e8c474', counter: '#6b4228', accent: '#ffba66' },
-    counterRect: { x: 356, y: 242, w: 170, h: 34 },
+    counterRect: { x: 392, y: 214, w: 220, h: 40 },
     blockers: [
-      { x: 350, y: 210, w: 184, h: 74 },
-      { x: 204, y: 280, w: 100, h: 58 },
-      { x: 640, y: 295, w: 72, h: 48 },
+      { x: 396, y: 170, w: 230, h: 98 },
+      { x: 248, y: 312, w: 152, h: 96 },
+      { x: 604, y: 342, w: 120, h: 86 },
     ],
     prop: {
-      pos: [676, 336],
+      pos: [662, 412],
       label: '雨具立てを調べる',
       lines: ['雨具立てに、一本だけ空いた隙間がある。', '俺「雨の日は、こういうところを最後にもう一度見る。……忘れ物係の癖だ。」'],
     },
-    extraAction: { pos: [330, 310], label: '靴を脱いで休む（HP全回復）', kind: 'rest' },
+    extraAction: { pos: [358, 360], label: '靴を脱いで休む（HP全回復）', kind: 'rest' },
   },
   litna_guild: {
     id: 'litna_guild',
@@ -47,20 +48,21 @@ export const INTERIOR_DEFS = {
     npcId: 'isa',
     npcName: 'イサ',
     npcSheet: './chars/npc_isa.png?v=cute2',
-    npcPos: [526, 224],
-    talkSpot: [508, 286],
+    npcPos: [460, 212],
+    npcClipBottom: 15,
+    talkSpot: [462, 304],
     bgUrl: './assets/interiors/interior_guild_bg.png',
-    exitPos: [480, 492],
-    spawnPos: [480, 424],
+    exitPos: [480, 488],
+    spawnPos: [458, 412],
     colors: { void: '#121b1e', wallL: '#2f514a', wallR: '#243f3c', trim: '#1a2b2b', floorA: '#8b6f4e', floorB: '#7d6243', rug: '#2c5b52', rugTrim: '#d8be70', counter: '#4a3525', accent: '#8cd8ff' },
-    counterRect: { x: 430, y: 236, w: 196, h: 36 },
+    counterRect: { x: 342, y: 212, w: 220, h: 44 },
     blockers: [
-      { x: 424, y: 206, w: 206, h: 76 },
-      { x: 210, y: 242, w: 96, h: 48 },
-      { x: 632, y: 318, w: 112, h: 58 },
+      { x: 336, y: 174, w: 240, h: 102 },
+      { x: 162, y: 266, w: 146, h: 98 },
+      { x: 500, y: 312, w: 200, h: 92 },
     ],
     prop: {
-      pos: [274, 294],
+      pos: [262, 266],
       label: '依頼板を調べる',
       lines: ['依頼板の隅に、一か所だけ日焼けした古い紙の剥がし跡がある。', '俺「ここだけ、ずいぶん前から貼りっぱなしだったみたいだ。」'],
       kind: 'guild_board',
@@ -73,20 +75,20 @@ export const INTERIOR_DEFS = {
     npcId: 'garo',
     npcName: 'ガロ',
     npcSheet: './chars/npc_garo.png?v=cute2',
-    npcPos: [414, 248],
-    talkSpot: [476, 306],
+    npcPos: [436, 260],
+    talkSpot: [482, 318],
     bgUrl: './assets/interiors/interior_smith_bg.png',
-    exitPos: [480, 492],
-    spawnPos: [480, 424],
+    exitPos: [452, 476],
+    spawnPos: [442, 408],
     colors: { void: '#181212', wallL: '#4a3a36', wallR: '#3c2e2c', trim: '#231a1a', floorA: '#645c58', floorB: '#564f4c', rug: '#6a4030', rugTrim: '#c87e48', counter: '#3d3330', accent: '#ff9044' },
-    counterRect: { x: 422, y: 266, w: 72, h: 28 },
+    counterRect: { x: 432, y: 226, w: 96, h: 36 },
     blockers: [
-      { x: 356, y: 222, w: 88, h: 54 },
-      { x: 616, y: 300, w: 120, h: 54 },
-      { x: 220, y: 310, w: 84, h: 46 },
+      { x: 184, y: 220, w: 188, h: 120 },
+      { x: 496, y: 278, w: 202, h: 114 },
+      { x: 256, y: 300, w: 118, h: 92 },
     ],
     prop: {
-      pos: [646, 344],
+      pos: [596, 366],
       label: '作業台を調べる',
       lines: ['作業台の上に、細い金属の骨組みと丸い補強板が並んでいる。', '俺「傘の骨もそうだった。折れた所だけ直すと、すぐその隣が折れるんだ。」'],
     },
@@ -98,24 +100,25 @@ export const INTERIOR_DEFS = {
     npcId: 'nii',
     npcName: 'ニイ',
     npcSheet: './chars/npc_nii.png?v=cute2',
-    npcPos: [546, 228],
-    talkSpot: [512, 294],
+    npcPos: [498, 222],
+    npcClipBottom: 15,
+    talkSpot: [516, 326],
     bgUrl: './assets/interiors/interior_shop_bg.png',
-    exitPos: [480, 492],
-    spawnPos: [480, 424],
+    exitPos: [486, 486],
+    spawnPos: [466, 412],
     colors: { void: '#161c16', wallL: '#6e6a46', wallR: '#585639', trim: '#2e2b1d', floorA: '#b99c6e', floorB: '#a98d60', rug: '#4e7d54', rugTrim: '#ebd89a', counter: '#6b5034', accent: '#9ef2a6' },
-    counterRect: { x: 454, y: 242, w: 184, h: 36 },
+    counterRect: { x: 382, y: 214, w: 204, h: 46 },
     blockers: [
-      { x: 448, y: 212, w: 194, h: 76 },
-      { x: 208, y: 266, w: 108, h: 52 },
-      { x: 656, y: 316, w: 96, h: 46 },
+      { x: 376, y: 186, w: 216, h: 108 },
+      { x: 158, y: 252, w: 138, h: 112 },
+      { x: 562, y: 330, w: 156, h: 98 },
     ],
     prop: {
-      pos: [626, 314],
+      pos: [576, 316],
       label: '木箱の番号札を見る',
       lines: ['預かり品につける木製の番号札が、小箱にきっちり並んでいる。', '俺「番号だけで渡しちゃ駄目だ。持ち主にしか分からないことを聞かないと。」'],
     },
-    extraAction: { pos: [558, 304], label: '買い物（道具・装備）', kind: 'shop' },
+    extraAction: { pos: [506, 336], label: '買い物（道具・装備）', kind: 'shop' },
   },
 };
 
@@ -157,11 +160,11 @@ export class InteriorScene {
   }
 
   _ensureAssets(def) {
-    if (AVAILABLE_INTERIOR_BGS.has(def.id) && !this.bgImgs[def.id]) {
+    if (!this.bgImgs[def.id] && AVAILABLE_INTERIOR_BGS.has(def.id)) {
       const im = new Image();
       im.onload = () => { im._ok = true; };
       im.onerror = () => { im._ok = false; };
-      im.src = `${def.bgUrl}?v=ch1v34`;
+      im.src = `${def.bgUrl}?v=ch1v35`;
       this.bgImgs[def.id] = im;
     }
     if (!this.npcImgs[def.npcId]) {
@@ -351,19 +354,22 @@ export class InteriorScene {
     }
   }
 
-  _drawChar(ctx, img, x, y, scale, bob, isHero = false) {
-    ctx.fillStyle = 'rgba(20,12,10,0.42)';
-    ctx.beginPath(); ctx.ellipse(x, y + 2, 18, 8, 0, 0, Math.PI * 2); ctx.fill();
+  _drawChar(ctx, img, x, y, scale, bob, isHero = false, clipBottom = 0) {
+    if (!clipBottom) {
+      ctx.fillStyle = 'rgba(20,12,10,0.42)';
+      ctx.beginPath(); ctx.ellipse(x, y + 2, 18, 8, 0, 0, Math.PI * 2); ctx.fill();
+    }
     if (img && img._ok !== false && img.complete && img.naturalWidth > 0) {
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       const fw = img.naturalWidth >= 128 ? 64 : img.naturalWidth;
       const fh = img.naturalHeight >= 64 ? 64 : img.naturalHeight;
+      const drawFh = Math.max(24, fh - clipBottom);
       const frame = isHero && this.moving ? Math.floor(this.animT * 7) % 4 : (img.naturalWidth >= 128 && Math.sin(this.animT * 2.1) > 0.35 ? 1 : 0);
       const sx = isHero ? (frame * fw) % Math.max(fw, img.naturalWidth) : (img.naturalWidth >= 128 ? frame * 64 : 0);
       const sy = 0;
-      const dw = Math.round(fw * scale), dh = Math.round(fh * scale);
-      ctx.drawImage(img, sx, sy, fw, fh, Math.round(x - dw / 2), Math.round(y - dh + 10 + bob), dw, dh);
+      const dw = Math.round(fw * scale), dh = Math.round(drawFh * scale);
+      ctx.drawImage(img, sx, sy, fw, drawFh, Math.round(x - dw / 2), Math.round(y - dh + 10 + bob), dw, dh);
       ctx.restore();
     } else {
       ctx.fillStyle = isHero ? '#f0f4ff' : '#f4c078';
@@ -387,7 +393,7 @@ export class InteriorScene {
     const bobNpc = Math.sin(this.animT * 2.2) > 0.4 ? -1.5 : 0;
     const bobHero = this.moving ? Math.sin(this.animT * 12) * 2.5 : 0;
     const npcImg = this.npcImgs[def.npcId];
-    this._drawChar(ctx, npcImg, def.npcPos[0], def.npcPos[1], 1.55, bobNpc, false);
+    this._drawChar(ctx, npcImg, def.npcPos[0], def.npcPos[1], 1.55, bobNpc, false, (bg && bg._ok && def.npcClipBottom) ? def.npcClipBottom : 0);
 
     // Draw wooden counter front rail (so NPC stands authentically behind it!)
     if (!(bg && bg._ok)) {
@@ -412,11 +418,23 @@ export class InteriorScene {
     }
     this._drawChar(ctx, this.heroImg, this.px, this.py, 1.55, bobHero, true);
 
+    // Soft glowing exit threshold ring on painted floor
+    if (bg && bg._ok) {
+      ctx.save();
+      ctx.strokeStyle = def.colors.accent;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.42 + 0.25 * Math.sin(this.animT * 3.0);
+      ctx.beginPath(); ctx.ellipse(def.exitPos[0], def.exitPos[1], 34, 15, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
     // Soft floating V3 prop hint sparkle
     if (def.prop) {
       const pPulse = 0.55 + 0.45 * Math.sin(this.animT * 3.4);
       ctx.fillStyle = `rgba(255,236,160,${pPulse.toFixed(2)})`;
-      ctx.beginPath(); ctx.arc(def.prop.pos[0], def.prop.pos[1] - 32, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(def.prop.pos[0], def.prop.pos[1] - 26, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = `rgba(255,255,220,${(pPulse * 0.6).toFixed(2)})`; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(def.prop.pos[0], def.prop.pos[1] - 26, 9 + pPulse * 3, 0, Math.PI * 2); ctx.stroke();
     }
 
     // Contextual crisp action prompt
