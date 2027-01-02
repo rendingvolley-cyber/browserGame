@@ -45,7 +45,7 @@ export const AREAS = {
   mist_forest: {
     id: "mist_forest", name: "霧杉の森", mood: "morning", seamless: true,
     sceneId: "mist_forest_v5",
-    spawn: [-3.5, -15.5, 0.0], portalWest: [-14.0, -26.0, 0.0], portalEast: [11.3, 22.7, 2.24],
+    spawn: [-16.2, -23.0, 0.0], portalWest: [-14.0, -26.0, 0.0], portalEast: [11.3, 22.7, 2.24],
     ferryLanding: [10.2, -17.2, -0.56],
     chests: [
       { id: "mf_waterfall_chest", name: "白糸の宝箱", pos: [-17.0, -2.0, 1.0], gold: 30, potions: 1 },
