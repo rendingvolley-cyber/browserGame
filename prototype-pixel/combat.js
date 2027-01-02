@@ -2063,18 +2063,18 @@ export class PixelCombat {
         if (near) {
           const [pu, pv] = this.w.px(pos);
           const bx = Math.round(pu), by = Math.round(pv - 22 + Math.sin(this.t * 5) * 1.5);
-          g.fillStyle = "rgba(24,16,28,0.92)"; g.fillRect(bx - 18, by - 9, 36, 12);
-          g.fillStyle = col; g.fillRect(bx - 18, by - 9, 36, 1); g.fillRect(bx - 18, by + 2, 36, 1);
-          g.font = "bold 8px monospace"; g.textAlign = "center"; g.fillStyle = "#fff8dc";
+          g.fillStyle = "rgba(24,16,28,0.92)"; g.fillRect(bx - 21, by - 9, 42, 12);
+          g.fillStyle = col; g.fillRect(bx - 21, by - 9, 42, 1); g.fillRect(bx - 21, by + 2, 42, 1);
+          g.font = "bold 8px sans-serif"; g.textAlign = "center"; g.fillStyle = "#fff8dc";
           g.fillText(dirMark, bx, by);
         }
       }]);
     };
     if (this.area.portalEast) {
-      drawPortal(this.area.portalEast, "#9ffce8", "[E] >>");
+      drawPortal(this.area.portalEast, "#9ffce8", "地図 >>");
     }
     if (this.area.portalWest) {
-      drawPortal(this.area.portalWest, "#ffe27a", "<< [E]");
+      drawPortal(this.area.portalWest, "#ffe27a", "<< 地図");
     }
     // Echo ring (Relic: 留め金)
     for (const ec of this.echoes) {

@@ -50,12 +50,16 @@
   .boss-bar .bar { width: 216px; height: 7px; }
   .boss-bar .bar > i { background: linear-gradient(90deg, #e86b3a, #f5b942); }
   .menu-sep { border-top: 1px solid rgba(255,226,170,0.18); margin: 2px 0; padding-top: 4px; font-size: 9.5px; color: #c8bea8; }
-  .menu-btn {
-    position: fixed; top: 8px; right: 8px;
+  .hud-tr {
+    position: fixed; top: 8px; right: 8px; display: flex; gap: 6px; align-items: center; z-index: 15;
+  }
+  .menu-btn, .build-btn, .map-btn {
     background: rgba(24, 16, 28, 0.78); border: 1px solid rgba(255, 226, 170, 0.36);
     color: #f6eedc; border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
-    backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px); white-space: nowrap;
   }
+  .build-btn { border-color: rgba(158, 250, 230, 0.42); color: #b8f6ff; }
+  .map-btn { background: rgba(34, 24, 18, 0.84); border-color: rgba(255, 214, 130, 0.56); color: #ffe69a; }
   .menu-panel {
     position: fixed; top: 38px; right: 8px; display: none; flex-direction: column; gap: 6px;
     background: rgba(24, 16, 28, 0.94); border: 1px solid rgba(255, 226, 170, 0.42);
@@ -160,12 +164,68 @@
   }
   .p2-btn[aria-pressed=true] { background: #9efae6; color: #1b1620; }
   .p2-btn:disabled { opacity: 0.45; cursor: default; }
-  .build-btn {
-    position: fixed; top: 8px; right: 78px;
-    background: rgba(24, 16, 28, 0.78); border: 1px solid rgba(158, 250, 230, 0.42);
-    color: #b8f6ff; border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
-    backdrop-filter: blur(3px);
+  /* FF12-style Interactive World Map Overlay */
+  .wm-overlay {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 45%, rgba(28, 20, 14, 0.82), rgba(10, 8, 12, 0.94));
+    backdrop-filter: blur(4px); z-index: 28; padding: 14px;
   }
+  .wm-overlay.open { display: flex; }
+  .wm-frame {
+    width: min(860px, 96vw); max-height: 92vh; display: flex; flex-direction: column; gap: 8px;
+    background: linear-gradient(180deg, #2a2018 0%, #1d1612 100%);
+    border: 2px solid #c99d56; border-radius: 12px; padding: 12px 14px;
+    box-shadow: 0 18px 48px rgba(0,0,0,0.68), inset 0 0 0 1px rgba(255,232,175,0.22);
+    color: #f6eedc;
+  }
+  .wm-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid rgba(201,157,86,0.36); padding-bottom: 6px; }
+  .wm-title { font-size: 15px; font-weight: 800; color: #ffe28c; letter-spacing: 0.08em; }
+  .wm-sub { font-size: 10.5px; color: #d9c8a6; }
+  .wm-close {
+    border: 1px solid rgba(255,226,170,0.42); background: rgba(255,255,255,0.08); color: #f6eedc;
+    border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .wm-canvas-wrap {
+    position: relative; width: 100%; aspect-ratio: 900 / 410; max-height: 58vh;
+    border-radius: 8px; overflow: hidden; border: 1.5px solid #9d7a42;
+    background: radial-gradient(circle at 50% 42%, #efe0be 0%, #dec79a 58%, #bfa171 100%);
+    box-shadow: inset 0 0 42px rgba(64,42,20,0.42);
+  }
+  .wm-svg { display: block; width: 100%; height: 100%; user-select: none; }
+  .wm-node { cursor: pointer; outline: none; transition: transform 0.14s ease; }
+  .wm-node .wm-ring { fill: #2c2017; stroke: #8a7355; stroke-width: 2.5; }
+  .wm-node .wm-dot { fill: #9c8669; }
+  .wm-node.is-current .wm-ring { fill: #3b2a14; stroke: #ffd859; stroke-width: 4; filter: drop-shadow(0 0 7px rgba(255,214,80,0.9)); }
+  .wm-node.is-current .wm-dot { fill: #ffe680; }
+  .wm-node.is-adjacent .wm-ring { fill: #15313a; stroke: #6ff5ff; stroke-width: 3.5; filter: drop-shadow(0 0 8px rgba(100,245,255,0.85)); }
+  .wm-node.is-adjacent .wm-dot { fill: #9efaff; }
+  .wm-node.is-focused .wm-focus-halo { opacity: 1; }
+  .wm-node.is-far, .wm-node.is-locked { opacity: 0.62; }
+  .wm-node .wm-label { font-size: 14px; font-weight: 800; fill: #261a10; text-anchor: middle; paint-order: stroke; stroke: rgba(246,232,202,0.92); stroke-width: 4px; stroke-linejoin: round; }
+  .wm-node .wm-lv { font-size: 10.5px; font-weight: 700; fill: #4a3520; text-anchor: middle; paint-order: stroke; stroke: rgba(246,232,202,0.9); stroke-width: 3px; }
+  .wm-node .wm-tag { font-size: 10px; font-weight: 800; text-anchor: middle; }
+  .wm-edge-road { stroke: #5a4228; stroke-width: 5; stroke-linecap: round; fill: none; }
+  .wm-edge-road-in { stroke: #d8c094; stroke-width: 2; stroke-dasharray: 8 6; fill: none; }
+  .wm-edge-active { stroke: #1fb8cf; stroke-width: 4.5; stroke-dasharray: 10 6; stroke-linecap: round; fill: none; animation: wmDash 1.4s linear infinite; }
+  .wm-edge-ferry { stroke: #2c6d7a; stroke-width: 3; stroke-dasharray: 5 6; fill: none; opacity: 0.55; }
+  .wm-edge-ferry.active { stroke: #0fa3b8; stroke-width: 4; opacity: 1; animation: wmDash 1.8s linear infinite; }
+  .wm-edge-locked { stroke: #75634d; stroke-width: 2.5; stroke-dasharray: 3 6; fill: none; opacity: 0.55; }
+  @keyframes wmDash { to { stroke-dashoffset: -32; } }
+  .wm-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }
+  .wm-info { flex: 1; min-width: 220px; background: rgba(18,13,10,0.62); border: 1px solid rgba(201,157,86,0.32); border-radius: 7px; padding: 6px 10px; line-height: 1.45; }
+  .wm-info-name { font-size: 13px; font-weight: 800; color: #ffe69a; }
+  .wm-info-desc { font-size: 11px; color: #e8dec8; }
+  .wm-info-state { font-size: 10.5px; font-weight: 700; color: #9efaff; }
+  .wm-info-state.warn { color: #f4b872; }
+  .wm-go-btn {
+    background: linear-gradient(180deg, #ffd975 0%, #dca43f 100%); color: #24180e;
+    border: 1.5px solid #fff0b8; border-radius: 8px; padding: 8px 18px;
+    font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .wm-go-btn:disabled { background: #3f362c; color: #9e9384; border-color: #635647; cursor: not-allowed; }
+  .wm-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 10px; color: #d8c8a8; align-items: center; }
+  .wm-leg-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; border: 1.5px solid #1b1610; }
+  .wm-node:focus-visible .wm-focus-halo { opacity: 1; }
   /* P4-2 Mobile Landscape Virtual Controls (Astra spec: center 60% clear!) */
   .touch-hud { display: none; pointer-events: none; position: fixed; inset: 0; z-index: 18; }
   @media (pointer: coarse) and (orientation: landscape) { .touch-hud { display: block; } .keys { display: none; } }
@@ -237,8 +297,39 @@
 <div class="rumor-chip" id="rumor-chip"></div>
 <div class="compass" id="compass"></div>
 <div class="boss-bar" id="boss-bar"><span id="boss-name">大苔スライム</span><div class="bar"><i id="boss-fill" style="width:100%"></i></div></div>
-<button class="build-btn" id="btn-build" aria-expanded="false">育成[K]</button>
-<button class="menu-btn" id="btn-menu" aria-expanded="false">メニュー</button>
+<div class="hud-tr" id="hud-tr">
+  <button class="map-btn" id="btn-map" aria-expanded="false">地図[M]</button>
+  <button class="build-btn" id="btn-build" aria-expanded="false">育成[K]</button>
+  <button class="menu-btn" id="btn-menu" aria-expanded="false">メニュー</button>
+</div>
+<div class="wm-overlay" id="world-map" role="dialog" aria-modal="true" aria-label="ワールドマップ">
+  <div class="wm-frame">
+    <div class="wm-hdr">
+      <div>
+        <div class="wm-title">ワールドマップ — リトナ川流域</div>
+        <div class="wm-sub">隣接エリアのみ移動可能　[←/→/十字] 選択　[Enter/A] 出発　[M/Esc/B] 戻る</div>
+      </div>
+      <button class="wm-close" id="wm-close">閉じる</button>
+    </div>
+    <div class="wm-canvas-wrap">
+      <svg class="wm-svg" id="wm-svg" viewBox="0 0 900 410" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div class="wm-footer">
+      <div class="wm-info">
+        <div class="wm-info-name" id="wm-info-name">リトナ宿場町</div>
+        <div class="wm-info-desc" id="wm-info-desc">宿・工房・ギルドがある旅の拠点</div>
+        <div class="wm-info-state" id="wm-info-state">現在地</div>
+      </div>
+      <button class="wm-go-btn" id="wm-go-btn" disabled>ここにいる</button>
+    </div>
+    <div class="wm-legend">
+      <span><i class="wm-leg-dot" style="background:#ffe680"></i>現在地</span>
+      <span><i class="wm-leg-dot" style="background:#6ff5ff"></i>隣接（移動可）</span>
+      <span><i class="wm-leg-dot" style="background:#8a7355"></i>遠方・未開放</span>
+      <span style="margin-left:auto" id="wm-ferry-hint">渡し船：桟橋点灯で解放</span>
+    </div>
+  </div>
+</div>
 <div class="p2-panel" id="p2-panel"></div>
 <div class="menu-panel" id="menu-panel">
   <div class="menu-row"><span>場所</span><strong id="area-txt">モスヴェール谷</strong></div>
@@ -327,12 +418,12 @@
   <button class="touch-btn tb-s3" id="tb-s3">技4</button>
 </div>
 <div class="toast" id="toast"></div>
-<div class="keys" id="keys">[WASD/クリック] 移動　[1] 斬　[2〜5] 技4枠　[Space] 回避　[B] 寄せ鈴　[K] 育成・装備　[E] 会話　[P] 停止</div>
+<div class="keys" id="keys">[WASD/クリック] 移動　[1] 斬　[2〜5] 技4枠　[Space] 回避　[B] 寄せ鈴　[M] 地図　[K] 育成・装備　[E] 会話　[P] 停止</div>
 
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=musefix1';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=wmap1';
 import { CharacterRoster } from './character-composer.js?v=musefix1';
 import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=musefix1';
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=v3litna';
@@ -370,12 +461,16 @@ function syncInputPrompts() {
   if (typeof buildBtn !== 'undefined' && buildBtn) {
     buildBtn.textContent = inputMode === 'gamepad' ? '育成[View]' : (inputMode === 'touch' ? '育成' : '育成[K]');
   }
+  const mapBtnEl = document.getElementById('btn-map');
+  if (mapBtnEl) {
+    mapBtnEl.textContent = inputMode === 'gamepad' ? '地図[出口]' : (inputMode === 'touch' ? '地図' : '地図[M]');
+  }
   const keysEl = document.getElementById('keys');
   if (!keysEl) return;
   if (inputMode === 'gamepad') {
     keysEl.textContent = `[Lスティック/十字] 移動　[A] 決定/会話/${atkL}　[X] ${atkL}　[B] 回避/戻る　[Y] 鈴　[LB/RB/LT/RT] 技　[View] 育成　[Menu] 停止`;
   } else {
-    keysEl.textContent = `[WASD/クリック] 移動　[1] ${atkL}　[2〜5] 技4枠　[Space] 回避　[B] 寄せ鈴　[K] 育成・装備　[E] 会話　[P] 停止`;
+    keysEl.textContent = `[WASD/クリック] 移動　[1] ${atkL}　[2〜5] 技4枠　[Space] 回避　[B] 寄せ鈴　[M] 地図　[K] 育成・装備　[E] 会話　[P] 停止`;
   }
 }
 function moveUiFocus(selector, delta) {
@@ -430,6 +525,8 @@ async function switchArea(targetId, fromDir = 'west', opts = {}) {
       combat.w = walker;
       if (!opts.keepState) combat.enterArea(targetId, fromDir);
     }
+    portalMustLeave = true;
+    portalCooldown = Math.max(portalCooldown, 1.4);
     [S.x, S.y] = walker.px(walker.p);
     setMoodBtns(); syncMenuLabels();
     for (const m of scene.meta.moods) scene.light(m);
@@ -640,18 +737,254 @@ function tryInteract() {
   if (!t) return;
   if (t.kind === 'prop') { combat.interactP1Prop(t.prop.id); syncMenuLabels(); return; }
   if (t.kind === 'npc') { combat.interactNpc(t.npc); syncMenuLabels(); return; }
-  if (t.kind === 'portalEast') {
-    if (combat.areaId === 'litna_town') { switchArea('riverside_meadow', 'west'); return; }
-    if (combat.areaId === 'riverside_meadow' || combat.areaId === 'mossvale_valley') { combat.p2.visitedForest = true; switchArea('mist_forest', 'west'); return; }
-    if (combat.areaId === 'heron_mill') { switchArea('canal_ridge', 'west'); return; }
-    if (combat.areaId === 'canal_ridge') { switchArea('sluice_gate', 'west'); return; }
-  }
-  if (t.kind === 'portalWest') {
-    if (combat.areaId === 'riverside_meadow' || combat.areaId === 'mist_forest') { switchArea('litna_town', 'east'); return; }
-    if (combat.areaId === 'canal_ridge') { switchArea('heron_mill', 'east'); return; }
-    if (combat.areaId === 'sluice_gate') { switchArea(combat.questStage === 'boss_down' ? 'heron_mill' : 'canal_ridge', 'east'); }
+  if (t.kind === 'portalEast' || t.kind === 'portalWest') {
+    openWorldMap();
+    return;
   }
 }
+
+// FF12-style Interactive World Map state & logic
+const WORLD_NODES = [
+  { id: 'litna_town', name: 'リトナ宿場町', lv: 'Lv.1〜 / 拠点', desc: '宿・工房・ギルドがある旅の拠点。灯りを戻し、依頼を受けられる。', x: 168, y: 278, fromDir: 'east' },
+  { id: 'riverside_meadow', name: '川縁の草原', lv: 'Lv.1〜4', desc: '水車橋の東に広がる草原。苔スライムや莢射ち虫が棲む。', x: 382, y: 236, fromDir: 'west' },
+  { id: 'mist_forest', name: '霧杉の森', lv: 'Lv.3〜7', desc: '深い霧と渓流の杉林。群れの霧狼と精鋭・白霧狼が潜む。', x: 584, y: 162, fromDir: 'west' },
+  { id: 'old_mine', name: '旧鉱山', lv: 'Lv.6〜10 / ボス', desc: '錆びた荷捌き場の奥にボス「鐘喰い」が待ち構える。', x: 774, y: 214, fromDir: 'west' },
+  { id: 'ch2_port', name: '対岸の河港', lv: '第2章・未開放', desc: '第2章で開放予定の河港。現在のセーブデータはそのまま引き継げる。', x: 256, y: 96, locked: true },
+];
+const WORLD_NODE_MAP = Object.fromEntries(WORLD_NODES.map(n => [n.id, n]));
+const WORLD_EDGES = [
+  { a: 'litna_town', b: 'riverside_meadow', kind: 'road' },
+  { a: 'riverside_meadow', b: 'mist_forest', kind: 'road' },
+  { a: 'mist_forest', b: 'old_mine', kind: 'road' },
+  { a: 'litna_town', b: 'mist_forest', kind: 'ferry' },
+  { a: 'litna_town', b: 'ch2_port', kind: 'locked' },
+];
+let worldMapOpen = false;
+let worldMapFocusId = 'litna_town';
+let portalMustLeave = true;
+let portalCooldown = 0.8;
+const wmOverlay = document.getElementById('world-map');
+const wmSvg = document.getElementById('wm-svg');
+const wmBtn = document.getElementById('btn-map');
+
+function normalizeMapAreaId(id) {
+  if (id === 'mossvale_valley' || id === 'heron_mill') return 'litna_town';
+  if (id === 'canal_ridge') return 'mist_forest';
+  if (id === 'sluice_gate') return 'old_mine';
+  return id;
+}
+function isFerryUnlocked() {
+  return Boolean(combat?.p1?.pierLit);
+}
+function getAdjacentAreaIds(curId) {
+  const c = normalizeMapAreaId(curId);
+  const out = [];
+  for (const ed of WORLD_EDGES) {
+    if (ed.kind === 'locked') continue;
+    if (ed.kind === 'ferry' && !isFerryUnlocked()) continue;
+    if (ed.a === c) out.push(ed.b);
+    else if (ed.b === c) out.push(ed.a);
+  }
+  return out;
+}
+function getTravelDir(fromId, toId) {
+  const f = normalizeMapAreaId(fromId);
+  if (toId === 'litna_town') return 'east';
+  if (f === 'old_mine' && toId === 'mist_forest') return 'west';
+  return 'west';
+}
+function syncWorldMapInfo() {
+  const curId = normalizeMapAreaId(combat?.areaId || 'litna_town');
+  const adj = getAdjacentAreaIds(curId);
+  const node = WORLD_NODE_MAP[worldMapFocusId] || WORLD_NODE_MAP[curId];
+  const goBtn = document.getElementById('wm-go-btn');
+  document.getElementById('wm-info-name').textContent = `${node.name}（${node.lv}）`;
+  document.getElementById('wm-info-desc').textContent = node.desc;
+  const stEl = document.getElementById('wm-info-state');
+  const fh = document.getElementById('wm-ferry-hint');
+  if (fh) fh.textContent = isFerryUnlocked() ? '渡し船：解放済み（宿場町 ↔ 霧杉の森）' : '渡し船：桟橋の灯りを点すと解放';
+  if (node.locked) {
+    stEl.textContent = '第2章・未開放'; stEl.className = 'wm-info-state warn';
+    goBtn.disabled = true; goBtn.textContent = '未開放';
+  } else if (node.id === curId) {
+    stEl.textContent = '現在地'; stEl.className = 'wm-info-state';
+    goBtn.disabled = true; goBtn.textContent = 'ここにいる';
+  } else if (adj.includes(node.id)) {
+    const isFerry = (curId === 'litna_town' && node.id === 'mist_forest') || (curId === 'mist_forest' && node.id === 'litna_town');
+    stEl.textContent = isFerry ? '渡し船で直行できます（解放済み）' : '隣接エリア — 移動可能';
+    stEl.className = 'wm-info-state';
+    goBtn.disabled = false; goBtn.textContent = `${node.name}へ移動`;
+  } else {
+    stEl.textContent = '遠方のエリア — 隣接エリアから順番に進んでください';
+    stEl.className = 'wm-info-state warn';
+    goBtn.disabled = true; goBtn.textContent = '隣接していません';
+  }
+}
+function renderWorldMap() {
+  if (!wmSvg) return;
+  const curId = normalizeMapAreaId(combat?.areaId || 'litna_town');
+  const adj = getAdjacentAreaIds(curId);
+  const ferryOn = isFerryUnlocked();
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs = {}, parent = wmSvg) => {
+    const x = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) x.setAttribute(k, String(v));
+    parent.appendChild(x);
+    return x;
+  };
+  wmSvg.innerHTML = '';
+
+  // Parchment grid, mountain/forest silhouettes & Litna River
+  const defs = el('defs');
+  const pat = el('pattern', { id: 'wmGrid', width: 60, height: 60, patternUnits: 'userSpaceOnUse' }, defs);
+  el('path', { d: 'M 60 0 L 0 0 0 60', fill: 'none', stroke: 'rgba(110,82,46,0.16)', 'stroke-width': 1 }, pat);
+  el('rect', { width: 900, height: 410, fill: 'url(#wmGrid)' });
+
+  // Soft watercolor landmass & Litna River flowing past town -> ferry -> meadow
+  el('path', { d: 'M 0 340 Q 120 315 215 240 T 460 295 T 730 335 L 900 300 L 900 410 L 0 410 Z', fill: 'rgba(98,136,102,0.22)' });
+  el('path', { d: 'M 520 58 Q 620 26 765 78 T 900 135 L 900 265 Q 760 250 650 198 T 490 120 Z', fill: 'rgba(72,102,78,0.20)' });
+  el('path', { d: 'M 105 0 Q 150 95 190 155 T 145 315 Q 115 365 78 410', fill: 'none', stroke: '#6999a8', 'stroke-width': 32, 'stroke-linecap': 'round', opacity: 0.62 });
+  el('path', { d: 'M 105 0 Q 150 95 190 155 T 145 315 Q 115 365 78 410', fill: 'none', stroke: '#9ad0de', 'stroke-width': 13, 'stroke-linecap': 'round', opacity: 0.72 });
+  el('path', { d: 'M 188 158 Q 330 138 455 102 T 680 0', fill: 'none', stroke: '#6999a8', 'stroke-width': 16, 'stroke-linecap': 'round', opacity: 0.45 });
+
+  // Subtle decorative forest pines & mine peaks
+  const pines = [[512,135],[534,116],[558,108],[618,128],[642,114],[662,136],[482,190],[632,202]];
+  for (const [px, py] of pines) {
+    el('polygon', { points: `${px},${py-18} ${px-11},${py+4} ${px+11},${py+4}`, fill: 'rgba(62,94,68,0.42)' });
+    el('rect', { x: px - 2, y: py + 4, width: 4, height: 6, fill: 'rgba(84,60,38,0.42)' });
+  }
+  const peaks = [[740,145,28],[792,134,36],[842,162,26]];
+  for (const [mx, my, mh] of peaks) {
+    el('polygon', { points: `${mx},${my-mh} ${mx-mh*0.95},${my+12} ${mx+mh*0.95},${my+12}`, fill: 'rgba(116,96,74,0.34)', stroke: 'rgba(82,66,48,0.35)', 'stroke-width': 1.2 });
+    el('polygon', { points: `${mx},${my-mh} ${mx-mh*0.32},${my-mh*0.35} ${mx+mh*0.18},${my-mh*0.42}`, fill: 'rgba(244,234,214,0.46)' });
+  }
+
+  // Brass compass rose (bottom-right)
+  const cg = el('g', { transform: 'translate(818, 336)', opacity: 0.80 });
+  el('circle', { r: 34, fill: 'rgba(244,230,196,0.52)', stroke: '#7b5d34', 'stroke-width': 1.5 }, cg);
+  el('circle', { r: 27, fill: 'none', stroke: '#7b5d34', 'stroke-width': 0.9, 'stroke-dasharray': '3 3' }, cg);
+  el('polygon', { points: '0,-30 6,-4 0,0 -6,-4', fill: '#7a3324' }, cg);
+  el('polygon', { points: '0,30 6,4 0,0 -6,4', fill: '#5b452a' }, cg);
+  el('polygon', { points: '30,0 4,6 0,0 4,-6', fill: '#5b452a' }, cg);
+  el('polygon', { points: '-30,0 -4,6 0,0 -4,-6', fill: '#5b452a' }, cg);
+  const nt = el('text', { x: 0, y: -36, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 800, fill: '#5a3d20' }, cg);
+  nt.textContent = 'N';
+
+  // Decorative map banner text
+  const subTxt = el('text', { x: 24, y: 386, 'font-size': 12, 'font-weight': 700, fill: 'rgba(72,50,28,0.62)', 'letter-spacing': '2px' });
+  subTxt.textContent = 'CHAPTER I  ·  LITNA RIVER BASIN';
+
+  // Edges
+  for (const ed of WORLD_EDGES) {
+    const na = WORLD_NODE_MAP[ed.a], nb = WORLD_NODE_MAP[ed.b];
+    const touchesCur = (ed.a === curId || ed.b === curId);
+    const other = ed.a === curId ? ed.b : ed.a;
+    if (ed.kind === 'locked') {
+      el('path', { d: `M ${na.x} ${na.y} Q ${(na.x+nb.x)/2 - 22} ${(na.y+nb.y)/2} ${nb.x} ${nb.y}`, class: 'wm-edge-locked' });
+      continue;
+    }
+    if (ed.kind === 'ferry') {
+      const active = ferryOn && touchesCur;
+      const d = `M ${na.x + 8} ${na.y - 12} Q 348 102 ${nb.x - 10} ${nb.y - 8}`;
+      el('path', { d, class: active ? 'wm-edge-ferry active' : 'wm-edge-ferry' });
+      const ft = el('text', { x: 392, y: 112, 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 800, fill: ferryOn ? '#0c5b69' : '#63533d' });
+      ft.textContent = ferryOn ? '渡し船（利用可）' : '渡し船（未解放）';
+      continue;
+    }
+    const d = `M ${na.x} ${na.y} L ${nb.x} ${nb.y}`;
+    el('path', { d, class: 'wm-edge-road' });
+    el('path', { d, class: (touchesCur && adj.includes(other)) ? 'wm-edge-active' : 'wm-edge-road-in' });
+  }
+
+  // Nodes
+  for (const n of WORLD_NODES) {
+    const isCur = n.id === curId;
+    const isAdj = adj.includes(n.id);
+    const isFoc = n.id === worldMapFocusId;
+    const cls = ['wm-node', isCur ? 'is-current' : (n.locked ? 'is-locked' : (isAdj ? 'is-adjacent' : 'is-far')), isFoc ? 'is-focused' : ''].filter(Boolean).join(' ');
+    const gNode = el('g', { class: cls, transform: `translate(${n.x}, ${n.y})`, 'data-node-id': n.id, tabindex: '0', role: 'button', 'aria-label': n.name });
+    el('circle', { r: 29, fill: 'none', stroke: '#ffe278', 'stroke-width': 3, 'stroke-dasharray': '6 4', opacity: 0, class: 'wm-focus-halo' }, gNode);
+    el('circle', { r: 20, class: 'wm-ring' }, gNode);
+    el('circle', { r: 8, class: 'wm-dot' }, gNode);
+    const lbl = el('text', { y: -30, class: 'wm-label' }, gNode);
+    lbl.textContent = n.name;
+    const lv = el('text', { y: 36, class: 'wm-lv' }, gNode);
+    lv.textContent = n.lv;
+    if (isCur || isAdj) {
+      const tag = el('text', { y: 50, class: 'wm-tag', fill: isCur ? '#8a5800' : '#0c5f70' }, gNode);
+      tag.textContent = isCur ? '★ 現在地' : '移動可';
+    }
+    gNode.addEventListener('pointerenter', () => { worldMapFocusId = n.id; syncWorldMapFocusStyles(); });
+    gNode.addEventListener('click', (e) => {
+      e.stopPropagation();
+      worldMapFocusId = n.id;
+      if (isAdj && !n.locked) { travelWorldMap(n.id); }
+      else { syncWorldMapFocusStyles(); if (n.locked) combat?.notify('第2章「対岸の河港」は未開放です', 2.2); else if (!isCur) combat?.notify('隣接するエリアのみ移動できます', 2.0); }
+    });
+  }
+  syncWorldMapInfo();
+}
+function syncWorldMapFocusStyles() {
+  if (!wmSvg) return;
+  wmSvg.querySelectorAll('.wm-node').forEach(node => {
+    node.classList.toggle('is-focused', node.getAttribute('data-node-id') === worldMapFocusId);
+  });
+  syncWorldMapInfo();
+}
+function openWorldMap() {
+  if (!combat || switchingArea || combat.paused) return;
+  if (combat.p1 && !combat.p1.named) return;
+  closeDialog();
+  menuPanel.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false');
+  p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', 'false');
+  keys.clear();
+  if (combat) { combat.buffer = null; combat.charging = false; combat.chargeT = 0; combat.pendingCharge = false; }
+  if (walker) walker.way = [];
+  const curId = normalizeMapAreaId(combat.areaId);
+  const adj = getAdjacentAreaIds(curId);
+  worldMapFocusId = adj[0] || curId;
+  worldMapOpen = true;
+  wmOverlay.classList.add('open');
+  wmBtn?.setAttribute('aria-expanded', 'true');
+  renderWorldMap();
+}
+function closeWorldMap() {
+  if (!worldMapOpen) return;
+  worldMapOpen = false;
+  wmOverlay.classList.remove('open');
+  wmBtn?.setAttribute('aria-expanded', 'false');
+  portalMustLeave = true;
+  portalCooldown = 1.6;
+}
+function moveWorldMapFocus(delta) {
+  const curId = normalizeMapAreaId(combat?.areaId || 'litna_town');
+  const adj = getAdjacentAreaIds(curId);
+  const list = adj.length ? adj : [curId];
+  const idx = list.indexOf(worldMapFocusId);
+  const next = idx < 0 ? 0 : (idx + delta + list.length) % list.length;
+  worldMapFocusId = list[next];
+  syncWorldMapFocusStyles();
+}
+async function travelWorldMap(targetId) {
+  const curId = normalizeMapAreaId(combat?.areaId || 'litna_town');
+  const adj = getAdjacentAreaIds(curId);
+  if (targetId === curId) { closeWorldMap(); return false; }
+  if (!adj.includes(targetId)) {
+    combat?.notify('隣接するエリアのみ移動できます', 2.0);
+    return false;
+  }
+  const fromDir = getTravelDir(curId, targetId);
+  if (targetId === 'mist_forest' && combat?.p2) combat.p2.visitedForest = true;
+  closeWorldMap();
+  portalMustLeave = true;
+  portalCooldown = 2.0;
+  await switchArea(targetId, fromDir);
+  return true;
+}
+wmBtn.onclick = () => { if (worldMapOpen) closeWorldMap(); else openWorldMap(); };
+document.getElementById('wm-close').onclick = closeWorldMap;
+document.getElementById('wm-go-btn').onclick = () => { travelWorldMap(worldMapFocusId); };
+wmOverlay.addEventListener('click', (e) => { if (e.target === wmOverlay) closeWorldMap(); });
 
 const menuBtn = document.getElementById('btn-menu');
 const menuPanel = document.getElementById('menu-panel');
@@ -757,14 +1090,11 @@ function renderP2Panel() {
   }
   gs.appendChild(shopR); p2Panel.appendChild(gs);
 
-  // Mist Cedar Forest, Old Mine, Allies, Masterwork Exchange, 6 Jobs & 20-Guild Ranking!
+  // World Map shortcut (replaces duplicate area-teleport button clutter!)
   const fs = document.createElement('div'); fs.className = 'p2-sec';
-  fs.innerHTML = '<div class="p2-sec-title">エリア移動・再遠征（初回記録は保持）</div>';
+  fs.innerHTML = '<div class="p2-sec-title">ワールドマップ・再遠征（隣接エリア移動・初回記録は保持）</div>';
   const fr = document.createElement('div'); fr.className = 'p2-row';
-  fr.appendChild(mk('リトナ宿場', isTownArea(combat.areaId), isTownArea(combat.areaId), async () => { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); await switchArea('litna_town', 'west'); }));
-  fr.appendChild(mk('川縁の草原（Lv.1〜4）', combat.areaId === 'riverside_meadow', combat.areaId === 'riverside_meadow', async () => { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); await switchArea('riverside_meadow', 'west'); }));
-  fr.appendChild(mk('霧杉の森（集団戦）', combat.areaId === 'mist_forest', combat.areaId === 'mist_forest', async () => { combat.p2.visitedForest = true; p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); await switchArea('mist_forest', 'west'); }));
-  fr.appendChild(mk('旧鉱山（鐘喰い）', combat.areaId === 'old_mine', combat.areaId === 'old_mine', async () => { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); await switchArea('old_mine', 'west'); }));
+  fr.appendChild(mk('ワールドマップを開く [M]', null, false, () => { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); openWorldMap(); }));
   fr.appendChild(mk('再遠征（敵・ボス再配置）', null, false, () => combat.reExpedition()));
   fr.appendChild(mk('第2章の河港（未提供）', null, false, () => combat.notify('第2章「対岸の河港」は未提供です（セーブはそのまま継続可）', 3.0)));
   fs.appendChild(fr); p2Panel.appendChild(fs);
@@ -980,6 +1310,16 @@ async function boot() {
       return Number(((rects.reduce((s, r) => s + r.width * r.height, 0) / (innerWidth * innerHeight)) * 100).toFixed(2));
     },
     getCameraPos: () => ({ x: Math.round(S.x), y: Math.round(S.y), zoom: Number(zoom().toFixed(2)), w: scene?.w, h: scene?.h }),
+    openWorldMap,
+    closeWorldMap,
+    travelWorldMap,
+    getWorldMapState: () => ({
+      open: worldMapOpen,
+      current: normalizeMapAreaId(combat?.areaId || 'litna_town'),
+      focused: worldMapFocusId,
+      adjacent: getAdjacentAreaIds(combat?.areaId || 'litna_town'),
+      ferryUnlocked: isFerryUnlocked(),
+    }),
   };
 }
 
@@ -1065,9 +1405,18 @@ function pollPad() {
     return [0, 0];
   }
 
-  if (selEdge && !activeDialogOpen) {
+  if (selEdge && !activeDialogOpen && !worldMapOpen) {
     buildBtn.click();
     if (p2Panel.classList.contains('open')) moveUiFocus('#p2-panel button', 0);
+    padPrev.x = btnX; padPrev.y = btnY; padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
+    return [0, 0];
+  }
+
+  if (worldMapOpen) {
+    if (upEdge || leftEdge) moveWorldMapFocus(-1);
+    else if (downEdge || rightEdge) moveWorldMapFocus(1);
+    else if (bEdge) closeWorldMap();
+    else if (aEdge) travelWorldMap(worldMapFocusId);
     padPrev.x = btnX; padPrev.y = btnY; padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
     return [0, 0];
   }
@@ -1237,9 +1586,10 @@ function tick(now) {
   const dt = Math.min(0.05, rawDt / 1000);
   if (scene && combat && dt > 0) {
     const [px, py] = pollPad();
-    const uiBlocking = activeDialogOpen || p2Panel.classList.contains('open') || Boolean(combat.p1 && !combat.p1.named && isTownArea(combat.areaId));
+    const uiBlocking = worldMapOpen || activeDialogOpen || p2Panel.classList.contains('open') || Boolean(combat.p1 && !combat.p1.named && isTownArea(combat.areaId));
     if (!combat.paused && !uiBlocking) {
       S.T += dt;
+      if (portalCooldown > 0) portalCooldown = Math.max(0, portalCooldown - dt);
       const kx = touchVec[0] || px || ((keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0));
       const ky = touchVec[1] || py || ((keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0));
       combat.step(dt, [kx, ky]);
@@ -1247,6 +1597,15 @@ function tick(now) {
       const [u, v] = walker.px(walker.p);
       S.x += (u - S.x) * (1 - Math.pow(0.001, dt));
       S.y += (v - 18 - S.y) * (1 - Math.pow(0.001, dt));
+      // Auto-open FF12-style World Map when stepping onto any area exit (no [E] required!)
+      const pe = combat.area.portalEast, pw = combat.area.portalWest;
+      const dE = pe ? Math.hypot(walker.p[0] - pe[0], walker.p[1] - pe[1]) : 99;
+      const dW = pw ? Math.hypot(walker.p[0] - pw[0], walker.p[1] - pw[1]) : 99;
+      const minPD = Math.min(dE, dW);
+      if (portalMustLeave && minPD > 2.25) portalMustLeave = false;
+      if (!portalMustLeave && portalCooldown <= 0 && !switchingArea && minPD < 1.45) {
+        openWorldMap();
+      }
     }
     updateHud(); paint(); put();
   }
@@ -1267,7 +1626,7 @@ view.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch') setInputMode('touch'); else setInputMode('keyboard');
   if (!walker || !combat || combat.paused) return;
   if (combat.p1 && !combat.p1.named) return;
-  if (activeDialogOpen || p2Panel.classList.contains('open')) return;
+  if (activeDialogOpen || p2Panel.classList.contains('open') || worldMapOpen) return;
   const p = view.at(e.clientX, e.clientY);
   if (isTownArea(combat.areaId)) {
     for (const pr of P1_PROPS) {
@@ -1307,10 +1666,18 @@ addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;
   setInputMode('keyboard');
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (worldMapOpen) {
+    if (e.code === 'Escape' || e.code === 'KeyM') { e.preventDefault(); closeWorldMap(); return; }
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); moveWorldMapFocus(-1); return; }
+    if (e.code === 'ArrowRight' || e.code === 'KeyD' || e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); moveWorldMapFocus(1); return; }
+    if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); travelWorldMap(worldMapFocusId); return; }
+    return;
+  }
   if (e.code === 'Escape' && p2Panel.classList.contains('open')) { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); return; }
+  if (e.code === 'KeyM' && combat && !combat.paused && !activeDialogOpen && (!combat.p1 || combat.p1.named)) { openWorldMap(); return; }
   if (e.code === 'KeyK' && combat && !combat.paused && !activeDialogOpen && (!combat.p1 || combat.p1.named)) { buildBtn.click(); return; }
   if (e.code === 'Escape' && activeDialogOpen) { closeDialog(); return; }
-  if (activeDialogOpen || p2Panel.classList.contains('open') || (combat?.p1 && !combat.p1.named && combat.areaId === 'mossvale_valley')) return;
+  if (activeDialogOpen || p2Panel.classList.contains('open') || (combat?.p1 && !combat.p1.named && isTownArea(combat.areaId))) return;
   if (e.code === 'KeyP' || e.code === 'Escape') { triggerPause(!combat?.paused, '手動一時停止'); return; }
   if (!combat || combat.paused) return;
   keys.add(e.code);
@@ -1333,7 +1700,6 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyJ') setJob(jobIdx + 1);
   if (e.code === 'KeyQ') { combat.setWeapon(combat.weaponIdx + 1); syncMenuLabels(); }
   if (e.code === 'KeyC') { combat.setCape(combat.capeIdx + 1); syncMenuLabels(); }
-  if (e.code === 'KeyM') { const ms = scene.meta.moods; light(ms[(ms.indexOf(S.mood) + 1) % ms.length]); }
 });
 addEventListener('keyup', (e) => {
   keys.delete(e.code);
