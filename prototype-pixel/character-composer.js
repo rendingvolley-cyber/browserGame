@@ -188,29 +188,25 @@ export class CharacterRoster {
         }
         const bob = Math.round(Math.sin(this.t * 4 + n.phase) * 1.4);
         if (marker) {
-          const by = Math.round(v) - 49 + bob;
-          g.fillStyle = "#221814"; g.fillRect(Math.round(u) - 6, by - 10, 12, 13);
-          g.fillStyle = mCol;
-          g.fillRect(Math.round(u) - 5, by - 9, 10, 11);
-          g.fillStyle = "#221814"; g.font = "bold 9px monospace"; g.textAlign = "center";
-          g.fillText(marker, Math.round(u), by);
+          const by = v - 49 + bob;
+          if (typeof window !== "undefined") {
+            window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
+            window.__OVERLAY_LABELS__.push({ kind: "badge", u, v: by, text: marker, col: mCol });
+          }
         } else if (this.nearNpc(this.w.p, 2.65) === n) {
           const im = (typeof window !== "undefined" && window.__PIXEL_RPG_INPUT_MODE__) || "keyboard";
           const kTag = im === "gamepad" ? "[A]" : (im === "touch" ? "タップ" : "[E]");
-          const label = `${kTag} ${n.name}`;
-          g.font = "bold 8px sans-serif";
-          const tw = Math.ceil(g.measureText(label).width) + 10;
-          const by = Math.round(v) - 49 + breathe;
-          g.fillStyle = "rgba(24,16,28,0.92)"; g.fillRect(Math.round(u) - Math.floor(tw / 2), by - 6, tw, 11);
-          g.fillStyle = "#ffe89a"; g.textAlign = "center";
-          g.fillText(label, Math.round(u), by + 2);
+          const by = v - 49 + breathe;
+          if (typeof window !== "undefined") {
+            window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
+            window.__OVERLAY_LABELS__.push({ kind: "tag", u, v: by, text: `${kTag} ${n.name}`, col: "#ffe89a" });
+          }
         } else if (roleTag) {
-          g.font = "bold 7px sans-serif";
-          const tw = Math.ceil(g.measureText(roleTag).width) + 8;
-          const by = Math.round(v) - 47 + breathe;
-          g.fillStyle = "rgba(24,16,28,0.88)"; g.fillRect(Math.round(u) - Math.floor(tw / 2), by - 5, tw, 10);
-          g.fillStyle = roleCol; g.textAlign = "center";
-          g.fillText(roleTag, Math.round(u), by + 2);
+          const by = v - 47 + breathe;
+          if (typeof window !== "undefined") {
+            window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
+            window.__OVERLAY_LABELS__.push({ kind: "tag", u, v: by, text: roleTag, col: roleCol });
+          }
         }
       }]);
     }
