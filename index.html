@@ -172,7 +172,7 @@
     width: min(468px, 94vw); color: var(--ui-ink); line-height: 1.6; text-align: center;
     box-shadow: 0 14px 36px rgba(30,22,16,0.48);
   }
-  .p1-intro-emblem { width: 108px; height: 64px; object-fit: contain; margin: -6px auto -8px; display: block; pointer-events: none; }
+  .p1-intro-emblem { width: 100px; height: 58px; object-fit: contain; margin: -4px auto 6px; display: block; pointer-events: none; }
   .p1-intro-hero {
     width: 82px; height: 82px; margin: 0 auto 8px; border-radius: 50%;
     background: radial-gradient(circle at 35% 30%, #fffaf0, #e1cda0);
@@ -184,8 +184,12 @@
   .p1-card p { font-size: 12.5px; color: var(--ui-ink-soft); margin-bottom: 12px; white-space: pre-line; text-align: left; }
   .p1-input-row { display: flex; gap: 8px; margin-bottom: 10px; }
   .p1-input-row input {
-    flex: 1; padding: 8px 11px; border-radius: 8px; border: 2px solid var(--ui-ink);
+    flex: 1; padding: 8px 11px; border-radius: 8px; border: 2px solid var(--ui-ink-soft);
     background: #fffaf0; color: var(--ui-ink); font: inherit; font-size: 13px; font-weight: 700;
+    outline: none;
+  }
+  .p1-input-row input:focus {
+    border-color: var(--ui-teal); box-shadow: 0 0 0 3px var(--ui-focus);
   }
   .p1-btn-primary {
     background: linear-gradient(180deg, #ffd975 0%, #dca43f 100%); color: #24180e;
@@ -196,71 +200,138 @@
     background: var(--ui-paper-light); color: var(--ui-ink-soft); border: 1.5px solid var(--ui-ink-soft);
     border-radius: 8px; padding: 6px 14px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
   }
-  /* Cozy Atlas NPC Dialogue Box with Hand-Painted Parchment Frame & Live Cute Portrait! */
+  /* MOSSVALE Cozy Atlas Dialogue UI — Astra DIALOGUE_SYSTEM_ASTRA.md (NO stretched 9-slice ribbon, floating bust-up!) */
   .p1-dialog {
-    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
-    display: none; flex-direction: row; align-items: flex-start; gap: 12px; width: min(760px, 95vw);
-    background: linear-gradient(180deg, #fff5dc 0%, #f1e3bd 100%);
-    border: 20px solid transparent; border-image: url("./assets/ui/cozy_v1/ui_dialog_9.png") 36 40 / 20px 24px stretch;
-    border-radius: 12px; padding: 2px 6px 4px; z-index: 26;
-    box-shadow: 0 12px 30px rgba(32,24,18,0.48);
+    --d-ink: #2C221B; --d-brass: #C99D56; --d-teal: #23766B; --d-seal: #E88465;
+    --d-rail: 218px; --d-size: 212px;
+    position: fixed; inset: 0; z-index: 36;
+    display: none; align-items: end; justify-items: center;
+    background: rgba(44, 34, 27, 0.18);
+    padding: calc(28px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right))
+             calc(22px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
     color: var(--ui-ink);
   }
-  .p1-dialog.open { display: flex; }
-  .p1-portrait-frame {
-    width: 112px; height: 112px; border-radius: 14px; flex-shrink: 0; position: relative;
-    background: radial-gradient(circle at 40% 28%, #fffaf0, #dfd0a8);
-    overflow: hidden; display: flex; align-items: center; justify-content: center;
+  .p1-dialog.open { display: grid; }
+  .p1-paper {
+    position: relative; box-sizing: border-box;
+    width: min(940px, 100%); min-height: 164px; overflow: visible;
+    padding: 30px 26px 18px var(--d-rail);
+    border: 1.5px solid var(--d-ink); border-radius: 16px;
+    background: linear-gradient(180deg, #FBF3DF 0%, #EDE0BF 100%);
+    box-shadow: inset 0 2px 0 rgba(255,255,255,0.68), 0 12px 30px rgba(42,26,16,0.34);
   }
-  .p1-portrait-frame img.portrait-hi {
-    width: 100%; height: 100%; object-fit: cover; object-position: center 18%;
-    display: block; image-rendering: auto; border-radius: 10px;
+  .p1-paper::before {
+    content: ""; position: absolute; inset: 5px; border: 1px solid var(--d-brass);
+    border-radius: 11px; pointer-events: none;
   }
-  .p1-portrait-frame canvas { width: 96px; height: 96px; display: block; image-rendering: pixelated; border-radius: 10px; }
-  .p1-portrait-frame.hidden { display: none; }
-  .p1-portrait-frame::after {
-    content: ""; position: absolute; inset: 0; pointer-events: none;
-    background: url("./assets/ui/cozy_v1/ui_portrait_npc.png") center/100% 100% no-repeat;
+  .p1-paper.no-portrait { --d-rail: 28px; }
+  .p1-corners { position: absolute; inset: 8px; pointer-events: none; }
+  .p1-corners i {
+    position: absolute; width: 7px; height: 7px; background: var(--d-brass);
+    border: 1px solid rgba(44,34,27,0.45);
+    transform: translate(-50%, -50%) rotate(45deg);
   }
-  .p1-dialog-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .p1-corners i:nth-child(2), .p1-corners i:nth-child(4) { left: 100%; }
+  .p1-corners i:nth-child(3), .p1-corners i:nth-child(4) { top: 100%; }
+  .p1-portrait-slot {
+    position: absolute; left: 8px; top: calc(122px - var(--d-size));
+    width: var(--d-size); height: var(--d-size);
+    pointer-events: none; display: flex; align-items: flex-end; justify-content: center;
+    overflow: visible;
+  }
+  .p1-portrait-slot.hidden { display: none; }
+  .p1-portrait-slot img {
+    width: 100%; height: 100%; object-fit: contain; object-position: bottom center;
+    display: block; filter: drop-shadow(0 6px 8px rgba(42,26,16,0.30));
+  }
+  .p1-portrait-slot canvas {
+    width: 116px; height: 116px; image-rendering: pixelated;
+    filter: drop-shadow(0 5px 6px rgba(42,26,16,0.30));
+  }
   .p1-dialog-speaker {
-    display: inline-block; align-self: flex-start; font-size: 13px; font-weight: 800;
-    background: var(--ui-teal); color: var(--ui-paper-light); padding: 2px 11px; border-radius: 999px;
-    border: 1.5px solid var(--ui-ink);
+    position: absolute; left: var(--d-rail); top: 0; transform: translateY(-50%);
+    display: inline-flex; align-items: baseline; gap: 7px; margin: 0;
+    background: var(--d-role, var(--d-teal)); color: #FBF3DF;
+    border: 1.5px solid var(--d-ink); border-radius: 999px;
+    padding: 4px 16px; font-size: 17px; font-weight: 800; line-height: 1.3;
+    box-shadow: 0 3px 0 rgba(44,34,27,0.22);
   }
-  .p1-dialog-line { font-size: 14px; font-weight: 600; color: var(--ui-ink); line-height: 1.65; white-space: pre-line; min-height: 2.2em; }
+  .p1-dialog-speaker small { font-size: 12px; font-weight: 700; opacity: 0.88; }
+  .p1-paper[data-role="inn"]       { --d-role: #874629; }
+  .p1-paper[data-role="shop"]      { --d-role: #684574; }
+  .p1-paper[data-role="guild"]     { --d-role: #375679; }
+  .p1-paper[data-role="smith"]     { --d-role: #943F2E; }
+  .p1-paper[data-role="ferry"]     { --d-role: #23766B; }
+  .p1-paper[data-role="companion"] { --d-role: #823C53; }
+  .p1-paper[data-role="hero"]      { --d-role: #2C221B; }
+  .p1-dialog-back {
+    position: absolute; right: 16px; top: 0; transform: translateY(-50%);
+    background: #FBF3DF; color: #5c4636; border: 1.5px solid #8a704d; border-radius: 999px;
+    padding: 3px 13px; min-height: 30px; font: inherit; font-size: 12px; font-weight: 800;
+    cursor: pointer; box-shadow: 0 2px 0 rgba(44,34,27,0.18);
+  }
+  .p1-dialog-back:hover { background: #fff9eb; color: var(--d-ink); }
+  .p1-dialog-line {
+    font-size: 17.5px; font-weight: 600; color: #382F29;
+    line-height: 1.68; white-space: pre-line; line-break: strict; min-height: 2.8em;
+    margin: 2px 0 10px;
+  }
   .p1-dialog-next {
-    align-self: flex-end; background: var(--ui-teal); color: #fff8e4;
-    border: 1.5px solid var(--ui-ink); border-radius: 999px; padding: 5px 15px;
-    font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
-    box-shadow: 0 2px 0 rgba(56,47,41,0.28);
-    animation: p1NextPulse 1.4s ease-in-out infinite;
+    display: inline-flex; align-items: center; gap: 7px; margin-left: auto; float: right;
+    background: none; border: 0; padding: 6px 4px; min-height: 36px;
+    color: var(--d-teal); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
   }
-  .p1-dialog-next:hover, .p1-dialog-next.is-pad-focus {
-    background: #1a5c53; outline: 3px solid var(--ui-focus); outline-offset: 1px;
+  .p1-dialog-next::before {
+    content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--d-seal);
+    box-shadow: 0 0 0 2px rgba(232,132,101,0.28);
+    animation: p1DotPulse 1.25s ease-in-out infinite;
   }
-  @keyframes p1NextPulse { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
-  .p1-choices { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
+  @keyframes p1DotPulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.76); opacity: 0.55; } }
+  .p1-dialog-next kbd, .p1-choice-btn kbd {
+    font: inherit; font-size: 11px; font-weight: 800;
+    border: 1px solid currentColor; border-radius: 5px; padding: 0 5px; line-height: 1.45;
+  }
+  .p1-choices {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px; margin-top: 4px; clear: both;
+  }
   .p1-choice-btn {
-    text-align: left; background: var(--ui-paper-light); color: var(--ui-ink);
-    border: 1.5px solid var(--ui-ink-soft); border-radius: 8px; padding: 7px 11px;
-    font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; gap: 2px;
-    box-shadow: 0 2px 0 rgba(56,47,41,0.16);
+    position: relative; text-align: left; background: #FBF3DF; color: var(--d-ink);
+    border: 1px solid #866c47; border-radius: 10px; padding: 9px 12px; min-height: 46px;
+    font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
+    display: flex; flex-direction: column; justify-content: center; gap: 2px;
+    box-shadow: 0 2px 0 rgba(56,47,41,0.12);
+    transition: background 110ms ease, border-color 110ms ease;
   }
-  .p1-choice-btn:hover:not(:disabled) { background: var(--ui-water-light); border-color: var(--ui-teal); }
-  body[data-input="gamepad"] .p1-choice-btn:hover:not(.is-pad-focus):not(:disabled) {
-    background: var(--ui-paper-light); border-color: var(--ui-ink-soft);
+  .p1-choice-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .p1-choice-title > span::before { content: "▸"; visibility: hidden; margin-right: 5px; color: var(--d-teal); font-weight: 900; }
+  .p1-choice-btn kbd { display: none; color: var(--d-teal); flex-shrink: 0; }
+  body:not([data-input="gamepad"]) .p1-choice-btn:hover:not(:disabled) {
+    background: #eff7f1; border-color: var(--d-teal);
   }
   .p1-choice-btn.is-pad-focus, .p1-choice-btn:focus-visible {
-    background: #e5f5ec; border-color: var(--ui-teal);
-    box-shadow: 0 0 0 3px var(--ui-focus), 0 2px 0 rgba(56,47,41,0.24);
-    outline: none;
+    background: #dceee4; border-color: var(--d-teal);
+    outline: 2px solid var(--d-teal); outline-offset: -1px;
   }
-  .p1-choice-btn.is-pad-focus > span:first-child::before {
-    content: "▸ "; color: var(--ui-teal); font-weight: 900;
+  .p1-choice-btn.is-pad-focus .p1-choice-title > span::before { visibility: visible; }
+  body:not([data-input="touch"]) .p1-choice-btn.is-pad-focus kbd { display: inline-block; }
+  .p1-choice-btn:disabled { opacity: 0.52; cursor: not-allowed; }
+  .p1-choice-preview { font-size: 11px; color: #2d665c; font-weight: 600; padding-left: 14px; }
+  @media (max-width: 900px), (max-height: 500px) {
+    .p1-dialog { --d-rail: 136px; --d-size: 132px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+    .p1-paper { min-height: 118px; padding: 22px 16px 12px var(--d-rail); }
+    .p1-portrait-slot { top: -32px; left: 4px; }
+    .p1-dialog-speaker { font-size: 14.5px; padding: 3px 12px; }
+    .p1-dialog-speaker small { font-size: 11px; }
+    .p1-dialog-line { font-size: 15px; line-height: 1.5; margin-bottom: 6px; min-height: 2.2em; }
+    .p1-choices { gap: 5px; }
+    .p1-choice-btn { min-height: 40px; padding: 6px 9px; font-size: 12.5px; }
   }
-  .p1-choice-btn:disabled { opacity: 0.54; cursor: not-allowed; }
-  .p1-choice-preview { font-size: 10.5px; color: var(--ui-teal); font-weight: 700; }
+  @media (max-width: 540px) {
+    .p1-dialog { --d-rail: 102px; --d-size: 98px; }
+    .p1-dialog-speaker small { display: none; }
+    .p1-choices { grid-template-columns: 1fr; }
+  }
   .p1-log { max-height: 160px; overflow-y: auto; font-size: 11px; color: var(--ui-ink); line-height: 1.5; border-top: 1.5px dashed var(--ui-paper-shadow); padding-top: 6px; }
   .boot-loader {
     position: fixed; inset: 0; display: flex; flex-direction: column; gap: 8px;
@@ -576,6 +647,7 @@
   <div class="p1-log" id="p1-log"></div>
   <details class="dev-details">
     <summary>開発・保存データ ▸</summary>
+    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v18</strong></div>
     <div class="menu-row"><span>データ</span>
       <div>
         <button id="btn-export">JSON</button>
@@ -611,18 +683,20 @@
     <button class="p1-btn-sub" id="p1-intro-skip">スキップしてすぐ歩く</button>
   </div>
 </div>
-<div class="p1-dialog" id="p1-dialog">
-  <div class="p1-portrait-frame hidden" id="p1-portrait-frame">
-    <img id="npc-portrait-img" class="portrait-hi" alt="" style="display:none;" />
-    <canvas id="npc-portrait-cv" width="64" height="64"></canvas>
-  </div>
-  <div class="p1-dialog-body">
-    <div class="p1-dialog-speaker" id="p1-dialog-speaker"></div>
-    <div class="p1-dialog-line" id="p1-dialog-line"></div>
-    <button type="button" class="p1-dialog-next" id="p1-dialog-next" style="display:none;">▼ 次へ（A / Enter）</button>
-    <div class="p1-choices" id="p1-choices"></div>
-  </div>
-</div>
+<section class="p1-dialog" id="p1-dialog" role="dialog" aria-modal="true" aria-labelledby="p1-dialog-speaker" tabindex="-1">
+  <article class="p1-paper" id="p1-paper" data-role="ferry">
+    <span class="p1-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <div class="p1-portrait-slot hidden" id="p1-portrait-frame" aria-hidden="true">
+      <img id="npc-portrait-img" alt="" style="display:none;" />
+      <canvas id="npc-portrait-cv" width="64" height="64" style="display:none;"></canvas>
+    </div>
+    <h2 class="p1-dialog-speaker" id="p1-dialog-speaker"></h2>
+    <button type="button" class="p1-dialog-back" id="p1-dialog-back">戻る</button>
+    <p class="p1-dialog-line" id="p1-dialog-line"></p>
+    <button type="button" class="p1-dialog-next" id="p1-dialog-next" style="display:none;"></button>
+    <div class="p1-choices" id="p1-choices" role="group" aria-label="返事"></div>
+  </article>
+</section>
 <div class="skill-dock" id="skill-dock" aria-label="スキルと操作">
   <button class="sd-slot primary" id="sd-atk" type="button"><span class="sd-key" id="sdk-atk">1</span><img class="sd-ic" id="sdi-atk" src="./assets/ui/cozy_v1/ic_atk_slash.png" alt="" /><span class="sd-name" id="sdn-atk">斬</span><span class="sd-cd" id="sdc-atk"></span></button>
   <button class="sd-slot" id="sd-s0" type="button"><span class="sd-key" id="sdk-s0">2</span><img class="sd-ic" id="sdi-s0" src="./assets/ui/cozy_v1/ic_spin.png" alt="" /><span class="sd-name" id="sdn-s0">技1</span><span class="sd-cd" id="sdc-s0"></span></button>
@@ -649,9 +723,9 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v17';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v18';
 import { CharacterRoster } from './character-composer.js?v=ch1v16';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v17';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v18';
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=v3litna';
 import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=v3litna';
 
@@ -786,6 +860,8 @@ async function switchArea(targetId, fromDir = 'west', opts = {}) {
     if (combat) {
       combat.w = walker;
       if (!opts.keepState) combat.enterArea(targetId, fromDir);
+      if (targetId === 'mist_forest' && combat.lv < 3) combat.notify('霧杉の森（推奨 Lv.3〜7）— 無理は禁物', 3.2);
+      else if (targetId === 'old_mine' && combat.lv < 5) combat.notify('旧鉱山（推奨 Lv.6〜10）— 強敵に注意', 3.2);
     }
     portalMustLeave = true;
     portalCooldown = Math.max(portalCooldown, 1.4);
@@ -889,10 +965,37 @@ function syncMenuLabels() {
   }
 }
 let activeDialogOpen = false;
-let dialogState = null; // { ownerId, lines, beatIdx, charIdx, typingTimer, typingDone, choicesReady, choices, focusIdx }
+let dialogState = null;
 const HI_PORTRAIT_IDS = new Set(['hero', 'towa', 'garo', 'nii', 'isa', 'oru', 'sena']);
+const DIALOG_ROLE_MAP = {
+  towa: 'inn', nii: 'shop', isa: 'guild', garo: 'smith', oru: 'ferry', sena: 'companion', hero: 'hero',
+};
+const DIALOG_VOICE_HZ = {
+  hero: 330, towa: 392, garo: 294, nii: 440, isa: 370, oru: 262, sena: 415,
+};
+const REDUCE_MOTION = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+let _dlgVoiceCtx = null;
+function playDialogBlip(speakerId) {
+  if (combat?.sfx?.muted) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!_dlgVoiceCtx) _dlgVoiceCtx = new AC();
+    if (_dlgVoiceCtx.state === 'suspended') return;
+    const t = _dlgVoiceCtx.currentTime;
+    const o = _dlgVoiceCtx.createOscillator();
+    const g = _dlgVoiceCtx.createGain();
+    o.type = 'triangle';
+    o.frequency.value = (DIALOG_VOICE_HZ[speakerId] || 340) + (Math.random() - 0.5) * 18;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.022, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.032);
+    o.connect(g).connect(_dlgVoiceCtx.destination);
+    o.start(t); o.stop(t + 0.036);
+  } catch {}
+}
 function clearDialogTimer() {
-  if (dialogState?.typingTimer) { clearInterval(dialogState.typingTimer); dialogState.typingTimer = null; }
+  if (dialogState?.typingTimer) { clearTimeout(dialogState.typingTimer); dialogState.typingTimer = null; }
 }
 function updateDialogFocusVisual() {
   const btns = Array.from(document.querySelectorAll('#p1-choices .p1-choice-btn'));
@@ -923,9 +1026,23 @@ function showDialogChoices() {
   dialogState.choicesReady = true;
   document.getElementById('p1-dialog-next').style.display = 'none';
   const wrap = document.getElementById('p1-choices');
-  wrap.style.display = 'flex';
+  wrap.style.display = 'grid';
   dialogState.focusIdx = 0;
   updateDialogFocusVisual();
+}
+function setDialogSpeakerLabel(rawSpeaker) {
+  const el = document.getElementById('p1-dialog-speaker');
+  if (!el) return;
+  const m = String(rawSpeaker || '').match(/^(.+?)\s*[（(](.+?)[）)]\s*$/);
+  el.textContent = '';
+  if (m) {
+    const nm = document.createTextNode(m[1] + ' ');
+    const sm = document.createElement('small');
+    sm.textContent = m[2];
+    el.appendChild(nm); el.appendChild(sm);
+  } else {
+    el.textContent = String(rawSpeaker || '');
+  }
 }
 function renderDialogBeat() {
   if (!dialogState) return;
@@ -941,23 +1058,50 @@ function renderDialogBeat() {
   lineEl.textContent = '';
   wrap.style.display = 'none';
   if (nextBtn) {
-    nextBtn.style.display = 'inline-block';
+    nextBtn.style.display = 'inline-flex';
     const im = window.__PIXEL_RPG_INPUT_MODE__ || 'keyboard';
-    const keyHint = im === 'gamepad' ? 'A' : (im === 'touch' ? 'タップ' : 'Enter / A');
-    nextBtn.textContent = hasMoreBeats ? `▼ 次へ（${keyHint}）` : `▼ 選択肢へ（${keyHint}）`;
+    nextBtn.textContent = '';
+    const lbl = document.createTextNode(hasMoreBeats ? '次へ' : '選択肢へ');
+    nextBtn.appendChild(lbl);
+    if (im !== 'touch') {
+      const k = document.createElement('kbd');
+      k.textContent = im === 'gamepad' ? 'A' : 'Enter';
+      nextBtn.appendChild(k);
+    }
+  }
+  // Subtle shoulder hop on speaking beat
+  if (!REDUCE_MOTION) {
+    const pImg = document.getElementById('npc-portrait-img');
+    if (pImg && pImg.style.display !== 'none' && pImg.style.opacity !== '0') {
+      pImg.animate([{ transform: 'translateY(0) rotate(0deg)' }, { transform: 'translateY(-3px) rotate(-0.8deg)' }, { transform: 'translateY(0) rotate(0deg)' }], 170);
+    }
   }
   updateDialogFocusVisual();
-  dialogState.typingTimer = setInterval(() => {
-    if (!dialogState) { return; }
-    dialogState.charIdx = Math.min(full.length, dialogState.charIdx + 2);
-    lineEl.textContent = full.slice(0, dialogState.charIdx);
-    if (dialogState.charIdx >= full.length) {
-      clearDialogTimer();
+  const chars = typeof Intl !== 'undefined' && Intl.Segmenter
+    ? Array.from(new Intl.Segmenter('ja', { granularity: 'grapheme' }).segment(full), s => s.segment)
+    : Array.from(full);
+  const stepType = () => {
+    if (!dialogState) return;
+    dialogState.charIdx += 1;
+    lineEl.textContent = chars.slice(0, dialogState.charIdx).join('');
+    const ch = chars[dialogState.charIdx - 1] || '';
+    if (dialogState.charIdx % 2 === 1 && !/[\s、。…！？!?「」・]/.test(ch)) {
+      playDialogBlip(dialogState.ownerId);
+    }
+    if (dialogState.charIdx >= chars.length) {
+      dialogState.typingTimer = null;
       dialogState.typingDone = true;
       if (!hasMoreBeats) showDialogChoices();
       else updateDialogFocusVisual();
+      return;
     }
-  }, 20);
+    let delay = 26;
+    if (ch === '、') delay = 100;
+    else if (ch === '。' || ch === '！' || ch === '？') delay = 160;
+    else if (ch === '…' && chars[dialogState.charIdx] !== '…') delay = 220;
+    dialogState.typingTimer = setTimeout(stepType, delay);
+  };
+  dialogState.typingTimer = setTimeout(stepType, 20);
 }
 function advanceDialog() {
   if (!dialogState) return;
@@ -985,19 +1129,55 @@ function advanceDialog() {
   if (target) target.click();
 }
 document.getElementById('p1-dialog-next')?.addEventListener('click', (e) => { e.stopPropagation(); advanceDialog(); });
-document.getElementById('p1-dialog-line')?.addEventListener('click', () => { if (dialogState && !dialogState.choicesReady) advanceDialog(); });
+document.getElementById('p1-dialog-back')?.addEventListener('click', (e) => { e.stopPropagation(); closeDialog(); });
+document.getElementById('p1-paper')?.addEventListener('click', (e) => {
+  if (e.target.closest('button')) return;
+  if (dialogState && !dialogState.choicesReady) advanceDialog();
+});
+document.getElementById('p1-dialog')?.addEventListener('click', (e) => {
+  if (e.target.id === 'p1-dialog' && dialogState && !dialogState.choicesReady) advanceDialog();
+});
 function closeDialog() {
   clearDialogTimer();
   dialogState = null;
   activeDialogOpen = false;
-  document.getElementById('p1-dialog').classList.remove('open');
+  const dlgEl = document.getElementById('p1-dialog');
+  dlgEl.classList.remove('open');
+  const pImg = document.getElementById('npc-portrait-img');
+  if (pImg) {
+    pImg._reqToken = (pImg._reqToken || 0) + 1;
+    pImg.style.opacity = '0';
+    pImg.removeAttribute('src');
+    pImg.dataset.owner = '';
+  }
+  document.getElementById('p1-portrait-frame')?.classList.add('hidden');
+}
+const PORTRAIT_DECODED = new Map();
+if (typeof Image !== 'undefined') {
+  for (const id of ['hero', 'towa', 'garo', 'nii', 'isa', 'oru', 'sena']) {
+    const pre = new Image();
+    pre.alt = ''; pre.dataset.owner = id;
+    pre.src = `./portraits/portrait_${id}.png?v=p1`;
+    const pr = pre.decode ? pre.decode().then(() => pre).catch(() => null) : Promise.resolve(pre);
+    PORTRAIT_DECODED.set(id, pr);
+  }
 }
 function setPortrait(ownerId) {
   const pFrame = document.getElementById('p1-portrait-frame');
+  const pPaper = document.getElementById('p1-paper');
   const pImg = document.getElementById('npc-portrait-img');
   const pCv = document.getElementById('npc-portrait-cv');
   if (!pFrame || !pImg || !pCv) return;
+  const token = (pImg._reqToken = (pImg._reqToken || 0) + 1);
+  // Synchronous clear BEFORE showing new speaker name — ZERO stale previous-portrait flash!
+  pImg.style.opacity = '0';
+  pImg.removeAttribute('src');
+  pImg.dataset.owner = '';
+  pImg.style.display = 'none';
+  pCv.style.display = 'none';
+  pPaper?.setAttribute('data-role', DIALOG_ROLE_MAP[ownerId] || 'ferry');
   const fallbackPixel = () => {
+    if (pImg._reqToken !== token) return;
     pImg.style.display = 'none';
     pCv.style.display = 'block';
     let bmp = null;
@@ -1007,24 +1187,33 @@ function setPortrait(ownerId) {
       if (npc?.bmp) bmp = npc.bmp;
     }
     if (bmp) {
-      pFrame.classList.remove('hidden');
+      pFrame.classList.remove('hidden'); pPaper?.classList.remove('no-portrait');
       drawFacePortrait('npc-portrait-cv', bmp, NPC_PORTRAIT_Y[ownerId] ?? 8, 36);
     } else if (ownerId === 'hero' && walker?.sheet) {
-      pFrame.classList.remove('hidden');
+      pFrame.classList.remove('hidden'); pPaper?.classList.remove('no-portrait');
       drawFacePortrait('npc-portrait-cv', walker.sheet, 7, 36);
     } else {
-      pFrame.classList.add('hidden');
+      pFrame.classList.add('hidden'); pPaper?.classList.add('no-portrait');
     }
   };
   if (HI_PORTRAIT_IDS.has(ownerId)) {
-    const src = `./portraits/portrait_${ownerId}.png?v=p1`;
     pFrame.classList.remove('hidden');
-    pCv.style.display = 'none';
-    pImg.style.display = 'block';
-    pImg.onerror = () => { pImg.onerror = null; fallbackPixel(); };
-    if (pImg.dataset.owner !== ownerId) {
-      pImg.dataset.owner = ownerId;
-      pImg.src = src;
+    pPaper?.classList.remove('no-portrait');
+    const p = PORTRAIT_DECODED.get(ownerId);
+    if (p) {
+      p.then((decImg) => {
+        if (pImg._reqToken !== token || !activeDialogOpen) return;
+        if (!decImg) { fallbackPixel(); return; }
+        pImg.dataset.owner = ownerId;
+        pImg.src = decImg.src;
+        pImg.style.display = 'block';
+        pImg.style.opacity = '1';
+        if (!REDUCE_MOTION) {
+          pImg.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 140);
+        }
+      });
+    } else {
+      fallbackPixel();
     }
   } else {
     fallbackPixel();
@@ -1039,19 +1228,26 @@ function openDialog(ownerId, dlg) {
     combat.buffer = null; combat.charging = false; combat.chargeT = 0; combat.pendingCharge = false;
   }
   if (walker) walker.way = [];
-  document.getElementById('p1-dialog-speaker').textContent = dlg.speaker;
   setPortrait(ownerId);
+  setDialogSpeakerLabel(dlg.speaker);
   const wrap = document.getElementById('p1-choices');
   wrap.innerHTML = '';
   const choices = dlg.choices || [];
-  choices.forEach((ch, idx) => {
+  const im = window.__PIXEL_RPG_INPUT_MODE__ || 'keyboard';
+  choices.forEach((ch) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'p1-choice-btn';
     btn.disabled = Boolean(ch.disabled);
+    const titleRow = document.createElement('span');
+    titleRow.className = 'p1-choice-title';
     const title = document.createElement('span');
     title.textContent = ch.label;
-    btn.appendChild(title);
+    const kb = document.createElement('kbd');
+    kb.textContent = im === 'gamepad' ? 'A' : 'Enter';
+    titleRow.appendChild(title);
+    titleRow.appendChild(kb);
+    btn.appendChild(titleRow);
     if (ch.preview) {
       const prev = document.createElement('span');
       prev.className = 'p1-choice-preview';
@@ -1059,12 +1255,13 @@ function openDialog(ownerId, dlg) {
       btn.appendChild(prev);
     }
     btn.addEventListener('pointerenter', () => {
-      if (btn.disabled || !dialogState?.choicesReady) return;
+      if (btn.disabled || !dialogState?.choicesReady || window.__PIXEL_RPG_INPUT_MODE__ === 'gamepad') return;
       const enabled = Array.from(document.querySelectorAll('#p1-choices .p1-choice-btn')).filter(b => !b.disabled);
       const ei = enabled.indexOf(btn);
       if (ei >= 0) { dialogState.focusIdx = ei; updateDialogFocusVisual(); }
     });
-    btn.onclick = () => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
       if (btn.disabled) return;
       const res = combat.handleP1Choice(ch.id);
       if (res?.openDialog) { openDialog(ownerId, res.openDialog); syncMenuLabels(); return; }
@@ -2435,7 +2632,7 @@ view.addEventListener('pointerdown', (e) => {
     const [cu, cv] = walker.px(ch.pos);
     if (Math.hypot(cu - p[0], cv - 12 - p[1]) < 24) {
       const dist = Math.hypot(walker.p[0] - ch.pos[0], walker.p[1] - ch.pos[1]);
-      if (dist <= 2.3) { combat.openChest(ch.id); syncMenuLabels(); }
+      if (dist < 2.2 && Math.abs(walker.p[2] - ch.pos[2]) < 0.85) { combat.openChest(ch.id); syncMenuLabels(); }
       else {
         const ok = walker.go(ch.pos);
         combat.walkGoal = ok ? [...ch.pos] : null;

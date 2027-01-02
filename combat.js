@@ -462,7 +462,7 @@ export class PixelCombat {
       return false;
     }
     const dist = Math.hypot(this.w.p[0] - ch.pos[0], this.w.p[1] - ch.pos[1]);
-    if (dist > 2.3 || Math.abs(this.w.p[2] - ch.pos[2]) > 0.9) return false;
+    if (dist >= 2.2 || Math.abs(this.w.p[2] - ch.pos[2]) >= 0.85) return false;
     this.p1.settledIds[ch.id] = true;
     const gAmt = ch.gold || 30;
     const pAmt = ch.potions || 0;
@@ -2181,7 +2181,7 @@ export class PixelCombat {
         const sc = this.w.ground.cell(sp, 0.9);
         if (sc >= 0) this.w.p = this.w.ground.pos(sc);
       }
-      this.notify("倒れてしまった…宿場へ戻った（報酬保持・未討伐ボスのみ再配置）", 3.4);
+      this.notify("倒れてしまった…宿場へ戻った", 3.2);
       this.saveNow();
     }
   }
@@ -2673,7 +2673,7 @@ export class PixelCombat {
           const eName = e.name || (e.boss ? "大苔スライム" : (e.kind === "shield" ? "盾蕾" : (e.kind === "shooter" ? "莢射ち虫" : "苔スライム")));
           if (typeof window !== "undefined") {
             window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
-            window.__OVERLAY_LABELS__.push({ kind: "enemy", u, v: v - (e.boss ? 53 : 38), text: `${eName} D${e.def || 0}`, col: "#b8f6ff" });
+            window.__OVERLAY_LABELS__.push({ kind: "enemy", u, v: v - (e.boss ? 53 : 38), text: `${eName}（守${e.def || 0}）`, col: "#b8f6ff" });
           }
         }
       }]);
