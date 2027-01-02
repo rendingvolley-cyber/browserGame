@@ -92,6 +92,14 @@
       "submissionAllowed": true
     },
     {
+      "assetId": "portraits_v1",
+      "paths": ["portraits/portrait_towa.png", "portraits/portrait_garo.png", "portraits/portrait_nii.png", "portraits/portrait_isa.png", "portraits/portrait_oru.png", "portraits/portrait_sena.png", "portraits/portrait_hero.png"],
+      "generator": "Muse (mossvale_portraits_v1.zip, Drive 1NnJ4_5DZ6N5NQNXAsg9h8Tzutu9d0QoR, ZIP SHA256 031f70110f49b614a162195980ebd73bb50b5c546ae49a8a70237bacc504f31e; 7 original 512x512 RGBA transparent bust-up portraits)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
       "assetId": "fox_ice_swordsman",
       "paths": ["chars/fox_*.png"],
       "generator": "Muse (mossvale_fox_hero_v1.zip / mossvale_fox_motion_pack_v2.zip)",

@@ -178,6 +178,10 @@ export function buildNpcDialog(npcId, p1, combat) {
     if (!p1.innLit) {
       return {
         speaker: "トワ（宿主）",
+        lines: [
+          "あっ、やっと目が覚めたんだね。よかった……対岸の灯りが消えてから、宿までずっと真っ暗で困ってたんだ。",
+          "厨房の入口に濡れた灯芯があるし、軒下に予備もあるかも。……そういえば名前、まだ聞いてなかったね。",
+        ],
         line: "厨房が真っ暗で困ってるんだ。入口のそばに濡れた灯芯がある。軒下に予備もあるかも。……名前、まだ聞いてなかったね。",
         choices: [
           { id: "open_wick", label: "濡れた灯芯を調べる（手帳鑑定）" },
@@ -191,6 +195,10 @@ export function buildNpcDialog(npcId, p1, combat) {
         : (combat?.questStage === "boss_down" ? "（大苔を退けた記録、ちゃんと残ってるよ）" : "");
       return {
         speaker: "トワ（宿主）",
+        lines: [
+          `${name}、おかげで厨房に灯りが戻ったよ！ ほっとして膝が抜けそう。名前、もう宿帳に書いておいたからね。`,
+          `冷める前に食べな。広場のイサに話せばギルド登録（Fランク）できるよ。紹介状は私から出しとくね。${legacyNote}`,
+        ],
         line: `${name}、もう名前は宿帳に書いといたよ。冷める前に食べな。広場のイサに [E] で話せばギルド登録（Fランク）できるよ。紹介状は出しとくね。${legacyNote}`,
         choices: [
           { id: "heal_rest", label: "宿で一息つく（HP全回復）" },
@@ -201,6 +209,10 @@ export function buildNpcDialog(npcId, p1, combat) {
     if (p1.pierLit) {
       return {
         speaker: "トワ（宿主）",
+        lines: [
+          `${name}、さっき船鐘の音がここまで響いたよ……！`,
+          "宿の窓と桟橋、これでやっと朝が来たね。帰ってくる場所は、ちゃんと温めておくよ。",
+        ],
         line: `${name}、聞いたよ。渡し場まで灯ったって。宿の窓と桟橋、これでやっと朝が来たね。`,
         choices: [
           { id: "heal_rest", label: "宿で休む（HP全回復）" },
@@ -210,6 +222,10 @@ export function buildNpcDialog(npcId, p1, combat) {
     }
     return {
       speaker: "トワ（宿主）",
+      lines: [
+        `${name}、宿の灯りは消さないからね。疲れたらいつでも休んでいきな。`,
+        "川岸のオルや鍛冶のガロ、商人のニイもみんな話したがってたよ。顔を出しておいで。",
+      ],
       line: `${name}、宿の灯りは消さないよ。川岸のオルや鍛冶のガロ、商人のニイにも顔を出しておいで。`,
       choices: [
         { id: "heal_rest", label: "宿で休む（HP全回復）" },
@@ -226,6 +242,10 @@ export function buildNpcDialog(npcId, p1, combat) {
         : "（剣士・目利きで仮固定。転職・変更はP2以降で拡張）";
       return {
         speaker: "イサ（ギルド書記）",
+        lines: [
+          `身元照会、完了。${name}様ですね。トワの保証と宿帳の記録を確認しました。`,
+          `基本職は剣士、固有能力は目利きとしてギルド登録（Fランク）を行います。${loanNote}${preNote}`,
+        ],
         line: `身元照会、完了。${name}様。トワの保証を確認しました。基本職は剣士、固有能力は目利きとしてギルド登録（Fランク）を行います。${loanNote}${preNote}`,
         choices: [
           { id: "register_f", label: "Fランク登録を確定（貸与武具・作業台解放）" },
@@ -238,6 +258,10 @@ export function buildNpcDialog(npcId, p1, combat) {
       const doneText = count > 0 ? `現在の記録: ${count}/2件（${p1.postFJobs.map(id => JOB_LABELS[id] || id).join("・")}）` : "現在の記録: 0/2件";
       return {
         speaker: "イサ（ギルド書記）",
+        lines: [
+          "ギルドの記録は、目撃された事実だけを記載します。異なる仕事を2件済ませればEランクへ昇格です。",
+          `${doneText}。なお、渡し場の船鐘復旧はランクと別判定になります。`,
+        ],
         line: `記録は事実だけ記載します。異なる仕事を2件済ませればEランクです。${doneText}。なお、渡し場の船鐘復旧はランクと別判定です。`,
         choices: [
           { id: "show_log", label: "手帳の記録を見る" },
@@ -251,6 +275,10 @@ export function buildNpcDialog(npcId, p1, combat) {
       : "訂正。討伐ではなく、拾得・修理等の活動実績としてEランクを認定しています。";
     return {
       speaker: "イサ（ギルド書記）",
+      lines: [
+        `${name}様、Eランク待遇（指名・宿の机）が有効です。`,
+        `${factLine} 渡し場: ${p1.pierLit ? "点灯済み" : "未復旧"}。`,
+      ],
       line: `${name}様、Eランク待遇（指名・宿の机）が有効です。${factLine} 渡し場: ${p1.pierLit ? "点灯済み" : "未復旧"}。`,
       choices: [
         { id: "show_log", label: "手帳の記録を見る" },
@@ -267,6 +295,10 @@ export function buildNpcDialog(npcId, p1, combat) {
     if (canFirstPot) {
       return {
         speaker: "ガロ（鍛冶師）",
+        lines: [
+          "あっ、ちょうどいいところに来たね！ ほら、この鍋底、三ミリの穴があるんだ。あと一打で割れちゃうよ。",
+          "支給材で直してくれるなら、お礼に鳴り銅を一片あげるね！ 剣や防具も置いてるから、ついでに見ていく？",
+        ],
         line: "鍋底に三ミリの穴があるね。あと一打で割れちゃうよ。支給材で直してくれるなら、お礼に鳴り銅を一片あげるね！ 受注？ いらないよ、今ここで直しちゃおう。",
         choices: [
           { id: "open_gear_shop", label: "武器・防具を買う（剣／弓／外套／靴）", preview: `所持金: ${combat.gold}G / 購入して即装備` },
@@ -279,6 +311,10 @@ export function buildNpcDialog(npcId, p1, combat) {
     if (canRescue) {
       return {
         speaker: "ガロ（鍛冶師）",
+        lines: [
+          "手持ちの鳴り銅が切れちゃった？ 大丈夫、お金がなくても詰まないようにしてるからね。",
+          "支給材の反復修理をやれば「再生銅」を一片出せるよ。船鐘か鈴用で、店には売れないけどしっかり鳴るよ。",
+        ],
         line: "手持ちの鳴り銅が切れちゃった？ 大丈夫、お金がなくても詰まないよ。支給材の反復修理をやれば「再生銅」を一片出せるよ。船鐘か鈴用で、店には売れないからね。",
         choices: [
           { id: "garo_reclaimed", label: "反復修理をする（再生銅+1・転売不可）", preview: "結果: 再生銅1片（最大1所持・売却/換金不可） / 用途: オルの船鐘・寄せ鈴" },
@@ -316,7 +352,16 @@ export function buildNpcDialog(npcId, p1, combat) {
       : (p1.firstCopperWitnesses.includes("garo")
         ? "さっきの鍋、いい仕上がりだったよ！ 鳴り銅を売るか、鈴にするか、オルの船鐘にするかは、きみが決めてね。"
         : "噂は聞いたよ！ 鳴り銅がいるなら鍋仕事はまだあるから、無理に戦う必要はないよ。");
-    return { speaker: "ガロ（鍛冶師）", line, choices };
+    return {
+      speaker: "ガロ（鍛冶師）",
+      lines: p1.hasBellRing
+        ? ["その寄せ鈴、いい鳴りだね！ 三歩の距離で止めれば群れが寄るよ。", "あと一打で割れるところで止めたのがいいんだ。武器や防具もいつでも見せてね。"]
+        : (p1.firstCopperWitnesses.includes("garo")
+          ? ["さっきの鍋、いい仕上がりだったよ！", "鳴り銅を売るか、鈴にするか、オルの船鐘にするかは、きみが決めてね。"]
+          : ["噂は聞いたよ！ いい調子みたいだね。", "鳴り銅がいるなら鍋仕事はまだあるから、無理に戦う必要はないよ。"]),
+      line,
+      choices,
+    };
   }
 
   if (npcId === "nii") {
@@ -375,7 +420,16 @@ export function buildNpcDialog(npcId, p1, combat) {
     } else {
       line = "その銅、売る？ それとも次の客を連れてくる？ 決めるのはあんただよ。勝手に渡す真似はしない。";
     }
-    return { speaker: "ニイ（商人）", line, choices };
+    return {
+      speaker: "ニイ（商人）",
+      lines: p1.firstCopperUse === "sell"
+        ? ["その銅、売ったおかげで買い付けが進んだよ。", "次、川の向こうの仕入れ、手伝ってみる？ 買い戻したいなら50Gで取っとくよ。"]
+        : (p1.reclaimedCopper >= 1 && p1.ringCopper === 0
+          ? ["おっ、それはガロの再生銅だね。渡し場と鈴専用だから、うちじゃ買い取れないよ。", "……で、回復薬とか銅環、いるかい？ 旅は準備が九割だよ。"]
+          : ["よう、いい目をしてるね！ 回復薬も装飾も揃えてあるよ。", "その銅、売る？ それとも次の客を連れてくる？ 決めるのはあんただよ。"]),
+      line,
+      choices,
+    };
   }
 
   if (npcId === "oru") {
@@ -409,7 +463,16 @@ export function buildNpcDialog(npcId, p1, combat) {
       : (hasAnyCopper
         ? "その音、きれいな銅だね。……でも先に売るのも鈴にするのも、きみの自由だよ。船鐘に使うと決めたら渡してね。"
         : "風が鳴らないね。船鐘に鳴り銅か、ガロの再生銅が一片あれば試し鳴らしできるよ。……急がなくていいからね。");
-    return { speaker: "オル（渡し守）", line, choices };
+    return {
+      speaker: "オル（渡し守）",
+      lines: p1.pierLit
+        ? ["鳴ったよ……！ 対岸でも聞こえたかな？ 最初のお客さんが着いたね。", "次は霧の薄い朝に、向こう岸へ案内するよ。……本当に、ありがとう。"]
+        : (hasAnyCopper
+          ? ["あっ……その音、きれいな銅だね。風よりずっと澄んでる。", "でも先に売るのも鈴にするのも、きみの自由だよ。船鐘に使うと決めたら渡してね。"]
+          : ["今日も風が鳴らないね。川面ばっかり静かだよ……。", "船鐘に鳴り銅か、ガロの再生銅が一片あれば試し鳴らしできるよ。急がなくていいからね。"]),
+      line,
+      choices,
+    };
   }
 
   if (npcId === "sena") {
@@ -443,7 +506,18 @@ export function buildNpcDialog(npcId, p1, combat) {
     } else {
       line = "川岸のスライム、放っておくと危ないよ。同行が要るなら声をかけて。断っても損はないからね。";
     }
-    return { speaker: "セナ（前衛・AI同行）", line, choices };
+    return {
+      speaker: "セナ（前衛・AI同行）",
+      lines: p1.settledIds["sena_battle"]
+        ? [p1.hasBellRing ? "さっきの寄せ鈴、最高だったよ！" : "川岸、ちゃんと守れたね。", p1.hasBellRing ? "私が前で受け止めるから、次は集団狩りに行こう。" : "鳴り銅の件は私が見てたから、イサにもそのまま話せるよ。"]
+        : (p1.firstCopperOrigin && !p1.firstCopperWitnesses.includes("sena")
+          ? [`へえ、${p1.firstCopperOrigin === "salvage" ? "浅瀬で見つけたんだって？" : "ガロの鍋を直したんだって？"} 町で噂になってたよ。`, p1.hasBellRing ? "しかもその寄せ鈴、いい音だね！ 今度は一緒に集団狩りに行こうよ。" : "私は見てないけど、すごいね。次は一緒に川岸を回ってみない？"]
+          : (p1.senaFollowing
+            ? ["前に出るよ。背中は任せて！", "川岸のスライムを2体片付ければ、鳴り銅の目撃証言もバッチリ残せる。"]
+            : ["川岸のスライム、放っておくと危ないよ。", "同行が要るなら声をかけて。断っても損はないからね。"])),
+      line,
+      choices,
+    };
   }
 
   return null;
@@ -471,17 +545,11 @@ export function getP1PropEntries(w, t, p1, mood) {
     Math.hypot(w.p[0] - pos[0], w.p[1] - pos[1]) < maxD && Math.abs(w.p[2] - pos[2]) < 0.75;
 
   const drawTag = (g, u, v, txt, col = "#ffe89a") => {
-    g.font = "bold 8px sans-serif";
-    const tw = Math.ceil(g.measureText(txt).width) + 10;
-    const bx = Math.round(u), by = Math.round(v - 28 + Math.sin(t * 4.5) * 1.2);
-    g.fillStyle = "rgba(24,16,28,0.92)";
-    g.fillRect(bx - Math.floor(tw / 2), by - 9, tw, 12);
-    g.fillStyle = col;
-    g.fillRect(bx - Math.floor(tw / 2), by - 9, tw, 1);
-    g.fillRect(bx - Math.floor(tw / 2), by + 2, tw, 1);
-    g.textAlign = "center";
-    g.fillStyle = "#fff8dc";
-    g.fillText(txt, bx, by);
+    const by = v - 28 + Math.sin(t * 4.5) * 1.2;
+    if (typeof window !== "undefined") {
+      window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
+      window.__OVERLAY_LABELS__.push({ kind: "tag", u, v: by, text: txt, col });
+    }
   };
 
   const propDrawSize = {

@@ -203,8 +203,12 @@
     background: radial-gradient(circle at 40% 28%, #fffaf0, #dfd0a8);
     overflow: hidden; display: flex; align-items: center; justify-content: center;
   }
-  .p1-portrait-frame.hidden { display: none; }
+  .p1-portrait-frame img.portrait-hi {
+    width: 100%; height: 100%; object-fit: cover; object-position: center 18%;
+    display: block; image-rendering: auto; border-radius: 10px;
+  }
   .p1-portrait-frame canvas { width: 96px; height: 96px; display: block; image-rendering: pixelated; border-radius: 10px; }
+  .p1-portrait-frame.hidden { display: none; }
   .p1-portrait-frame::after {
     content: ""; position: absolute; inset: 0; pointer-events: none;
     background: url("./assets/ui/cozy_v1/ui_portrait_npc.png") center/100% 100% no-repeat;
@@ -215,7 +219,18 @@
     background: var(--ui-teal); color: var(--ui-paper-light); padding: 2px 11px; border-radius: 999px;
     border: 1.5px solid var(--ui-ink);
   }
-  .p1-dialog-line { font-size: 14px; font-weight: 600; color: var(--ui-ink); line-height: 1.6; white-space: pre-line; }
+  .p1-dialog-line { font-size: 14px; font-weight: 600; color: var(--ui-ink); line-height: 1.65; white-space: pre-line; min-height: 2.2em; }
+  .p1-dialog-next {
+    align-self: flex-end; background: var(--ui-teal); color: #fff8e4;
+    border: 1.5px solid var(--ui-ink); border-radius: 999px; padding: 5px 15px;
+    font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 2px 0 rgba(56,47,41,0.28);
+    animation: p1NextPulse 1.4s ease-in-out infinite;
+  }
+  .p1-dialog-next:hover, .p1-dialog-next.is-pad-focus {
+    background: #1a5c53; outline: 3px solid var(--ui-focus); outline-offset: 1px;
+  }
+  @keyframes p1NextPulse { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
   .p1-choices { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
   .p1-choice-btn {
     text-align: left; background: var(--ui-paper-light); color: var(--ui-ink);
@@ -224,6 +239,17 @@
     box-shadow: 0 2px 0 rgba(56,47,41,0.16);
   }
   .p1-choice-btn:hover:not(:disabled) { background: var(--ui-water-light); border-color: var(--ui-teal); }
+  body[data-input="gamepad"] .p1-choice-btn:hover:not(.is-pad-focus):not(:disabled) {
+    background: var(--ui-paper-light); border-color: var(--ui-ink-soft);
+  }
+  .p1-choice-btn.is-pad-focus, .p1-choice-btn:focus-visible {
+    background: #e5f5ec; border-color: var(--ui-teal);
+    box-shadow: 0 0 0 3px var(--ui-focus), 0 2px 0 rgba(56,47,41,0.24);
+    outline: none;
+  }
+  .p1-choice-btn.is-pad-focus > span:first-child::before {
+    content: "▸ "; color: var(--ui-teal); font-weight: 900;
+  }
   .p1-choice-btn:disabled { opacity: 0.54; cursor: not-allowed; }
   .p1-choice-preview { font-size: 10.5px; color: var(--ui-teal); font-weight: 700; }
   .p1-log { max-height: 160px; overflow-y: auto; font-size: 11px; color: var(--ui-ink); line-height: 1.5; border-top: 1.5px dashed var(--ui-paper-shadow); padding-top: 6px; }
@@ -438,9 +464,6 @@
   }
   .keys { display: none; }
   .p1-choices button:focus-visible, .p2-btn:focus-visible, .p2-tab:focus-visible, .p1-choices button:focus, .p2-btn:focus, .sd-slot:focus-visible { outline: 2.5px solid var(--ui-ink); outline-offset: 1px; box-shadow: 0 0 0 4px var(--ui-focus) !important; background: var(--ui-water-light) !important; color: var(--ui-ink) !important; }
-  .build-tag { position: fixed; bottom: 7px; right: 8px; font-size: 9px; color: rgba(246,238,220,0.62); background: rgba(20,14,24,0.6); padding: 1px 6px; border-radius: 4px; pointer-events: none; z-index: 5; }
-  .rotate-hint { display: none; position: fixed; inset: 0; background: rgba(16,12,22,0.95); color: #ffe278; flex-direction: column; gap: 8px; align-items: center; justify-content: center; text-align: center; padding: 20px; z-index: 40; font-size: 16px; font-weight: 700; }
-  @media (orientation: portrait) and (max-width: 600px) { .rotate-hint { display: flex; } }
 </style>
 </head>
 <body>
@@ -513,7 +536,7 @@
       <button id="btn-up-hp">HP+10</button>
     </div>
   </div>
-  <div class="menu-row"><span>姿 [J]</span><button id="btn-job">配達人</button></div>
+  <div class="menu-row"><span>姿 [J]</span><button id="btn-job">白狐剣士</button></div>
   <div class="menu-row"><span>武器 [Q]</span><button id="btn-weapon">鉄剣</button></div>
   <div class="menu-row"><span>回復薬 [H]</span><button id="btn-potion">使う (0本)</button></div>
   <div class="menu-row"><span>外套 [C]</span><button id="btn-cape">紅マント</button></div>
@@ -572,10 +595,14 @@
   </div>
 </div>
 <div class="p1-dialog" id="p1-dialog">
-  <div class="p1-portrait-frame hidden" id="p1-portrait-frame"><canvas id="npc-portrait-cv" width="64" height="64"></canvas></div>
+  <div class="p1-portrait-frame hidden" id="p1-portrait-frame">
+    <img id="npc-portrait-img" class="portrait-hi" alt="" style="display:none;" />
+    <canvas id="npc-portrait-cv" width="64" height="64"></canvas>
+  </div>
   <div class="p1-dialog-body">
     <div class="p1-dialog-speaker" id="p1-dialog-speaker"></div>
     <div class="p1-dialog-line" id="p1-dialog-line"></div>
+    <button type="button" class="p1-dialog-next" id="p1-dialog-next" style="display:none;">▼ 次へ（A / Enter）</button>
     <div class="p1-choices" id="p1-choices"></div>
   </div>
 </div>
@@ -605,9 +632,9 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v11';
-import { CharacterRoster } from './character-composer.js?v=ch1v11';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v11';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v13';
+import { CharacterRoster } from './character-composer.js?v=ch1v13';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v13';
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=v3litna';
 import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=v3litna';
 
@@ -624,10 +651,12 @@ let scene = null, walker = null, combat = null, roster = null, canvas = null, g 
 let padPrev = { a: false, b: false, x: false, y: false, lb: false, rb: false, lt: false, rt: false, start: false, select: false, up: false, down: false, left: false, right: false };
 let inputMode = (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) ? 'touch' : 'keyboard';
 window.__PIXEL_RPG_INPUT_MODE__ = inputMode;
+document.body.dataset.input = inputMode;
 function setInputMode(m) {
   if (inputMode === m) return;
   inputMode = m;
   window.__PIXEL_RPG_INPUT_MODE__ = m;
+  document.body.dataset.input = m;
   syncInputPrompts();
 }
 function getAttackLabel() {
@@ -843,22 +872,117 @@ function syncMenuLabels() {
   }
 }
 let activeDialogOpen = false;
+let dialogState = null; // { ownerId, lines, beatIdx, charIdx, typingTimer, typingDone, choicesReady, choices, focusIdx }
+const HI_PORTRAIT_IDS = new Set(['hero', 'towa', 'garo', 'nii', 'isa', 'oru', 'sena']);
+function clearDialogTimer() {
+  if (dialogState?.typingTimer) { clearInterval(dialogState.typingTimer); dialogState.typingTimer = null; }
+}
+function updateDialogFocusVisual() {
+  const btns = Array.from(document.querySelectorAll('#p1-choices .p1-choice-btn'));
+  btns.forEach(b => b.classList.remove('is-pad-focus'));
+  const nextBtn = document.getElementById('p1-dialog-next');
+  if (nextBtn) nextBtn.classList.remove('is-pad-focus');
+  if (!dialogState) return;
+  if (!dialogState.choicesReady) {
+    if (nextBtn && nextBtn.style.display !== 'none') nextBtn.classList.add('is-pad-focus');
+    return;
+  }
+  const enabled = btns.filter(b => !b.disabled);
+  if (!enabled.length) return;
+  if (dialogState.focusIdx < 0 || dialogState.focusIdx >= enabled.length) dialogState.focusIdx = 0;
+  const target = enabled[dialogState.focusIdx];
+  target.classList.add('is-pad-focus');
+  target.focus({ preventScroll: true });
+}
+function moveDialogFocus(delta) {
+  if (!dialogState || !dialogState.choicesReady) return;
+  const enabled = Array.from(document.querySelectorAll('#p1-choices .p1-choice-btn')).filter(b => !b.disabled);
+  if (!enabled.length) return;
+  dialogState.focusIdx = (dialogState.focusIdx + delta + enabled.length) % enabled.length;
+  updateDialogFocusVisual();
+}
+function showDialogChoices() {
+  if (!dialogState) return;
+  dialogState.choicesReady = true;
+  document.getElementById('p1-dialog-next').style.display = 'none';
+  const wrap = document.getElementById('p1-choices');
+  wrap.style.display = 'flex';
+  dialogState.focusIdx = 0;
+  updateDialogFocusVisual();
+}
+function renderDialogBeat() {
+  if (!dialogState) return;
+  clearDialogTimer();
+  const full = String(dialogState.lines[dialogState.beatIdx] ?? '');
+  const lineEl = document.getElementById('p1-dialog-line');
+  const nextBtn = document.getElementById('p1-dialog-next');
+  const wrap = document.getElementById('p1-choices');
+  const hasMoreBeats = dialogState.beatIdx < dialogState.lines.length - 1;
+  dialogState.charIdx = 0;
+  dialogState.typingDone = false;
+  dialogState.choicesReady = false;
+  lineEl.textContent = '';
+  wrap.style.display = 'none';
+  if (nextBtn) {
+    nextBtn.style.display = 'inline-block';
+    const im = window.__PIXEL_RPG_INPUT_MODE__ || 'keyboard';
+    const keyHint = im === 'gamepad' ? 'A' : (im === 'touch' ? 'タップ' : 'Enter / A');
+    nextBtn.textContent = hasMoreBeats ? `▼ 次へ（${keyHint}）` : `▼ 選択肢へ（${keyHint}）`;
+  }
+  updateDialogFocusVisual();
+  dialogState.typingTimer = setInterval(() => {
+    if (!dialogState) { return; }
+    dialogState.charIdx = Math.min(full.length, dialogState.charIdx + 2);
+    lineEl.textContent = full.slice(0, dialogState.charIdx);
+    if (dialogState.charIdx >= full.length) {
+      clearDialogTimer();
+      dialogState.typingDone = true;
+      if (!hasMoreBeats) showDialogChoices();
+      else updateDialogFocusVisual();
+    }
+  }, 20);
+}
+function advanceDialog() {
+  if (!dialogState) return;
+  const full = String(dialogState.lines[dialogState.beatIdx] ?? '');
+  if (!dialogState.typingDone) {
+    clearDialogTimer();
+    dialogState.charIdx = full.length;
+    dialogState.typingDone = true;
+    document.getElementById('p1-dialog-line').textContent = full;
+    if (dialogState.beatIdx >= dialogState.lines.length - 1) showDialogChoices();
+    else updateDialogFocusVisual();
+    return;
+  }
+  if (dialogState.beatIdx < dialogState.lines.length - 1) {
+    dialogState.beatIdx += 1;
+    renderDialogBeat();
+    return;
+  }
+  if (!dialogState.choicesReady) {
+    showDialogChoices();
+    return;
+  }
+  const enabled = Array.from(document.querySelectorAll('#p1-choices .p1-choice-btn')).filter(b => !b.disabled);
+  const target = enabled[dialogState.focusIdx] || enabled[0];
+  if (target) target.click();
+}
+document.getElementById('p1-dialog-next')?.addEventListener('click', (e) => { e.stopPropagation(); advanceDialog(); });
+document.getElementById('p1-dialog-line')?.addEventListener('click', () => { if (dialogState && !dialogState.choicesReady) advanceDialog(); });
 function closeDialog() {
+  clearDialogTimer();
+  dialogState = null;
   activeDialogOpen = false;
   document.getElementById('p1-dialog').classList.remove('open');
 }
-function openDialog(ownerId, dlg) {
-  if (!dlg) return;
-  activeDialogOpen = true;
-  keys.clear();
-  if (combat) {
-    combat.buffer = null; combat.charging = false; combat.chargeT = 0; combat.pendingCharge = false;
-  }
-  if (walker) walker.way = [];
-  document.getElementById('p1-dialog-speaker').textContent = dlg.speaker;
-  document.getElementById('p1-dialog-line').textContent = dlg.line;
+function setPortrait(ownerId) {
   const pFrame = document.getElementById('p1-portrait-frame');
-  if (pFrame) {
+  const pImg = document.getElementById('npc-portrait-img');
+  const pCv = document.getElementById('npc-portrait-cv');
+  if (!pFrame || !pImg || !pCv) return;
+  const fallbackPixel = () => {
+    pImg.style.display = 'none';
+    pCv.style.display = 'block';
     let bmp = null;
     if (ownerId === 'first_guest' && roster?.pierGuestBmp) bmp = roster.pierGuestBmp;
     else if (roster?.npcs) {
@@ -874,11 +998,38 @@ function openDialog(ownerId, dlg) {
     } else {
       pFrame.classList.add('hidden');
     }
+  };
+  if (HI_PORTRAIT_IDS.has(ownerId)) {
+    const src = `./portraits/portrait_${ownerId}.png?v=p1`;
+    pFrame.classList.remove('hidden');
+    pCv.style.display = 'none';
+    pImg.style.display = 'block';
+    pImg.onerror = () => { pImg.onerror = null; fallbackPixel(); };
+    if (pImg.dataset.owner !== ownerId) {
+      pImg.dataset.owner = ownerId;
+      pImg.src = src;
+    }
+  } else {
+    fallbackPixel();
   }
+}
+function openDialog(ownerId, dlg) {
+  if (!dlg) return;
+  clearDialogTimer();
+  activeDialogOpen = true;
+  keys.clear();
+  if (combat) {
+    combat.buffer = null; combat.charging = false; combat.chargeT = 0; combat.pendingCharge = false;
+  }
+  if (walker) walker.way = [];
+  document.getElementById('p1-dialog-speaker').textContent = dlg.speaker;
+  setPortrait(ownerId);
   const wrap = document.getElementById('p1-choices');
   wrap.innerHTML = '';
-  for (const ch of dlg.choices || []) {
+  const choices = dlg.choices || [];
+  choices.forEach((ch, idx) => {
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = 'p1-choice-btn';
     btn.disabled = Boolean(ch.disabled);
     const title = document.createElement('span');
@@ -890,6 +1041,12 @@ function openDialog(ownerId, dlg) {
       prev.textContent = ch.preview;
       btn.appendChild(prev);
     }
+    btn.addEventListener('pointerenter', () => {
+      if (btn.disabled || !dialogState?.choicesReady) return;
+      const enabled = Array.from(document.querySelectorAll('#p1-choices .p1-choice-btn')).filter(b => !b.disabled);
+      const ei = enabled.indexOf(btn);
+      if (ei >= 0) { dialogState.focusIdx = ei; updateDialogFocusVisual(); }
+    });
     btn.onclick = () => {
       if (btn.disabled) return;
       const res = combat.handleP1Choice(ch.id);
@@ -898,8 +1055,11 @@ function openDialog(ownerId, dlg) {
       syncMenuLabels();
     };
     wrap.appendChild(btn);
-  }
+  });
+  const lines = (Array.isArray(dlg.lines) && dlg.lines.length) ? dlg.lines : [dlg.line || ''];
+  dialogState = { ownerId, lines, beatIdx: 0, charIdx: 0, typingTimer: null, typingDone: false, choicesReady: false, choices, focusIdx: 0 };
   document.getElementById('p1-dialog').classList.add('open');
+  renderDialogBeat();
 }
 function syncIntroModal() {
   const show = Boolean(combat?.p1 && !combat.p1.named && isTownArea(combat.areaId));
@@ -1787,10 +1947,10 @@ function pollPad() {
   activePadIdx = gp.index;
   let lx = Math.abs(gp.axes[0] || 0) > 0.2 ? gp.axes[0] : 0;
   let ly = Math.abs(gp.axes[1] || 0) > 0.2 ? -gp.axes[1] : 0;
-  const dUp = Boolean(gp.buttons[12]?.pressed) || ly > 0.65;
-  const dDown = Boolean(gp.buttons[13]?.pressed) || ly < -0.65;
-  const dLeft = Boolean(gp.buttons[14]?.pressed) || lx < -0.65;
-  const dRight = Boolean(gp.buttons[15]?.pressed) || lx > 0.65;
+  const dUp = Boolean(gp.buttons[12]?.pressed) || ly > 0.45;
+  const dDown = Boolean(gp.buttons[13]?.pressed) || ly < -0.45;
+  const dLeft = Boolean(gp.buttons[14]?.pressed) || lx < -0.45;
+  const dRight = Boolean(gp.buttons[15]?.pressed) || lx > 0.45;
   if (gp.buttons[14]?.pressed) lx = -1; if (gp.buttons[15]?.pressed) lx = 1;
   if (gp.buttons[12]?.pressed) ly = 1; if (gp.buttons[13]?.pressed) ly = -1;
   const anyBtn = gp.buttons.some(b => b?.pressed) || lx !== 0 || ly !== 0;
@@ -1851,14 +2011,10 @@ function pollPad() {
   }
 
   if (activeDialogOpen) {
-    if (upEdge || leftEdge) moveUiFocus('#p1-choices button', -1);
-    else if (downEdge || rightEdge) moveUiFocus('#p1-choices button', 1);
+    if (upEdge || leftEdge) moveDialogFocus(-1);
+    else if (downEdge || rightEdge) moveDialogFocus(1);
     else if (bEdge) closeDialog();
-    else if (aEdge) {
-      const f = document.activeElement;
-      if (f && f.closest('#p1-choices') && !f.disabled) f.click();
-      else document.querySelector('#p1-choices button:not(:disabled)')?.click();
-    }
+    else if (aEdge) advanceDialog();
     padPrev.x = btnX; padPrev.y = btnY; padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
     return [0, 0];
   }
@@ -1966,6 +2122,7 @@ function getViewRect() {
   return [x, y, Math.ceil(w), Math.ceil(h), z];
 }
 function paint() {
+  window.__OVERLAY_LABELS__ = [];
   const u = S.from ? Math.min(1, (S.T - S.since) / FADE) : 1;
   const lamps = (LAMPS[S.from ?? S.mood] ?? 0) * (1 - u) + (LAMPS[S.mood] ?? 0) * u;
   const showNpcs = (combat.areaId === 'heron_mill' || isTownArea(combat.areaId)) && roster;
@@ -1997,7 +2154,143 @@ function put() {
   const x = Math.round(bx + sx), y = Math.round(by + sy);
   out.imageSmoothingEnabled = false; out.fillStyle = '#1a1520'; out.fillRect(0, 0, view.width, view.height);
   out.drawImage(canvas, x, y, view.width / z, view.height / z, 0, 0, view.width, view.height);
+  paintCrispScreenLabels(out, x, y, z);
   view.at = (u, v) => [u * view.width / view.clientWidth / z + x, v * view.height / view.clientHeight / z + y];
+}
+function paintCrispScreenLabels(ctx, camX, camY, z) {
+  const items = window.__OVERLAY_LABELS__;
+  if (!items || !items.length) return;
+  const dpr = window.devicePixelRatio || 1;
+  const fontFam = '"M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif';
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const it of items) {
+    const sx = (it.u - camX) * z;
+    const sy = (it.v - camY) * z;
+    if (sx < -260 || sy < -140 || sx > view.width + 260 || sy > view.height + 140) continue;
+    if (it.kind === 'badge') {
+      const r = Math.round(11 * dpr);
+      ctx.fillStyle = '#221814';
+      ctx.beginPath(); ctx.arc(sx, sy, r + Math.round(2 * dpr), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = it.col || '#ffcb38';
+      ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#221814';
+      ctx.font = `900 ${Math.round(14 * dpr)}px ${fontFam}`;
+      ctx.fillText(it.text, sx, sy + Math.round(0.5 * dpr));
+    } else if (it.kind === 'tag') {
+      const fs = Math.round(12.5 * dpr);
+      ctx.font = `800 ${fs}px ${fontFam}`;
+      const padX = Math.round(9 * dpr), h = Math.round(22 * dpr);
+      const w = Math.ceil(ctx.measureText(it.text).width) + padX * 2;
+      const rx = sx - w / 2, ry = sy - h / 2, rad = Math.round(6 * dpr);
+      ctx.fillStyle = 'rgba(26, 18, 14, 0.88)';
+      ctx.beginPath(); ctx.roundRect(rx, ry, w, h, rad); ctx.fill();
+      ctx.lineWidth = Math.max(1.2, 1.5 * dpr);
+      ctx.strokeStyle = it.col || '#ffe89a';
+      ctx.stroke();
+      ctx.fillStyle = '#fff9eb';
+      ctx.fillText(it.text, sx, sy + Math.round(0.5 * dpr));
+    } else if (it.kind === 'enemy') {
+      const fs = Math.round(11.5 * dpr);
+      ctx.font = `800 ${fs}px ${fontFam}`;
+      const w = Math.ceil(ctx.measureText(it.text).width) + Math.round(12 * dpr), h = Math.round(19 * dpr);
+      ctx.fillStyle = 'rgba(20, 16, 26, 0.84)';
+      ctx.beginPath(); ctx.roundRect(sx - w / 2, sy - h / 2, w, h, Math.round(4 * dpr)); ctx.fill();
+      ctx.fillStyle = it.col || '#b8f6ff';
+      ctx.fillText(it.text, sx, sy + Math.round(0.5 * dpr));
+    } else if (it.kind === 'popup') {
+      ctx.globalAlpha = it.alpha ?? 1;
+      const fs = Math.round(15 * dpr);
+      ctx.font = `900 ${fs}px ${fontFam}`;
+      ctx.lineWidth = Math.round(3.5 * dpr);
+      ctx.strokeStyle = '#221814';
+      ctx.strokeText(it.text, sx, sy);
+      ctx.fillStyle = it.col || '#fff5c8';
+      ctx.fillText(it.text, sx, sy);
+      ctx.globalAlpha = 1;
+    } else if (it.kind === 'banner') {
+      ctx.globalAlpha = it.alpha ?? 1;
+      const tFs = Math.round(16 * dpr), sFs = Math.round(12.5 * dpr);
+      ctx.font = `900 ${tFs}px ${fontFam}`;
+      const w = Math.max(Math.round(190 * dpr), Math.ceil(ctx.measureText(it.text).width) + Math.round(34 * dpr));
+      const h = Math.round(46 * dpr);
+      ctx.fillStyle = 'rgba(26, 18, 22, 0.92)';
+      ctx.beginPath(); ctx.roundRect(sx - w / 2, sy - h / 2, w, h, Math.round(9 * dpr)); ctx.fill();
+      ctx.lineWidth = Math.round(2 * dpr);
+      ctx.strokeStyle = '#ffd978';
+      ctx.stroke();
+      ctx.fillStyle = '#ffe278';
+      ctx.fillText(it.text, sx, sy - Math.round(9 * dpr));
+      ctx.font = `700 ${sFs}px ${fontFam}`;
+      ctx.fillStyle = '#f8f0df';
+      ctx.fillText(it.sub || '', sx, sy + Math.round(11 * dpr));
+      ctx.globalAlpha = 1;
+    } else if (it.kind === 'portal') {
+      const isEast = Boolean(it.isEast), near = Boolean(it.near);
+      const accent = isEast ? '#1d7e70' : '#b86e18';
+      const bright = isEast ? '#82f0d8' : '#ffde7d';
+      const tFs = Math.round(13.5 * dpr), sFs = Math.round(10.5 * dpr);
+      ctx.font = `800 ${tFs}px ${fontFam}`;
+      const tw = Math.ceil(ctx.measureText(it.text).width);
+      const tipW = Math.round(15 * dpr);
+      const bodyW = Math.max(Math.round(86 * dpr), tw + Math.round(28 * dpr));
+      const ph = it.sub ? Math.round(39 * dpr) : Math.round(28 * dpr);
+      const halfH = ph / 2, totalW = bodyW + tipW;
+      const lx = sx - totalW / 2, ty = sy - halfH;
+      const trace = (dx, dy) => {
+        ctx.beginPath();
+        if (isEast) {
+          ctx.moveTo(lx + dx, ty + dy);
+          ctx.lineTo(lx + bodyW + dx, ty + dy);
+          ctx.lineTo(lx + totalW + dx, ty + halfH + dy);
+          ctx.lineTo(lx + bodyW + dx, ty + ph + dy);
+          ctx.lineTo(lx + dx, ty + ph + dy);
+          ctx.lineTo(lx + 6 * dpr + dx, ty + halfH + dy);
+        } else {
+          ctx.moveTo(lx + tipW + dx, ty + dy);
+          ctx.lineTo(lx + totalW + dx, ty + dy);
+          ctx.lineTo(lx + totalW - 6 * dpr + dx, ty + halfH + dy);
+          ctx.lineTo(lx + totalW + dx, ty + ph + dy);
+          ctx.lineTo(lx + tipW + dx, ty + ph + dy);
+          ctx.lineTo(lx + dx, ty + halfH + dy);
+        }
+        ctx.closePath();
+      };
+      trace(2 * dpr, 3 * dpr);
+      ctx.fillStyle = 'rgba(24, 16, 10, 0.44)';
+      ctx.fill();
+      trace(0, 0);
+      ctx.fillStyle = near ? '#fffaf0' : '#f7ead0';
+      ctx.fill();
+      ctx.lineWidth = Math.round(2.4 * dpr);
+      ctx.strokeStyle = '#4e3722';
+      ctx.stroke();
+      ctx.beginPath();
+      if (isEast) {
+        ctx.moveTo(lx + bodyW - 2 * dpr, ty + 4 * dpr);
+        ctx.lineTo(lx + totalW - 4 * dpr, ty + halfH);
+        ctx.lineTo(lx + bodyW - 2 * dpr, ty + ph - 4 * dpr);
+      } else {
+        ctx.moveTo(lx + tipW + 2 * dpr, ty + 4 * dpr);
+        ctx.lineTo(lx + 4 * dpr, ty + halfH);
+        ctx.lineTo(lx + tipW + 2 * dpr, ty + ph - 4 * dpr);
+      }
+      ctx.closePath();
+      ctx.fillStyle = near ? bright : (it.col || accent);
+      ctx.fill();
+      const textCx = isEast ? (lx + 6 * dpr + (bodyW - 5 * dpr) / 2) : (lx + tipW + (bodyW - 5 * dpr) / 2);
+      ctx.fillStyle = '#33251a';
+      ctx.fillText(it.text, textCx, ty + (it.sub ? 13.5 * dpr : halfH));
+      if (it.sub) {
+        ctx.font = `800 ${sFs}px ${fontFam}`;
+        ctx.fillStyle = accent;
+        ctx.fillText(it.sub, textCx, ty + 28 * dpr);
+      }
+    }
+  }
+  ctx.restore();
 }
 let touchVec = [0, 0];
 const stick = document.getElementById('touch-stick');
@@ -2144,7 +2437,13 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM' && combat && !combat.paused && !activeDialogOpen && (!combat.p1 || combat.p1.named)) { openWorldMap(); return; }
   if (e.code === 'KeyK' && combat && !combat.paused && !activeDialogOpen && (!combat.p1 || combat.p1.named)) { buildBtn.click(); return; }
   if (e.code === 'Escape' && activeDialogOpen) { closeDialog(); return; }
-  if (activeDialogOpen || p2Panel.classList.contains('open') || (combat?.p1 && !combat.p1.named && isTownArea(combat.areaId))) return;
+  if (activeDialogOpen) {
+    if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); moveDialogFocus(-1); return; }
+    if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); moveDialogFocus(1); return; }
+    if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') { e.preventDefault(); advanceDialog(); return; }
+    return;
+  }
+  if (p2Panel.classList.contains('open') || (combat?.p1 && !combat.p1.named && isTownArea(combat.areaId))) return;
   if (e.code === 'KeyP' || e.code === 'Escape') { triggerPause(!combat?.paused, '手動一時停止'); return; }
   if (!combat || combat.paused) return;
   keys.add(e.code);
@@ -2178,7 +2477,5 @@ document.getElementById('boot-loader')?.classList.add('hidden');
 setTimeout(() => document.getElementById('boot-loader')?.remove(), 300);
 requestAnimationFrame((t) => { last = t; tick(t); });
 </script>
-<div class="build-tag" id="build-tag">TEST 93771c0</div>
-<div class="rotate-hint">横向きでプレイしてください<br><span style="font-size:11px;color:#e8dec8;font-weight:400">画面を横にすると操作しやすくなります</span></div>
 </body>
 </html>

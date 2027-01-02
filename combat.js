@@ -14,13 +14,13 @@ export const AREAS = {
   litna_town: {
     id: "litna_town", name: "リトナ宿場町", mood: "morning", seamless: true,
     sceneId: "litna_town_v3",
-    spawn: [-7.0, -9.2, -0.9], portalEast: [19.5, 1.0, 0.42], portalWest: null,
+    spawn: [-7.0, -9.2, -0.9], portalEast: [20.2, 1.0, 0.40], portalWest: null,
     enemies: [],
   },
   riverside_meadow: {
     id: "riverside_meadow", name: "川縁の草原", mood: "morning", seamless: true,
     sceneId: "riverside_meadow_v2",
-    spawn: [-14.0, 1.0, 0.0], portalWest: [-19.4, 1.0, 0.21], portalEast: [18.0, 8.5, 1.0],
+    spawn: [-14.0, 1.0, 0.0], portalWest: [-22.6, 1.0, 0.0], portalEast: [18.0, 8.5, 1.0],
     enemies: [
       { id: "rm_slime_solo", kind: "slime", x: -8.75, y: 1.0, z: 0.0, hp: 35, def: 0, atk: 8, name: "苔スライム" },
       { id: "rm_slime_p1", kind: "slime", x: -1.75, y: -2.25, z: 0.0, hp: 43, def: 2, atk: 10, name: "苔スライム" },
@@ -45,7 +45,7 @@ export const AREAS = {
   mist_forest: {
     id: "mist_forest", name: "霧杉の森（大渓谷）", mood: "morning", seamless: true,
     sceneId: "mist_forest_v4",
-    spawn: [-12.0, -32.0, 0.0], portalWest: [-14.5, -34.5, 0.0], portalEast: [18.0, 30.0, 2.60],
+    spawn: [-12.0, -32.0, 0.0], portalWest: [-15.6, -35.6, 0.0], portalEast: [19.5, 31.5, 2.60],
     ferryLanding: [14.5, -25.5, -0.55],
     enemies: [
       { id: "mf_wolf_1", kind: "slime", x: 5.5, y: -1.5, z: 0.44, hp: 59, def: 6, atk: 12, name: "霧狼" },
@@ -96,13 +96,13 @@ export const AREAS = {
 };
 
 export const WEAPONS = [
-  { id: "fox_frost", name: "氷の剣", atk: 4, reachM: 0.15, core: "#f6fcff", edge: "#58dcff", spin: "#b8f6ff", spark: "#a8f0ff", blade: "#e8f8ff", bladeOut: "#2a567a" },
+  { id: "fox_frost", name: "白狐の氷剣", atk: 4, reachM: 0.15, core: "#f6fcff", edge: "#58dcff", spin: "#b8f6ff", spark: "#a8f0ff", blade: "#e8f8ff", bladeOut: "#2a567a" },
   { id: "iron", name: "鉄剣", atk: 0, reachM: 0.0, core: "#fff8d6", edge: "#ffd25a", spin: "#9efae6", spark: "#ffe88a", blade: "#e8f2ff", bladeOut: "#4c5a6c" },
   { id: "gold", name: "黄金大剣", atk: 16, reachM: 0.45, core: "#fffef0", edge: "#ffaa2b", spin: "#ffe46a", spark: "#ffd64a", blade: "#fff0a8", bladeOut: "#7a4d12" },
 ];
 
 export const CAPES = [
-  { id: "ice", name: "標準外套", tint: null },
+  { id: "ice", name: "氷狐標準", tint: null },
   { id: "moss", name: "森マント", tint: [0.34, 1.05, 0.52] },
   { id: "cobalt", name: "蒼マント", tint: [0.32, 0.68, 1.24] },
 ];
@@ -933,7 +933,7 @@ export class PixelCombat {
       return { close: true };
     }
     if (choiceId === "oru_hint") {
-      this.notify("オル「川岸のセナ、浅瀬の箱、鍛冶のガロの鍋仕事のどれでも手に入るぞ」", 3.2);
+      this.notify("オル「川岸のセナ、浅瀬の箱、鍛冶のガロの鍋仕事のどれでも手に入るよ」", 3.2);
       return { close: true };
     }
     if (choiceId === "oru_next") {
@@ -2240,97 +2240,23 @@ export class PixelCombat {
         g.restore();
       }]);
 
-      // 2. Arrow-shaped Cozy Atlas trail signpost rendered ABOVE arches/trees so it's never clipped!
+      // 2. Push Arrow-shaped Cozy Atlas portal sign to FULL-RES screen overlay (crisp retina text, zero blur!)
       out.push([99998, (g) => {
         const [pu, pv] = this.w.px(pos);
         const dist = Math.hypot(this.w.p[0] - pos[0], this.w.p[1] - pos[1]);
         const near = dist < 3.6;
-        const showSign = dist < 11.5;
-        if (!showSign) return;
-        const accent = isEast ? "#238b7d" : "#c77d24";
-        const bright = isEast ? "#8df2dc" : "#ffe084";
-        {
-          g.save();
-          const bob = Math.sin(this.t * 2.8) * 1.6;
-          const nudge = Math.sin(this.t * 3.8) * 1.8 * (isEast ? 1 : -1);
-          const ox = isEast ? 16 : -20;
-          const bx = Math.round(pu + ox + nudge);
-          const by = Math.round(pv - (near ? 44 : 36) + bob);
-          const label = destName;
-          const sub = near ? "地図が開く" : "";
-          g.font = "bold 9px sans-serif";
-          const tw = Math.ceil(g.measureText(label).width);
-          const tipW = 10;
-          const bodyW = Math.max(54, tw + 18);
-          const ph = sub ? 24 : 16;
-          const halfH = ph / 2;
-          const totalW = bodyW + tipW;
-          const lx = Math.round(bx - totalW / 2);
-          const ty = Math.round(by - halfH);
-
-          // Helper to trace classic pointed arrow board polygon
-          const traceArrow = (dx, dy) => {
-            g.beginPath();
-            if (isEast) {
-              // Flat notched tail on left -> crisp pointed arrow tip on right
-              g.moveTo(lx + dx, ty + dy);
-              g.lineTo(lx + bodyW + dx, ty + dy);
-              g.lineTo(lx + totalW + dx, ty + halfH + dy);
-              g.lineTo(lx + bodyW + dx, ty + ph + dy);
-              g.lineTo(lx + dx, ty + ph + dy);
-              g.lineTo(lx + 4 + dx, ty + halfH + dy);
-            } else {
-              // Crisp pointed arrow tip on left -> flat notched tail on right
-              g.moveTo(lx + tipW + dx, ty + dy);
-              g.lineTo(lx + totalW + dx, ty + dy);
-              g.lineTo(lx + totalW - 4 + dx, ty + halfH + dy);
-              g.lineTo(lx + totalW + dx, ty + ph + dy);
-              g.lineTo(lx + tipW + dx, ty + ph + dy);
-              g.lineTo(lx + dx, ty + halfH + dy);
-            }
-            g.closePath();
-          };
-
-          // Soft shadow
-          traceArrow(1, 2);
-          g.fillStyle = "rgba(28, 18, 10, 0.42)";
-          g.fill();
-
-          // Cream parchment arrow body with crisp walnut outline
-          traceArrow(0, 0);
-          g.fillStyle = near ? "#fff9e8" : "#f6e7c4";
-          g.fill();
-          g.lineWidth = 2;
-          g.strokeStyle = "#5c4228";
-          g.stroke();
-
-          // Inner colored arrowhead tip accent so direction reads at a glance
-          g.beginPath();
-          if (isEast) {
-            g.moveTo(lx + bodyW - 1, ty + 3);
-            g.lineTo(lx + totalW - 3, ty + halfH);
-            g.lineTo(lx + bodyW - 1, ty + ph - 3);
-          } else {
-            g.moveTo(lx + tipW + 1, ty + 3);
-            g.lineTo(lx + 3, ty + halfH);
-            g.lineTo(lx + tipW + 1, ty + ph - 3);
-          }
-          g.closePath();
-          g.fillStyle = near ? bright : col;
-          g.fill();
-
-          // Label text centered inside the flat body section
-          const textCx = Math.round(isEast ? (lx + 5 + (bodyW - 4) / 2) : (lx + tipW + (bodyW - 4) / 2));
-          g.textAlign = "center";
-          g.textBaseline = "middle";
-          g.fillStyle = "#382a1e";
-          g.fillText(label, textCx, Math.round(ty + (sub ? 8.5 : halfH + 0.5)));
-          if (sub) {
-            g.font = "bold 7px sans-serif";
-            g.fillStyle = accent;
-            g.fillText(sub, textCx, Math.round(ty + 17.5));
-          }
-          g.restore();
+        if (dist >= 13.5) return;
+        const bob = Math.sin(this.t * 2.8) * 1.6;
+        const nudge = Math.sin(this.t * 3.8) * 1.8 * (isEast ? 1 : -1);
+        const ox = isEast ? 16 : -20;
+        const bx = pu + ox + nudge;
+        const by = pv - (near ? 44 : 36) + bob;
+        if (typeof window !== "undefined") {
+          window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
+          window.__OVERLAY_LABELS__.push({
+            kind: "portal", u: bx, v: by, text: destName, sub: near ? "地図が開く" : "",
+            isEast, near, col,
+          });
         }
       }]);
     };
@@ -2633,16 +2559,13 @@ export class PixelCombat {
           g.fillStyle = e.boss ? "#f4a438" : (e.vulnT > 0 ? "#ff98aa" : "#ef5340");
           g.fillRect(bx, by, Math.max(0, Math.round(bw * (e.hp / e.maxHp))), 3);
         }
-        // Info passive: weak_sight (常時有効・防御値表示!)
+        // Info passive: weak_sight (常時有効・防御値表示!) -> full-res screen overlay
         if (this.p2?.unlockedPassives?.includes("weak_sight")) {
-          g.font = "bold 7px sans-serif"; g.textAlign = "center";
           const eName = e.name || (e.boss ? "大苔スライム" : (e.kind === "shield" ? "盾蕾" : (e.kind === "shooter" ? "莢射ち虫" : "苔スライム")));
-          const lbl = `${eName} D${e.def || 0}`;
-          g.fillStyle = "rgba(20,16,26,0.78)";
-          const lw = Math.ceil(g.measureText(lbl).width) + 6;
-          g.fillRect(ux - Math.floor(lw / 2), vy - (e.boss ? 56 : 41), lw, 9);
-          g.fillStyle = "#b8f6ff";
-          g.fillText(lbl, ux, vy - (e.boss ? 49 : 34));
+          if (typeof window !== "undefined") {
+            window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
+            window.__OVERLAY_LABELS__.push({ kind: "enemy", u, v: v - (e.boss ? 53 : 38), text: `${eName} D${e.def || 0}`, col: "#b8f6ff" });
+          }
         }
       }]);
     }
@@ -2786,29 +2709,21 @@ export class PixelCombat {
       }
       const ba = lp < 0.12 ? lp / 0.12 : (lp > 0.78 ? Math.max(0, 1 - (lp - 0.78) / 0.22) : 1);
       // Float level-up banner well ABOVE hero sprite so job swap (Knight/Courier) stays 100% visible!
-      const by = Math.max(28, Math.round(y - 78 - Math.sin(Math.min(1, lp * 2.4) * Math.PI * 0.5) * 6));
-      g.globalAlpha = ba;
+      const by = Math.max(28, y - 78 - Math.sin(Math.min(1, lp * 2.4) * Math.PI * 0.5) * 6);
       const titleTxt = this.bannerTitle || (this.questStage === "delivered" ? "★ DELIVERED ★" : "★ LEVEL UP ★");
       const subTxt = this.bannerSub || `Lv.${this.lv}  HP+20  ATK+5`;
-      g.font = "bold 9px sans-serif";
-      const bw = Math.max(108, Math.ceil(g.measureText(titleTxt).width) + 20);
-      g.fillStyle = "rgba(24, 16, 28, 0.90)"; g.fillRect(x - Math.floor(bw / 2), by - 13, bw, 25);
-      g.fillStyle = "rgba(255, 226, 170, 0.65)"; g.fillRect(x - Math.floor(bw / 2), by - 13, bw, 1); g.fillRect(x - Math.floor(bw / 2), by + 11, bw, 1);
-      g.fillRect(x - Math.floor(bw / 2), by - 13, 1, 25); g.fillRect(x + Math.ceil(bw / 2) - 1, by - 13, 1, 25);
-      g.fillStyle = "#ffe278"; g.textAlign = "center";
-      g.fillText(titleTxt, x, by - 3);
-      g.fillStyle = "#f6eedc"; g.font = "bold 8px sans-serif";
-      g.fillText(subTxt, x, by + 7);
-      g.globalAlpha = 1;
+      if (typeof window !== "undefined") {
+        window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
+        window.__OVERLAY_LABELS__.push({ kind: "banner", u: hu, v: by, text: titleTxt, sub: subTxt, alpha: ba });
+      }
     }
     for (const s of this.sparks) { g.fillStyle = s.color; g.fillRect(Math.round(s.x), Math.round(s.y), 2, 2); }
-    g.font = "bold 9px monospace"; g.textAlign = "center";
     for (const pp of this.popups) {
-      g.globalAlpha = Math.max(0, Math.min(1, pp.life / pp.maxLife));
-      const x = Math.round(pp.x), y = Math.round(pp.y);
-      g.fillStyle = "#221814"; g.fillText(pp.text, x + 1, y + 1); g.fillText(pp.text, x - 1, y);
-      g.fillStyle = pp.color; g.fillText(pp.text, x, y);
+      const a = Math.max(0, Math.min(1, pp.life / pp.maxLife));
+      if (typeof window !== "undefined") {
+        window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
+        window.__OVERLAY_LABELS__.push({ kind: "popup", u: pp.x, v: pp.y, text: pp.text, col: pp.color, alpha: a });
+      }
     }
-    g.globalAlpha = 1;
   }
 }
