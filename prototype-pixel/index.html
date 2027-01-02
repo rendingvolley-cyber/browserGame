@@ -332,9 +332,9 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=v3litna2';
-import { CharacterRoster } from './character-composer.js?v=v3litna';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=v3litna2';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=musefix1';
+import { CharacterRoster } from './character-composer.js?v=musefix1';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=musefix1';
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=v3litna';
 import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=v3litna';
 
@@ -610,37 +610,44 @@ function downloadJson() {
   a.href = URL.createObjectURL(blob); a.download = 'mossvale_save_v2.json'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-function tryInteract() {
-  if (!combat || combat.paused || switchingArea) return;
-  if (combat.p1 && !combat.p1.named) return;
+function getNearestInteractTarget() {
+  if (!combat || !walker) return null;
+  const pe = combat.area.portalEast, pw = combat.area.portalWest;
+  // Portal ALWAYS takes highest priority when player steps right onto the bridge exit (beats following Sena!)
+  if (pe && Math.hypot(walker.p[0] - pe[0], walker.p[1] - pe[1]) < 1.85) return { kind: 'portalEast', pos: pe };
+  if (pw && Math.hypot(walker.p[0] - pw[0], walker.p[1] - pw[1]) < 1.85) return { kind: 'portalWest', pos: pw };
+  let bestProp = null, bestPD = 1.75;
   if (isTownArea(combat.areaId)) {
-    // Check P1 props first when closer than NPCs
-    let bestProp = null, bestPD = 1.75;
     for (const pr of P1_PROPS) {
       if ((pr.id === 'wick' || pr.id === 'spare_wick') && combat.p1.innLit) continue;
       if (pr.id === 'drift_crate' && combat.p1.settledIds['shallow_crate']) continue;
       const d = Math.hypot(walker.p[0] - pr.pos[0], walker.p[1] - pr.pos[1]);
       if (d < bestPD && Math.abs(walker.p[2] - pr.pos[2]) < 0.75) { bestPD = d; bestProp = pr; }
     }
-    const npc = roster ? roster.nearNpc(walker.p, 2.2) : null;
-    const npcD = npc ? Math.hypot(walker.p[0] - npc.p[0], walker.p[1] - npc.p[1]) : 99;
-    if (bestProp && bestPD <= npcD) { combat.interactP1Prop(bestProp.id); syncMenuLabels(); return; }
-    if (npc) { combat.interactNpc(npc); syncMenuLabels(); return; }
-  } else if (combat.areaId === 'heron_mill' && roster) {
-    const npc = roster.nearNpc(walker.p, 2.2);
-    if (npc) { combat.interactNpc(npc); syncMenuLabels(); return; }
   }
-  const pe = combat.area.portalEast, pw = combat.area.portalWest;
-  if (pe && Math.hypot(walker.p[0] - pe[0], walker.p[1] - pe[1]) < 2.2) {
+  const npc = (isTownArea(combat.areaId) || combat.areaId === 'heron_mill') && roster ? roster.nearNpc(walker.p, 2.2) : null;
+  const npcD = npc ? Math.hypot(walker.p[0] - npc.p[0], walker.p[1] - npc.p[1]) : 99;
+  if (bestProp && bestPD <= npcD) return { kind: 'prop', prop: bestProp };
+  if (npc) return { kind: 'npc', npc };
+  if (pe && Math.hypot(walker.p[0] - pe[0], walker.p[1] - pe[1]) < 2.2) return { kind: 'portalEast', pos: pe };
+  if (pw && Math.hypot(walker.p[0] - pw[0], walker.p[1] - pw[1]) < 2.2) return { kind: 'portalWest', pos: pw };
+  return null;
+}
+function tryInteract() {
+  if (!combat || combat.paused || switchingArea) return;
+  if (combat.p1 && !combat.p1.named) return;
+  const t = getNearestInteractTarget();
+  if (!t) return;
+  if (t.kind === 'prop') { combat.interactP1Prop(t.prop.id); syncMenuLabels(); return; }
+  if (t.kind === 'npc') { combat.interactNpc(t.npc); syncMenuLabels(); return; }
+  if (t.kind === 'portalEast') {
     if (combat.areaId === 'litna_town') { switchArea('riverside_meadow', 'west'); return; }
-    if (combat.areaId === 'riverside_meadow') { combat.p2.visitedForest = true; switchArea('mist_forest', 'west'); return; }
-    if (combat.areaId === 'mossvale_valley') { combat.p2.visitedForest = true; switchArea('mist_forest', 'west'); return; }
+    if (combat.areaId === 'riverside_meadow' || combat.areaId === 'mossvale_valley') { combat.p2.visitedForest = true; switchArea('mist_forest', 'west'); return; }
     if (combat.areaId === 'heron_mill') { switchArea('canal_ridge', 'west'); return; }
     if (combat.areaId === 'canal_ridge') { switchArea('sluice_gate', 'west'); return; }
   }
-  if (pw && Math.hypot(walker.p[0] - pw[0], walker.p[1] - pw[1]) < 2.2) {
-    if (combat.areaId === 'riverside_meadow') { switchArea('litna_town', 'east'); return; }
-    if (combat.areaId === 'mist_forest') { switchArea('litna_town', 'east'); return; }
+  if (t.kind === 'portalWest') {
+    if (combat.areaId === 'riverside_meadow' || combat.areaId === 'mist_forest') { switchArea('litna_town', 'east'); return; }
     if (combat.areaId === 'canal_ridge') { switchArea('heron_mill', 'east'); return; }
     if (combat.areaId === 'sluice_gate') { switchArea(combat.questStage === 'boss_down' ? 'heron_mill' : 'canal_ridge', 'east'); }
   }
@@ -863,9 +870,20 @@ document.getElementById('btn-pause-menu').onclick = () => {
   menuPanel.classList.add('open');
   menuBtn.setAttribute('aria-expanded', 'true');
 };
+let resetArmedUntil = 0;
 document.getElementById('btn-reset').onclick = async () => {
   if (!combat) return;
-  if (!confirm('セーブデータをすべて初期化して最初からやり直しますか？')) return;
+  const now = performance.now();
+  const btn = document.getElementById('btn-reset');
+  if (now > resetArmedUntil) {
+    resetArmedUntil = now + 4000;
+    if (btn) btn.textContent = 'もう一度押して初期化';
+    combat.notify('4秒以内にもう一度押すと初期化します', 3.0);
+    setTimeout(() => { if (performance.now() >= resetArmedUntil && btn) btn.textContent = '初期化'; }, 4100);
+    return;
+  }
+  resetArmedUntil = 0;
+  if (btn) btn.textContent = '初期化';
   closeDialog();
   menuPanel.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false');
   p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', 'false');
@@ -895,7 +913,7 @@ async function boot() {
   await Promise.all([combat.loadSprites(), loadAvatarRoster()]);
   const savedAvIdx = combat.avatarId ? JOBS.findIndex(j => j.id === combat.avatarId) : -1;
   await setJob(savedAvIdx >= 0 ? savedAvIdx : 0);
-  roster = await CharacterRoster.load(walker, './characters.json?v=v3litna');
+  roster = await CharacterRoster.load(walker, './characters.json?v=musefix1');
   combat.senaRef = roster?.npcs.find(n => n.id === 'sena') || null;
   window.__PIXEL_RPG_P1__ = combat.p1;
   if (combat.areaId !== initialArea) {
@@ -1261,7 +1279,14 @@ view.addEventListener('pointerdown', (e) => {
   }
   if ((combat.areaId === 'heron_mill' || isTownArea(combat.areaId)) && roster) {
     const npc = roster.npcs.find(n => { const [nu, nv] = walker.px(n.p); return Math.hypot(nu - p[0], nv - 16 - p[1]) < 18; });
-    if (npc) { combat.interactNpc(npc); syncMenuLabels(); return; }
+    if (npc) {
+      const dist = Math.hypot(walker.p[0] - npc.p[0], walker.p[1] - npc.p[1]);
+      if (dist <= 2.45) { combat.interactNpc(npc); syncMenuLabels(); return; }
+      // Far click walks toward NPC naturally instead of teleport-talking across town!
+      walker.go(npc.p);
+      combat.walkGoal = [...npc.p];
+      return;
+    }
   }
   const foe = combat.enemyAt(...p);
   if (foe) { combat.queueAction('slash', walker.px([foe.x, foe.y, foe.z])); return; }

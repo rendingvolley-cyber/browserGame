@@ -362,18 +362,6 @@ export function buildNpcDialog(npcId, p1, combat) {
     }
     choices.push({ id: "close", label: "見るだけにする" });
     let line;
-    if (combat?.p3 && !combat.p3.niiShelfDone) {
-      choices.push({
-        id: "nii_shelf_apothecary",
-        label: "「空いた棚」湿った薬草束を薬棚へ置く",
-        preview: "鑑定手掛かり: 根の香りは生きている / 報酬: +30G・加工証+1・常連注文",
-      });
-      choices.push({
-        id: "nii_shelf_smith",
-        label: "「空いた棚」湿った薬草束を工具棚へ置く",
-        preview: "誤選択の場合は再選択できます",
-      });
-    }
     if (p1.firstCopperUse === "sell") {
       line = `その銅、売ったおかげで買い付けが進んだよ。次、川の向こうの仕入れ、手伝ってみる？ 買い戻したいなら50Gで取っとくよ。`;
     } else if (p1.reclaimedCopper >= 1 && p1.ringCopper === 0) {

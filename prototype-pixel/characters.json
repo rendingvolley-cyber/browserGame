@@ -32,7 +32,7 @@
     "role": "merchant",
     "poseSet": "studio64_idle2",
     "sheet": "./chars/npc_nii.png",
-    "spawn": [ 8.6, -3.2, 0.0 ],
+    "spawn": [ 7.6, -2.5, 0.0 ],
     "line": "その銅、売る？ それとも次の客を連れてくる？"
   },
   {

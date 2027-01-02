@@ -2288,10 +2288,36 @@ export class PixelCombat {
     for (const pr of this.playerProjectiles) {
       out.push([(pr.x - pr.y) * Math.SQRT1_2 + 0.06, (g) => {
         const [u, v] = this.w.px([pr.x, pr.y, pr.z]);
-        const c = pr.elem === "fire" ? "#ff9248" : "#fff8c4";
-        g.fillStyle = "#2b1610"; g.fillRect(Math.round(u) - 4, Math.round(v) - 10, 8, 8);
-        g.fillStyle = c; g.fillRect(Math.round(u) - 3, Math.round(v) - 9, 6, 6);
-        g.fillStyle = "#fffef0"; g.fillRect(Math.round(u) - 1, Math.round(v) - 7, 2, 2);
+        const [u2, v2] = this.w.px([pr.x + (pr.vx || 0) * 0.06, pr.y + (pr.vy || 0) * 0.06, pr.z]);
+        const ang = Math.atan2(v2 - v, u2 - u);
+        g.save();
+        g.translate(Math.round(u), Math.round(v - 9));
+        if (pr.kind === "arrow") {
+          g.rotate(ang);
+          // Crisp elongated glowing arrow shaft + bright tip + fletching!
+          g.fillStyle = "rgba(18, 22, 32, 0.85)"; g.fillRect(-10, -2, 20, 4);
+          g.fillStyle = "#d8c492"; g.fillRect(-8, -1, 14, 2);
+          g.fillStyle = "#b8f6ff"; g.fillRect(5, -2, 5, 4);
+          g.fillStyle = "#ffffff"; g.fillRect(7, -1, 3, 2);
+          g.fillStyle = "#78d8ff"; g.fillRect(-10, -3, 3, 6);
+        } else {
+          // Bright pulsing magic orb / fireball bolt with glowing trail!
+          const isFire = pr.elem === "fire";
+          const col = isFire ? "#ff8838" : "#78d8ff";
+          const rad = g.createRadialGradient(0, 0, 1, 0, 0, 10);
+          rad.addColorStop(0, "rgba(255,255,240,0.95)");
+          rad.addColorStop(0.45, isFire ? "rgba(255,140,56,0.75)" : "rgba(120,216,255,0.75)");
+          rad.addColorStop(1, "rgba(255,255,255,0)");
+          g.fillStyle = rad;
+          g.beginPath(); g.arc(0, 0, 10, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "#1d1424";
+          g.beginPath(); g.arc(0, 0, 4.5, 0, Math.PI * 2); g.fill();
+          g.fillStyle = col;
+          g.beginPath(); g.arc(0, 0, 3.5, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "#ffffff";
+          g.beginPath(); g.arc(-1, -1, 1.6, 0, Math.PI * 2); g.fill();
+        }
+        g.restore();
       }]);
     }
     for (const pr of this.projectiles) {
@@ -2338,10 +2364,10 @@ export class PixelCombat {
           this.blitClipped(g, ux - Math.floor(sz / 2), vy - fy, [e.x, e.y, e.z], fy, mood, 0.14, sz, e.flash > 0);
         }
         if (e.hp < e.maxHp || e.boss) {
-          const bw = e.boss ? 34 : 22, bx = ux - Math.floor(bw / 2), by = vy - (e.boss ? 45 : 30);
-          g.fillStyle = "#221814"; g.fillRect(bx, by, bw, 3);
-          g.fillStyle = e.boss ? "#f4a438" : (e.vulnT > 0 ? "#ff98aa" : "#e06444");
-          g.fillRect(bx + 1, by + 1, Math.max(0, Math.round((bw - 2) * (e.hp / e.maxHp))), 1);
+          const bw = e.boss ? 38 : 26, bx = ux - Math.floor(bw / 2), by = vy - (e.boss ? 46 : 31);
+          g.fillStyle = "#1c1318"; g.fillRect(bx - 1, by - 1, bw + 2, 5);
+          g.fillStyle = e.boss ? "#f4a438" : (e.vulnT > 0 ? "#ff98aa" : "#ef5340");
+          g.fillRect(bx, by, Math.max(0, Math.round(bw * (e.hp / e.maxHp))), 3);
         }
         // Info passive: weak_sight (常時有効・防御値表示!)
         if (this.p2?.unlockedPassives?.includes("weak_sight")) {
