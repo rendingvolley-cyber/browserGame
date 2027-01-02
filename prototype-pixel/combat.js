@@ -124,9 +124,9 @@ import {
 import {
   LEVEL_CAP_CH1, nextXpForLevel, calcDamage,
   JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID,
-  createDefaultP2, normalizeP2, getActiveLoadout, getCombatStats,
+  createNewP2, createDefaultP2, normalizeP2, getActiveLoadout, getCombatStats,
   unlockPassive, unlockGift, checkSpellbladeEligible, syncP2History,
-  grantJobAchievement, getSkillPoints,
+  grantStarterJob, grantJobAchievement, getSkillPoints,
 } from "./p2-progression.js";
 import {
   ALLIES_P3, MASTERWORK_IDS,
@@ -262,6 +262,10 @@ export class PixelCombat {
     this.senaPath = [];
     this.senaPathTimer = 0;
     this.onDialogOpen = null;
+    this.onDawnShift = null;
+    this.onLedgerOpen = null;
+    this.onJobSelectOpen = null;
+    this.trialState = null;
     this.bellPulseT = 0;
     this.resetExpedition(true);
   }
@@ -310,8 +314,9 @@ export class PixelCombat {
     this.toast = null; this.sparks = []; this.popups = []; this.drops = []; this.projectiles = []; this.echoes = [];
     this.t = 0; this.revision = 0; this.paused = false; this.pauseReason = "";
     this.p1 = createDefaultP1();
-    this.p2 = createDefaultP2();
+    this.p2 = createNewP2();
     this.p3 = createDefaultP3();
+    this.trialState = null;
     this.weaponKind = "sword";
     this.playerProjectiles = []; this.traps = [];
     this.senaAtkCd = 0; this.bellPulseT = 0;
@@ -326,7 +331,13 @@ export class PixelCombat {
     if (tryLoad) loadedEnemies = this.loadSave();
     if (loadedEnemies) this.enemies = loadedEnemies;
     else this.spawnAreaEnemies();
-    if (this.onAreaChange) this.onAreaChange(AREAS[this.areaId].mood, true);
+    const isFreshOpening = this.areaId === "litna_town" && !this.p1.innLit && this.p1.arrivalStep === "pier";
+    if (isFreshOpening) {
+      // Spawn cleanly on the wooden pier jetty facing Oru & the dark inn window in NIGHT mood!
+      const pierCell = this.w.ground.cell([0.4, -10.8, -0.9], 1.1);
+      if (pierCell >= 0) { this.w.p = this.w.ground.pos(pierCell); this.w.dir = 3; }
+    }
+    if (this.onAreaChange) this.onAreaChange(isFreshOpening ? "night" : AREAS[this.areaId].mood, true);
   }
 
   get weapon() { return WEAPONS[this.weaponIdx]; }
@@ -350,7 +361,11 @@ export class PixelCombat {
     }
     const p1 = this.p1;
     if (p1 && (this.areaId === "litna_town" || this.areaId === "mossvale_valley")) {
-      if (!p1.innLit) return "宿の灯芯を調べて点灯";
+      if (!p1.innLit) {
+        if (p1.arrivalStep === "pier" && !p1.pierBellHeard) return `${keyTag} 桟橋のオルと話す`;
+        if (!p1.named) return `${keyTag} 宿のトワと話す（宿帳に記名）`;
+        return "宿の灯芯を調べて点灯";
+      }
       if (p1.rank === "UNREG") return `${keyTag} イサと話す（Fランク登録）`;
       if (p1.markerCleared) {
         if (p1.pierLit) return `リトナ再訪（${p1.rank}・第1章完）`;
@@ -373,7 +388,11 @@ export class PixelCombat {
     if (p1 && (this.areaId === "litna_town" || this.areaId === "mossvale_valley")) {
       if (p1.markerCleared) return null; // Clear guidance markers after first choice!
       if (this.areaId === "litna_town") {
-        if (!p1.innLit) return { pos: [-6.4, -4.2, 0.0], label: "灯芯" };
+        if (!p1.innLit) {
+          if (p1.arrivalStep === "pier" && !p1.pierBellHeard) return { pos: [-0.2, -11.4, -0.9], label: "オル" };
+          if (!p1.named) return { pos: [-7.0, -2.0, 0.0], label: "トワ" };
+          return { pos: [-6.4, -4.2, 0.0], label: "灯芯" };
+        }
         if (p1.rank === "UNREG") return { pos: [3.4, 1.8, 1.0], label: "イサ" };
         if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return { pos: [-0.2, -11.4, -0.9], label: "オル・ニイ" };
         return { pos: [19.5, 1.0, 0.42], label: "東橋・草原" };
@@ -560,26 +579,29 @@ export class PixelCombat {
     this.p1.playerName = clean;
     this.p1.named = true;
     this.p1.introSkipped = Boolean(skipped);
+    if (!this.p1.innLit) this.p1.arrivalStep = "named";
     addLog(this.p1, {
       id: "arrived_litona",
       kind: "intro",
-      actorIds: ["player"],
+      actorIds: ["player", "towa"],
       place: "litona",
-      method: skipped ? "skip" : "name",
-      provenance: "0Gの新住民",
-      witnesses: [],
+      method: skipped ? "skip" : "ledger",
+      provenance: "身元保証: トワ / 0G",
+      witnesses: skipped ? [] : ["towa"],
       result: clean,
-      text: `${clean}として川岸のリトナで目を覚ました（0G・無登録）`,
+      text: `宿帳に「${clean}」と記名（身元保証: トワ / 所持金 0G / 仕事なし）`,
     });
-    this.lastSummary = `${clean}としてリトナの宿場に到着`;
-    this.notify(`ようこそ、${clean}。まずは暗い宿の「灯芯」を調べよう`, 3.2);
+    this.lastSummary = "宿帳に名前を書いた。次は厨房の灯りを戻そう";
+    this.notify("宿帳に記名した。まずは暗い厨房の「灯芯」か軒下の予備を調べよう", 3.4);
     this.saveNow();
   }
 
   lightInn(method = "split") {
     if (this.p1.innLit) { this.notify("宿の窓はすでに灯っている"); return false; }
+    const wasNight = this.p1.arrivalStep !== "lit";
     this.p1.innLit = true;
-    this.p1.wickClueSeen = true;
+    this.p1.arrivalStep = "lit";
+    if (method === "split" || method === "loan") this.p1.wickClueSeen = true;
     this.p1.wickUsed = method;
     if (!this.p1.skills.includes("灯し火")) this.p1.skills.push("灯し火");
     const ok = recordSettlement(this.p1, "towa_lamp", "trust", false);
@@ -599,7 +621,73 @@ export class PixelCombat {
     this.spawnSparks(hu, hv - 14, 16, "#ffe87a");
     this.sfx.play("quest");
     this.lastSummary = "宿の窓が点灯し、トワが名前を呼んだ";
-    this.notify(`${this.p1.playerName}、宿に灯りが戻ったよ！（+20G・「灯し火」習得）`, 3.6);
+    this.notify(`${this.p1.playerName}、あんたの分もよそったよ！（+20G・「灯し火」習得）`, 3.8);
+    if (wasNight && this.onDawnShift) this.onDawnShift();
+    this.saveNow();
+    return true;
+  }
+
+  handlePierBellClue() {
+    this.p1.pierBellHeard = true;
+    if (this.p1.arrivalStep === "pier") this.p1.arrivalStep = "inn_door";
+    this.sfx.play("echo");
+    setTimeout(() => { try { this.sfx.play("echo"); } catch {} }, 420);
+    addLog(this.p1, {
+      id: "pier_two_knocks",
+      kind: "clue",
+      actorIds: ["player", "oru"],
+      place: "litona_pier",
+      method: "listen",
+      provenance: "折れた船鐘と山の二打",
+      witnesses: ["oru"],
+      result: "コッ、コッ……",
+      text: "舌の折れた船鐘を調べると、遠く山の方から「コッ、コッ」と二打だけ返った。",
+    });
+    this.lastSummary = "山から「コッ、コッ」と二打。まずは宿のトワへ";
+    this.notify("山の方から「コッ、コッ」と二打……。宿のトワのもとへ行こう", 4.0);
+    this.saveNow();
+  }
+
+  beginJobTrial(jobId) {
+    const map = { swordsman: "spin", mage: "fireball", hunter: "snipe" };
+    const sid = map[jobId];
+    if (!sid || !JOBS_P2[jobId]) return false;
+    this.trialState = { jobId, skillId: sid, hit: false };
+    if (!this.p2.triedJobs) this.p2.triedJobs = [];
+    if (!this.p2.triedJobs.includes(jobId)) this.p2.triedJobs.push(jobId);
+    const keyTag = (typeof window !== "undefined" && window.__PIXEL_RPG_INPUT_MODE__ === "gamepad") ? "[LB]" : "[2]";
+    this.notify(`体験貸与：${keyTag} で「${SKILLS_P2[sid].name}」を試せます！（後でギルドや手帳で就任可）`, 3.8);
+    this.saveNow();
+    return true;
+  }
+
+  chooseGuildJob(jobId) {
+    const p1 = this.p1;
+    if (!p1.innLit) this.lightInn("loan");
+    if (p1.rank === "UNREG") p1.rank = "F";
+    if (jobId === "traveler" || !jobId) {
+      if (!this.p2.job) p1.jobLabel = "旅人";
+      this.notify("Fランク登録完了！（職業欄は空白・旅人のまま。試してからいつでも書けます）", 3.6);
+    } else if (JOBS_P2[jobId]?.starter) {
+      grantStarterJob(this.p2, jobId, this);
+      this.trialState = null;
+      this.notify(`Fランク登録完了！ 職業「${JOBS_P2[jobId].name}」（初期2技習得・無料転職可）`, 3.8);
+    }
+    addLog(p1, {
+      id: "register_f",
+      kind: "rank",
+      actorIds: ["player", "isa", "towa"],
+      place: "litona",
+      method: "towa_intro",
+      provenance: `${p1.jobLabel}・目利き`,
+      witnesses: ["isa", "towa"],
+      result: "F",
+      text: `イサの案内でFランク登録（${p1.jobLabel}・目利き・貸与武具・共同作業台解放）`,
+    });
+    this.sfx.play("quest");
+    this.lastSummary = `Fランク登録完了（${p1.jobLabel}・目利き）`;
+    const promoted = checkERankPromotion(p1);
+    if (promoted) this.notify("事前実績2件が算入され、Eランクへ昇格！", 3.6);
     this.saveNow();
     return true;
   }
@@ -652,6 +740,12 @@ export class PixelCombat {
   handleP1Choice(choiceId) {
     const p1 = this.p1;
     if (choiceId === "close") return { close: true };
+    if (choiceId === "open_ledger") { if (this.onLedgerOpen) this.onLedgerOpen(); return { close: true }; }
+    if (choiceId === "open_job_select") { if (this.onJobSelectOpen) this.onJobSelectOpen(); return { close: true }; }
+    if (choiceId === "oru_bell_clue") { this.handlePierBellClue(); return { close: true }; }
+    if (choiceId === "try_job_swordsman") { this.beginJobTrial("swordsman"); return { close: true }; }
+    if (choiceId === "try_job_mage") { this.beginJobTrial("mage"); return { close: true }; }
+    if (choiceId === "try_job_hunter") { this.beginJobTrial("hunter"); return { close: true }; }
     if (choiceId === "open_wick") { this.interactP1Prop("wick"); return { close: false }; }
     if (choiceId === "use_spare" || choiceId === "wick_spare") { this.lightInn("spare"); return { close: true }; }
     if (choiceId === "wick_split") { this.lightInn("split"); return { close: true }; }
@@ -741,26 +835,8 @@ export class PixelCombat {
     if (choiceId === "heal_rest") { this.hp = this.maxHp; this.sfx.play("heal"); this.notify("宿で一息ついた（HP全回復）"); this.saveNow(); return { close: true }; }
 
     if (choiceId === "register_f") {
-      if (!p1.innLit) this.lightInn("loan");
-      if (p1.rank === "UNREG") {
-        p1.rank = "F";
-        addLog(p1, {
-          id: "register_f",
-          kind: "rank",
-          actorIds: ["player", "isa", "towa"],
-          place: "litona",
-          method: "towa_intro",
-          provenance: "剣士・目利き（P1仮固定）",
-          witnesses: ["isa", "towa"],
-          result: "F",
-          text: "イサの案内でFランク登録（剣士・目利き・貸与武具・共同作業台解放）",
-        });
-        this.sfx.play("quest");
-        this.lastSummary = "Fランク登録完了（剣士・目利き）";
-        const promoted = checkERankPromotion(p1);
-        this.notify(promoted ? "F登録完了！ 事前実績2件が算入され Eランクへ昇格！" : "Fランク登録完了！ 川岸・浅瀬・ガロのどこからでも鳴り銅を探せます", 3.6);
-        this.saveNow();
-      }
+      if (this.onJobSelectOpen) { this.onJobSelectOpen(); return { close: true }; }
+      this.chooseGuildJob("traveler");
       return { close: true };
     }
 
@@ -1492,11 +1568,12 @@ export class PixelCombat {
 
   castSkillSlot(slotIdx) {
     if (this.paused) return false;
-    const sid = this.p2.equippedSkills[slotIdx];
+    const isTrialSlot = slotIdx === 0 && Boolean(this.trialState);
+    const sid = isTrialSlot ? this.trialState.skillId : this.p2.equippedSkills[slotIdx];
     if (!sid) return false;
     if (sid === "spin") { this.queueAction("spin"); return true; }
     if (sid === "thrust") { this.queueAction("thrust"); return true; }
-    if (!this.p2.learnedSkills.includes(sid)) { this.notify("未習得の技です"); return false; }
+    if (!isTrialSlot && !this.p2.learnedSkills.includes(sid)) { this.notify("未習得の技です"); return false; }
     if ((this.p2.skillCooldowns[sid] || 0) > 0) return false;
     const sk = SKILLS_P2[sid];
     if (!sk) return false;
