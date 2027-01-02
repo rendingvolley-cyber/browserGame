@@ -79,6 +79,21 @@ db.done()
 
 # 3. Layered Stratified Cliff Backing Wall framing ONLY North & West edges (crisp diorama cross-section!)
 cb = MB('QuarryCliffs', 'Ground')
+# Deep calm indigo-slate subterranean chasm backdrop (ZERO pure #000000 void, ZERO noisy brick repeat outside quarry!)
+cb.box(-56.0, -56.0, SLAB_BOT - 3.6, 56.0, 56.0, SLAB_BOT - 0.15, P['void'])
+# Outer sculpted cavern rock buttresses (crag silhouettes, NOT floating cubes or brick carpet!)
+from pvnature import crag as om_crag
+for ox, oy, oz0, oz1, r_, sd_ in (
+    (-22.0, -9.0, SLAB_BOT - 0.5, LOWER_YARD + 0.8, 4.2, 501),
+    (-20.5, 4.0, SLAB_BOT - 0.5, 4.8, 4.6, 502),
+    (-16.0, 18.5, SLAB_BOT - 0.5, 8.2, 5.2, 503),
+    (-3.0, 18.8, SLAB_BOT - 0.5, 8.8, 5.4, 504),
+    (11.0, 18.2, SLAB_BOT - 0.5, 8.4, 5.0, 505),
+    (21.0, 8.0, SLAB_BOT - 0.5, 5.2, 4.6, 506),
+    (21.5, -5.5, SLAB_BOT - 0.5, LOWER_YARD + 0.4, 4.0, 507),
+):
+    om_crag(cb, [P['slate_dk'], P['void']], ox, oy, oz0, oz1, r_, sd_)
+# Stratified quarry cliffs behind North & West edges
 for z0, z1, y0, mat in (
     (BOSS_ARENA, 1.8, 11.4, P['slate_dk']),
     (1.8, 2.5, 11.8, P['terra']),
@@ -225,7 +240,10 @@ def light(mood):
         power = 38
     for i, (x, y, z) in enumerate(LANTERNS):
         point('MineLamp_%02d' % i, (x, y, z + 1.15), '#ffb454', power, .24)
-    point('BellRuneGlow', (BELL_CENTER[0], BELL_CENTER[1] - 1.2, 3.0), '#65b7b4', 28 if mood == 'night' else 12, .55)
+    point('BellRuneGlow', (BELL_CENTER[0], BELL_CENTER[1] - 1.2, 3.0), '#65b7b4', 32 if mood == 'night' else 16, .55)
+    # Soft rim fill so subterranean cavern ledges stay legible blue-slate (never dead flat black!)
+    point('CavernRimW', (-19.0, -4.0, 1.6), '#5ca4b0', 28 if mood == 'night' else 18, 1.2)
+    point('CavernRimE', (18.2, 1.5, 1.8), '#5ca4b0', 26 if mood == 'night' else 16, 1.2)
 
 
 GONE, CAST = ('Nothing_gone',), ('Nothing_cast',)

@@ -58,9 +58,9 @@ P['lamp_glow'] = litglass('rm_lamp_glow', '#b85621', '#ffaa43', '#ffe6a0', s=2.4
 P['red_cloth'] = flat('rm_red_cloth', '#be564a', vary=.05)
 P['cream_cloth'] = flat('rm_cream_cloth', '#f3e6cc', vary=.04)
 
-# 1. Winding turquoise river plane (clean cutaway diorama!)
+# 1. Winding turquoise river plane extended seamlessly past camera frustum (ZERO black void corners!)
 b = MB('Water', 'Water')
-b.face([(-23.6, -15.8, WATER_Z), (20.6, -15.8, WATER_Z), (20.6, 15.4, WATER_Z), (-23.6, 15.4, WATER_Z)], P['water'])
+b.face([(-72.0, -62.0, WATER_Z), (72.0, -62.0, WATER_Z), (72.0, 62.0, WATER_Z), (-72.0, 62.0, WATER_Z)], P['water'])
 b.done()
 
 # 2. Cutaway Multi-Tier Meadow Terrain

@@ -176,9 +176,9 @@ for aa, bb, z0_, z1_, r_, sd_ in (
 pn.hang(mc, P, [P3(31.2, -14.2, MINE_GATE_Z + 3.6), P3(36.8, -14.2, MINE_GATE_Z + 3.5), P3(28.5, -13.5, MINE_GATE_Z + 2.8)], 2.2, seed=67, n=14, L=(0.7, 1.5), fl=('fl_white',), pf=.16, out=0.4)
 mc.done()
 
-# Broad gleaming teal stream & surrounding lake wrapping cleanly to the edges of the cutaway diorama!
+# Broad gleaming teal stream & surrounding lake extended seamlessly past camera frustum (ZERO black top void!)
 wb = MB('WaterSurface', 'Water')
-W_AB = [(-60, -40), (60, -40), (60, 56), (-60, 56)]
+W_AB = [(-110, -110), (110, -110), (110, 110), (-110, 110)]
 wb.face([P3(a, b, WATER_Z) for a, b in W_AB], P['stream'])
 wb.done()
 

@@ -431,11 +431,11 @@ export class PixelCombat {
     this.upgrades = { reach: false, hp: false };
     this.lastSummary = "大苔を倒し、水門へ手紙を届ける";
     this.rngState = 20270101;
-    this.hp = 100; this.maxHp = 100; this.xp = 0; this.nextXp = 80; this.lv = 1; this.atk = 24; this.gold = 0;
+    this.hp = 100; this.maxHp = 100; this.xp = 0; this.nextXp = 100; this.lv = 1; this.atk = 24; this.gold = 0;
     this.gold = 0; this.kills = 0; this.weaponIdx = 0; this.capeIdx = 0; this.potions = 0;
     this.defeatedIds = new Set();
     this.visitedAreas = new Set(["litna_town", this.areaId]);
-    this.action = null; this.buffer = null;
+    this.action = null; this.buffer = null; this.dodgeBuffer = null;
     this.cooldowns = { spin: 0, thrust: 0, dodge: 0 };
     this.charging = false; this.chargeT = 0; this.pendingCharge = false;
     this.invuln = 0; this.hurtFlash = 0; this.hitStop = 0; this.shake = 0;
@@ -553,7 +553,7 @@ export class PixelCombat {
   setPaused(flag, reason = "") {
     this.paused = flag;
     this.pauseReason = flag ? reason : "";
-    if (flag) { this.buffer = null; this.charging = false; this.chargeT = 0; }
+    if (flag) { this.buffer = null; this.dodgeBuffer = null; this.charging = false; this.chargeT = 0; }
   }
 
   swapBaseSheets(walkBmp, sitBmp) {
@@ -1552,8 +1552,17 @@ export class PixelCombat {
 
   queueAction(kind, aimScreen = null) {
     if (this.paused) return;
-    if (this.action && kind === "dodge" && this.cooldowns.dodge <= 0 && this.action.t / this.action.dur >= 0.45) {
-      this.action = null; this.startAction("dodge", aimScreen); return;
+    // Astra v32: dedicated 160ms dodge-roll buffer, instant cancel while charging, preserved across hit-stop!
+    if (kind === "dodge") {
+      if (this.charging) { this.charging = false; this.chargeT = 0; this.pendingCharge = false; }
+      const cancelAt = this.action?.kind === "spin" ? 0.283 : (this.action?.kind === "thrust" ? 0.267 : 0.167);
+      if (this.action && this.cooldowns.dodge <= 0 && this.action.t >= cancelAt) {
+        this.action = null; this.dodgeBuffer = null; this.startAction("dodge", aimScreen); return;
+      }
+      if (this.action || this.cooldowns.dodge > 0) {
+        this.dodgeBuffer = { aimScreen, t: 0.16 }; return;
+      }
+      this.startAction("dodge", aimScreen); return;
     }
     if (this.action) { this.buffer = { kind, aimScreen, t: 0.12 }; return; }
     this.startAction(kind, aimScreen);
@@ -1570,12 +1579,12 @@ export class PixelCombat {
     this.chargeT = 0;
     if (aimScreen) this.facePoint(aimScreen[0], aimScreen[1]);
     else if (kind === "slash" || kind === "thrust") this.autoAim();
-    const dur = kind === "spin" ? 0.46 : (kind === "thrust" ? 0.42 : (kind === "dodge" ? 0.24 : 0.30));
+    const dur = kind === "spin" ? 0.46 : (kind === "thrust" ? 0.42 : (kind === "dodge" ? 0.25 : 0.30));
     const comboIdx = kind === "slash" ? this.slashCombo : 0;
     if (kind === "slash") { this.slashCombo = (this.slashCombo + 1) % 2; this.comboTimer = 1.1; }
     this.action = { kind, t: 0, dur, hit: new Set(), charge, dir: this.w.dir, combo: comboIdx };
     if (kind === "dodge") {
-      this.cooldowns.dodge = 0.65; this.invuln = Math.max(this.invuln, 0.22);
+      this.cooldowns.dodge = 0.65; this.invuln = Math.max(this.invuln, 0.20);
       if (this.p2) {
         this.p2.dodgeStrikeT = 1.5;
         if (getCombatStats(this.lv, this.p2, "melee").boots?.special === "dodge_haste") this.p2.hasteT = 2.0;
@@ -2168,8 +2177,10 @@ export class PixelCombat {
     }
     this.stepSena(dt);
     if (this.toast) { this.toast.life -= dt; if (this.toast.life <= 0) this.toast = null; }
-    if (this.buffer) { this.buffer.t -= dt; if (this.buffer.t <= 0) this.buffer = null; }
+    // Keep dodge/attack input buffers frozen during hit-stop so player presses never vanish!
     if (this.hitStop > 0) { this.hitStop -= dt; return; }
+    if (this.dodgeBuffer) { this.dodgeBuffer.t -= dt; if (this.dodgeBuffer.t <= 0) this.dodgeBuffer = null; }
+    if (this.buffer) { this.buffer.t -= dt; if (this.buffer.t <= 0) this.buffer = null; }
     if (this.charging) this.chargeT = Math.min(0.65, this.chargeT + dt);
 
     if (this.w.seat && this.hp < this.maxHp) {
@@ -2181,6 +2192,15 @@ export class PixelCombat {
       }
     }
 
+    // Priority: dodge buffer > cancel recovery > buffered charge > buffered attack
+    if (this.dodgeBuffer && this.cooldowns.dodge <= 0) {
+      const cancelAt = this.action?.kind === "spin" ? 0.283 : (this.action?.kind === "thrust" ? 0.267 : 0.167);
+      if (!this.action || this.action.t >= cancelAt) {
+        const db = this.dodgeBuffer; this.dodgeBuffer = null;
+        this.action = null; this.charging = false; this.chargeT = 0; this.pendingCharge = false;
+        this.startAction("dodge", db.aimScreen);
+      }
+    }
     if (!this.action && !this.charging && this.pendingCharge && this.cooldowns.thrust <= 0) {
       if (this.w.seat) this.w.up();
       this.charging = true; this.chargeT = 0; this.pendingCharge = false;
@@ -2194,7 +2214,7 @@ export class PixelCombat {
       const a = this.action; a.t += dt; const p = a.t / a.dur;
       if (a.kind === "dodge") {
         const [dx, dy] = this.dirVec(a.dir);
-        this.w.move(dx * 6.8 * dt, dy * 6.8 * dt);
+        this.w.move(dx * 6.6 * dt, dy * 6.6 * dt);
         if (Math.random() < 0.55) {
           const [hu, hv] = this.w.px(this.w.p);
           this.afterimages.push({ u: hu, v: hv, dir: a.dir, life: 0.16, maxLife: 0.16, seq: "dodge", frame: Math.min(3, Math.floor(p * 4)) });
@@ -2247,14 +2267,15 @@ export class PixelCombat {
           if (e.kind === "shield" && e.vulnT <= 0 && d > 0.05 && ((-dx / d) * e.dirX + (-dy / d) * e.dirY) > 0.35) {
             dmg = Math.max(1, Math.round(dmg * 0.5)); guarded = true;
           }
-          e.hp = Math.max(0, e.hp - dmg); e.flash = 0.15;
+          e.hp = Math.max(0, e.hp - dmg); e.flash = 0.15; e.squashT = 0.18; e.squashAmt = e.boss ? 0.2 : (e.elite ? 0.5 : (e.kind === "slime" ? 1.3 : 0.7));
           if (e.boss && a.kind === "thrust" && e.telegraph > 0) {
             e.telegraph = 0; e.vulnT = 2.8; e.atkCd = 3.0;
-            this.hitStop = 0.08; this.shake = 4.6;
+            e.squashT = 0.22; e.squashAmt = 0.8;
+            this.hitStop = 0.10; this.shake = 4.6;
             const [bu, bv] = this.w.px([e.x, e.y, e.z]);
             this.spawnSparks(bu, bv - 18, 22, "#ffe86b");
             this.sfx.play("clang");
-            this.notify("鐘喰いを妨害！ 大チャンス（与ダメ+35%）！", 2.4);
+            this.notify("鐘を止めた！ 与ダメージ＋35%", 2.6);
           }
           // Spin micro-tree: pull / push!
           if (a.kind === "spin" && this.p2.skillBranches.spin === "pull" && d > 0.6) {
@@ -2394,6 +2415,7 @@ export class PixelCombat {
     for (const e of this.enemies) {
       if (e.dead) continue;
       e.flash = Math.max(0, e.flash - dt); e.vulnT = Math.max(0, e.vulnT - dt);
+      e.squashT = Math.max(0, (e.squashT || 0) - dt);
       e.rx *= Math.pow(0.002, dt); e.ry *= Math.pow(0.002, dt); e.atkCd = Math.max(0, e.atkCd - dt);
       const dx = this.w.p[0] - e.x, dy = this.w.p[1] - e.y, d = Math.hypot(dx, dy);
       const sameFloor = Math.abs(this.w.p[2] - e.z) <= 0.7;
@@ -3020,7 +3042,24 @@ export class PixelCombat {
         const bmp = this.sprites[sprKey];
         if (bmp) {
           const sz = e.boss ? 64 : 48, fy = e.boss ? 58 : 42;
-          this.sg.clearRect(0, 0, sz, sz); this.sg.drawImage(bmp, 0, hop);
+          let sx = 1, sy = 1;
+          if (e.squashT > 0) {
+            const el = 0.18 - Math.min(0.18, e.squashT);
+            const amt = e.squashAmt ?? 0.7;
+            if (el < 0.04) { sx = 1 + 0.14 * amt; sy = 1 - 0.14 * amt; }
+            else if (el < 0.09) { sx = 1 - 0.06 * amt; sy = 1 + 0.08 * amt; }
+            else if (el < 0.15) { sx = 1 + 0.03 * amt; sy = 1 - 0.02 * amt; }
+          }
+          this.sg.clearRect(0, 0, sz, sz);
+          if (sx !== 1 || sy !== 1) {
+            this.sg.save();
+            this.sg.translate(sz / 2, fy);
+            this.sg.scale(sx, sy);
+            this.sg.drawImage(bmp, -sz / 2, -fy + hop);
+            this.sg.restore();
+          } else {
+            this.sg.drawImage(bmp, 0, hop);
+          }
           this.blitClipped(g, ux - Math.floor(sz / 2), vy - fy, [e.x, e.y, e.z], fy, mood, 0.14, sz, e.flash > 0);
           // Subtle silhouette when enemy is occluded behind canopies/rocks so wolves never turn into ghost labels!
           const W_ = this.w.meta.width, H_ = this.w.meta.height;
@@ -3050,6 +3089,11 @@ export class PixelCombat {
           g.fillStyle = "#1c1318"; g.fillRect(bx - 1, by - 1, bw + 2, 5);
           g.fillStyle = e.boss ? "#f4a438" : (e.vulnT > 0 ? "#ff98aa" : "#ef5340");
           g.fillRect(bx, by, Math.max(0, Math.round(bw * (e.hp / e.maxHp))), 3);
+        }
+        // Subtle crisp telegraph interrupt hint for Bell Eater when charging/telegraphing!
+        if (e.boss && e.id === "om_bell_eater" && e.telegraph > 0 && typeof window !== "undefined") {
+          window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
+          window.__OVERLAY_LABELS__.push({ kind: "enemy", u, v: v - 56, text: "溜め突きで妨害！", col: "#ffe86b" });
         }
         // Info passive: weak_sight (常時有効・防御値表示!) -> full-res screen overlay
         if (this.p2?.unlockedPassives?.includes("weak_sight")) {
