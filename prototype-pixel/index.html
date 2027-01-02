@@ -331,11 +331,11 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=p4v1';
-import { CharacterRoster } from './character-composer.js?v=p4v1';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=p4v1';
-import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=p4v1';
-import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=p4v1';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=padw1';
+import { CharacterRoster } from './character-composer.js?v=padw1';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=padw1';
+import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=padw1';
+import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=padw1';
 
 const view = document.getElementById('view');
 const out = view.getContext('2d');
@@ -347,7 +347,31 @@ const keys = new Set();
 const areaCache = new Map();
 let switchingArea = false;
 let scene = null, walker = null, combat = null, roster = null, canvas = null, g = null, second = null, last = 0;
-let padPrev = { slash: false, spin: false, thrust: false, dodge: false };
+let padPrev = { a: false, b: false, x: false, y: false, lb: false, rb: false, lt: false, rt: false, start: false, select: false };
+let inputMode = 'keyboard';
+window.__PIXEL_RPG_INPUT_MODE__ = inputMode;
+function setInputMode(m) {
+  if (inputMode === m) return;
+  inputMode = m;
+  window.__PIXEL_RPG_INPUT_MODE__ = m;
+  syncInputPrompts();
+}
+function getAttackLabel() {
+  const jb = JOBS[jobIdx];
+  return jb?.attackLabel || '斬';
+}
+function syncInputPrompts() {
+  const atkL = getAttackLabel();
+  const tbAtk = document.getElementById('tb-atk');
+  if (tbAtk) tbAtk.textContent = atkL;
+  const keysEl = document.getElementById('keys');
+  if (!keysEl) return;
+  if (inputMode === 'gamepad') {
+    keysEl.textContent = `[Lスティック] 移動　[A] 会話/${atkL}　[X] ${atkL}　[B] 回避　[Y] 鈴　[LB/RB/LT/RT] 技　[View] 育成　[Menu] 停止`;
+  } else {
+    keysEl.textContent = `[WASD/クリック] 移動　[1] ${atkL}　[2〜5] 技4枠　[Space] 回避　[B] 寄せ鈴　[K] 育成・装備　[E] 会話　[P] 停止`;
+  }
+}
 let activePadIdx = null;
 const frameTimes = [];
 
@@ -454,12 +478,14 @@ async function setJob(idx) {
   const { w, s, actBmps, seqBmps } = jobCache.get(jb.id);
   combat.swapBaseSheets(w, s);
   combat.avatarId = jb.id;
+  combat.weaponKind = jb.weaponKind || 'sword';
   // Reset actionSprites cleanly so previous avatar's dodge/victory pose never leaks onto another job!
   combat.actionSprites = { sit: combat.actionSprites.sit, ...actBmps };
   combat.seqSprites = seqBmps || {};
-  combat.notify(`姿: ${jb.name}`);
+  combat.notify(`姿: ${jb.name}（${jb.attackLabel || '斬'}）`);
   combat.saveNow();
   syncMenuLabels();
+  syncInputPrompts();
 }
 function syncMenuLabels() {
   if (!combat) return;
@@ -934,6 +960,21 @@ function zoom() {
   }
   return Math.max(1, Math.min(3, minZ));
 }
+function hasNearbyInteract() {
+  if (!combat || !walker) return false;
+  if (combat.areaId === 'mossvale_valley') {
+    for (const pr of P1_PROPS) {
+      if ((pr.id === 'wick' || pr.id === 'spare_wick') && combat.p1.innLit) continue;
+      if (pr.id === 'drift_crate' && combat.p1.settledIds['shallow_crate']) continue;
+      if (Math.hypot(walker.p[0] - pr.pos[0], walker.p[1] - pr.pos[1]) < 1.85 && Math.abs(walker.p[2] - pr.pos[2]) < 0.75) return true;
+    }
+  }
+  if ((combat.areaId === 'mossvale_valley' || combat.areaId === 'heron_mill') && roster?.nearNpc(walker.p, 2.2)) return true;
+  const pe = combat.area.portalEast, pw = combat.area.portalWest;
+  if (pe && Math.hypot(walker.p[0] - pe[0], walker.p[1] - pe[1]) < 1.9) return true;
+  if (pw && Math.hypot(walker.p[0] - pw[0], walker.p[1] - pw[1]) < 1.9) return true;
+  return false;
+}
 function pollPad() {
   const gp = Array.from(navigator.getGamepads?.() || []).find(Boolean);
   if (!gp) return [0, 0];
@@ -942,14 +983,60 @@ function pollPad() {
   let ly = Math.abs(gp.axes[1] || 0) > 0.2 ? -gp.axes[1] : 0;
   if (gp.buttons[14]?.pressed) lx = -1; if (gp.buttons[15]?.pressed) lx = 1;
   if (gp.buttons[12]?.pressed) ly = 1; if (gp.buttons[13]?.pressed) ly = -1;
-  const s = Boolean(gp.buttons[0]?.pressed || gp.buttons[2]?.pressed);
-  if (s && !padPrev.slash) combat.queueAction('slash'); padPrev.slash = s;
-  const sp = Boolean(gp.buttons[4]?.pressed || gp.buttons[1]?.pressed);
-  if (sp && !padPrev.spin) combat.queueAction('spin'); padPrev.spin = sp;
-  const th = Boolean(gp.buttons[5]?.pressed);
-  if (th && !padPrev.thrust) combat.beginCharge(); else if (!th && padPrev.thrust) combat.releaseCharge(); padPrev.thrust = th;
-  const dg = Boolean(gp.buttons[3]?.pressed);
-  if (dg && !padPrev.dodge) combat.queueAction('dodge'); padPrev.dodge = dg;
+  const anyBtn = gp.buttons.some(b => b?.pressed) || lx !== 0 || ly !== 0;
+  if (anyBtn) setInputMode('gamepad');
+
+  const btnA = Boolean(gp.buttons[0]?.pressed);
+  const btnB = Boolean(gp.buttons[1]?.pressed);
+  const btnX = Boolean(gp.buttons[2]?.pressed);
+  const btnY = Boolean(gp.buttons[3]?.pressed);
+  const lb = Boolean(gp.buttons[4]?.pressed);
+  const rb = Boolean(gp.buttons[5]?.pressed);
+  const lt = Boolean(gp.buttons[6]?.pressed);
+  const rt = Boolean(gp.buttons[7]?.pressed);
+  const sel = Boolean(gp.buttons[8]?.pressed);
+  const start = Boolean(gp.buttons[9]?.pressed);
+
+  if (start && !padPrev.start) { triggerPause(!combat?.paused, 'コントローラー停止'); }
+  padPrev.start = start;
+  if (sel && !padPrev.select && !combat?.paused && !activeDialogOpen) { buildBtn.click(); }
+  padPrev.select = sel;
+
+  if (activeDialogOpen) {
+    if (btnB && !padPrev.b) closeDialog();
+    if (btnA && !padPrev.a) document.querySelector('#p1-choices button:not(:disabled)')?.click();
+    padPrev.a = btnA; padPrev.b = btnB; padPrev.x = btnX; padPrev.y = btnY;
+    padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
+    return [0, 0];
+  }
+  if (combat.paused || p2Panel.classList.contains('open')) {
+    if (btnB && !padPrev.b && p2Panel.classList.contains('open')) { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); }
+    padPrev.a = btnA; padPrev.b = btnB; padPrev.x = btnX; padPrev.y = btnY;
+    padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
+    return [0, 0];
+  }
+  // [A]: context-sensitive — Talk/Investigate when near NPC/prop/portal, otherwise basic attack!
+  if (btnA && !padPrev.a) { if (hasNearbyInteract()) tryInteract(); else combat.queueAction('slash'); }
+  padPrev.a = btnA;
+  // [X]: always basic attack (斬/射/弾/打)
+  if (btnX && !padPrev.x) combat.queueAction('slash');
+  padPrev.x = btnX;
+  // [B]: dodge
+  if (btnB && !padPrev.b) combat.queueAction('dodge');
+  padPrev.b = btnB;
+  // [Y]: gathering bell
+  if (btnY && !padPrev.y) combat.useBellRing();
+  padPrev.y = btnY;
+  // [LB]/[RB]/[LT]/[RT]: skill slots 1..4 (RB keeps hold-to-charge if thrust!)
+  if (lb && !padPrev.lb) combat.castSkillSlot(0);
+  padPrev.lb = lb;
+  if (rb && !padPrev.rb) { if (combat.p2?.equippedSkills?.[1] === 'thrust') combat.beginCharge(); else combat.castSkillSlot(1); }
+  else if (!rb && padPrev.rb && combat.p2?.equippedSkills?.[1] === 'thrust') combat.releaseCharge();
+  padPrev.rb = rb;
+  if (lt && !padPrev.lt) combat.castSkillSlot(2);
+  padPrev.lt = lt;
+  if (rt && !padPrev.rt) combat.castSkillSlot(3);
+  padPrev.rt = rt;
   return [lx, ly];
 }
 function updateHud() {
@@ -1095,6 +1182,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('gamepaddisconnected', (e) => { if (combat && (activePadIdx === null || e.gamepad.index === activePadIdx)) triggerPause(true, 'コントローラーが切断されました'); });
 view.addEventListener('wheel', (e) => { e.preventDefault(); S.zoom = Math.min(3, Math.max(1, Math.round((zoom() - Math.sign(e.deltaY) * 0.5) * 2) / 2)); }, { passive: false });
 view.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch') setInputMode('touch'); else setInputMode('keyboard');
   if (!walker || !combat || combat.paused) return;
   if (combat.p1 && !combat.p1.named) return;
   if (activeDialogOpen || p2Panel.classList.contains('open')) return;
@@ -1128,6 +1216,7 @@ view.addEventListener('pointerdown', (e) => {
 });
 addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;
+  setInputMode('keyboard');
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (e.code === 'Escape' && p2Panel.classList.contains('open')) { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); return; }
   if (e.code === 'KeyK' && combat && !combat.paused && !activeDialogOpen && (!combat.p1 || combat.p1.named)) { buildBtn.click(); return; }

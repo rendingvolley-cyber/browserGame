@@ -176,7 +176,9 @@ export class CharacterRoster {
           g.fillStyle = "#221814"; g.font = "bold 9px monospace"; g.textAlign = "center";
           g.fillText(marker, Math.round(u), by);
         } else if (this.nearNpc(this.w.p, 2.0) === n) {
-          const label = `[E] ${n.name}`;
+          const im = (typeof window !== "undefined" && window.__PIXEL_RPG_INPUT_MODE__) || "keyboard";
+          const kTag = im === "gamepad" ? "[A]" : (im === "touch" ? "タップ" : "[E]");
+          const label = `${kTag} ${n.name}`;
           g.font = "bold 8px sans-serif";
           const tw = Math.ceil(g.measureText(label).width) + 10;
           const by = Math.round(v) - 48 + breathe;

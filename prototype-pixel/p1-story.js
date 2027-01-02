@@ -508,7 +508,9 @@ export function getP1PropEntries(w, t, p1, mood) {
         g.fillStyle = "#e06444"; g.fillRect(x - 4, y - 18, 2, 1);
       }
       if (nearProp(pr.pos, 1.8)) {
-        drawTag(g, u, v, `[E] ${pr.name}`, pr.id === "drift_crate" ? "#9efae6" : "#ffe89a");
+        const im = (typeof window !== "undefined" && window.__PIXEL_RPG_INPUT_MODE__) || "keyboard";
+        const kTag = im === "gamepad" ? "[A]" : (im === "touch" ? "タップ" : "[E]");
+        drawTag(g, u, v, `${kTag} ${pr.name}`, pr.id === "drift_crate" ? "#9efae6" : "#ffe89a");
       }
     }]);
   }

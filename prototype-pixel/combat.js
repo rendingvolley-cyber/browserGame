@@ -275,6 +275,7 @@ export class PixelCombat {
     this.p1 = createDefaultP1();
     this.p2 = createDefaultP2();
     this.p3 = createDefaultP3();
+    this.weaponKind = "sword";
     this.playerProjectiles = []; this.traps = [];
     this.senaAtkCd = 0; this.bellPulseT = 0;
     const baseSt = getCombatStats(1, this.p2, "melee");
@@ -295,6 +296,8 @@ export class PixelCombat {
   get cape() { return CAPES[this.capeIdx]; }
   get area() { return AREAS[this.areaId] || AREAS.mossvale_valley; }
   get objectiveText() {
+    const imode = (typeof window !== "undefined" && window.__PIXEL_RPG_INPUT_MODE__) || "keyboard";
+    const keyTag = imode === "gamepad" ? "[A]" : (imode === "touch" ? "タップ" : "[E]");
     if (this.areaId === "old_mine") {
       const bossAlive = this.enemies.some(e => e.boss && !e.dead);
       return bossAlive ? "旧鉱山（鐘喰いの鐘は溜め突きで妨害可）" : "旧鉱山制圧！（[K]で再遠征可）";
@@ -306,7 +309,7 @@ export class PixelCombat {
     const p1 = this.p1;
     if (p1 && this.areaId === "mossvale_valley") {
       if (!p1.innLit) return "宿の灯芯を調べて点灯";
-      if (p1.rank === "UNREG") return "[E] イサと話す（Fランク登録）";
+      if (p1.rank === "UNREG") return `${keyTag} イサと話す（Fランク登録）`;
       if (p1.markerCleared) {
         if (p1.pierLit) return `リトナ再訪（${p1.rank}・第1章完）`;
         return `自由行動（${p1.rank}・鳴り銅${p1.ringCopper}/再生${p1.reclaimedCopper}）`;
@@ -1165,7 +1168,20 @@ export class PixelCombat {
         this.echoes.push({ x: this.w.p[0], y: this.w.p[1], z: this.w.p[2], t: 0.8, maxT: 0.8 });
       }
     } else if (kind === "thrust") { this.cooldowns.thrust = 2.8; this.sfx.play("swing"); }
-    else this.sfx.play("swing");
+    else if (kind === "slash" && (this.weaponKind === "bow" || this.weaponKind === "staff")) {
+      const isBow = this.weaponKind === "bow";
+      const [fx, fy] = this.dirVec(this.w.dir);
+      const st = getCombatStats(this.lv, this.p2, isBow ? "ranged" : "magic");
+      const spd = isBow ? 8.2 : 6.4;
+      this.playerProjectiles.push({
+        id: `basic_${Date.now()}`, kind: isBow ? "arrow" : "bolt",
+        elem: isBow ? "phys" : "ice",
+        x: this.w.p[0] + fx * 0.35, y: this.w.p[1] + fy * 0.35, z: this.w.p[2],
+        vx: fx * spd, vy: fy * spd, life: isBow ? 1.05 : 1.15,
+        atk: st.atk, mult: 1.0, branch: null, hitIds: new Set(),
+      });
+      this.sfx.play("shoot");
+    } else this.sfx.play("swing");
   }
 
   // --- P2 Build & Skill Methods (non-recursive, zero off-hand stacking, zero CD reset on job swap!) ---
@@ -1678,7 +1694,8 @@ export class PixelCombat {
         }
       } else if (a.kind === "spin") { this.w.dir = (a.dir + Math.floor(p * 8)) % 8; }
 
-      const hitWin = a.kind === "slash" ? (a.t >= 0.10 && a.t <= 0.24)
+      const hitWin = a.kind === "slash"
+        ? (this.weaponKind !== "bow" && this.weaponKind !== "staff" && a.t >= 0.10 && a.t <= 0.24)
         : (a.kind === "thrust" ? (a.t >= 0.12 && a.t <= 0.30) : (a.kind === "spin" && a.t >= 0.12 && a.t <= 0.38));
       if (hitWin) {
         const wp = this.weapon;
@@ -2147,7 +2164,13 @@ export class PixelCombat {
         const ox = Math.round(u), oy = Math.round(v - 13);
         const wr = Math.round((wp.reachM + (this.upgrades.reach ? 0.15 : 0)) * 20);
         if (a.kind === "slash" && a.t >= 0.08 && a.t <= 0.24) {
-          if (drawnSeq) {
+          if (this.weaponKind === "bow" || this.weaponKind === "staff") {
+            // Bow fires arrow (射), Staff fires magic bolt (弾) — never draw a sword slash arc!
+          } else if (this.weaponKind === "chime") {
+            g.globalAlpha = 0.85;
+            pixelArc(g, ox, oy, 22 + wr * 0.5, 13 + wr * 0.3, ang - 0.65, ang + 0.65, 3, "#ffe878");
+            g.globalAlpha = 1;
+          } else if (drawnSeq) {
             // Let the hand-painted combo smear in fox_slash_seq.png shine cleanly, adding only a faint icy tip sparkle.
             const tipAng = a.combo ? (ang - 0.55 + p * 0.9) : (ang + 0.55 - p * 0.9);
             const sx = Math.round(ox + Math.cos(tipAng) * (22 + wr * 0.6));
