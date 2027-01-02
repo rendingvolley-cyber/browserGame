@@ -39,9 +39,9 @@ def plank(b, c, along, across, thick, m):
         b.face([p[i] for i in q], m)
 
 
-# 1. River / Main Canal Plane (WATER_Z = -1.25) — bounded cleanly to the diorama!
+# 1. River / Main Canal Plane (WATER_Z = -1.25) — extended far past the camera frustum so NO void cut-off triangle ever appears!
 b = MB('Water', 'Water')
-b.face([(-22.0, -15.5, WATER_Z), (30.5, -15.5, WATER_Z), (30.5, 15.8, WATER_Z), (-22.0, 15.8, WATER_Z)], P['water'])
+b.face([(-68.0, -60.0, WATER_Z), (72.0, -60.0, WATER_Z), (72.0, 58.0, WATER_Z), (-68.0, 58.0, WATER_Z)], P['water'])
 b.done()
 
 # 2. Clean Cutaway Isometric 3-Tier Town Diorama (ZERO infinite ±52m dead grass!)
