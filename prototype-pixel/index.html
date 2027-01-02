@@ -466,13 +466,13 @@
 </div>
 <div class="wm-overlay" id="world-map" role="dialog" aria-modal="true" aria-label="旅人の地図">
   <div class="wm-stage" id="wm-stage" data-mood="morning">
-    <img class="wm-base" id="wm-base-img" src="./world_map/v2/morning.webp" alt="" draggable="false" />
+    <img class="wm-base" id="wm-base-img" src="./world_map/v3/morning.webp" alt="" draggable="false" />
     <canvas class="wm-live-canvas" id="wm-live-canvas" width="1440" height="810"></canvas>
     <svg class="wm-svg-routes" id="wm-svg" viewBox="0 0 1440 810" xmlns="http://www.w3.org/2000/svg"></svg>
     <div class="wm-landmarks" id="wm-landmarks"></div>
     <img class="wm-compass" src="./world_map/wm_compass.webp" alt="" draggable="false" />
     <div class="wm-hdr-bar">
-      <span class="wm-title">旅人の地図 — 第1章・リトナ流域</span>
+      <span class="wm-title">旅人の地図 — リトナ流域地方（第1章）</span>
       <span class="wm-mode-pill" id="wm-mode-pill">街道・訪問済移動</span>
     </div>
     <div class="wm-info-panel">
@@ -993,7 +993,7 @@ let wmMetaPromise = null;
 async function ensureWorldMapMeta() {
   if (wmMeta) return wmMeta;
   if (!wmMetaPromise) {
-    wmMetaPromise = fetch('./world_map/v2/map.json').then(r => r.ok ? r.json() : null).then(d => {
+    wmMetaPromise = fetch('./world_map/v3/map.json').then(r => r.ok ? r.json() : null).then(d => {
       if (d) {
         wmMeta = d;
         for (const n of WORLD_NODES) {
@@ -1203,7 +1203,7 @@ function renderWorldMap() {
   const mood = ['morning', 'sunset', 'night'].includes(S.mood) ? S.mood : 'morning';
   if (wmStage) wmStage.setAttribute('data-mood', mood);
   if (wmBaseImg) {
-    const want = `./world_map/v2/${mood}.webp`;
+    const want = `./world_map/v3/${mood}.webp`;
     if (wmBaseImg.getAttribute('src') !== want) wmBaseImg.setAttribute('src', want);
   }
 
