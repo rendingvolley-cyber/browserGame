@@ -828,7 +828,7 @@
   <div class="p1-log" id="p1-log"></div>
   <details class="dev-details">
     <summary>開発・保存データ ▸</summary>
-    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v37</strong></div>
+    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v39</strong></div>
     <div class="menu-row"><span>データ</span>
       <div>
         <button id="btn-export">JSON</button>
@@ -964,10 +964,10 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js?v=bg2';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v37';
-import { CharacterRoster } from './character-composer.js?v=ch1v37';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary, SENPAI_NOTES } from './p1-story.js?v=ch1v37';
-import { INTERIOR_DOORS, INTERIOR_DEFS, InteriorScene } from './interiors.js?v=ch1v37';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v39';
+import { CharacterRoster } from './character-composer.js?v=ch1v39';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary, SENPAI_NOTES } from './p1-story.js?v=ch1v39';
+import { INTERIOR_DOORS, INTERIOR_DEFS, InteriorScene } from './interiors.js?v=ch1v39';
 window.__USE_INTERIORS__ = true;
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=ch1v22';
 import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=v3litna';
@@ -997,17 +997,17 @@ const interiorScene = new InteriorScene(interiorCanvas, {
       speaker: 'トワ',
       portrait: 'towa',
       lines: ['ゆっくり休めた？ 靴、ちゃんと乾いてるからね。', '（HP が全回復した）'],
-      choices: [{ label: 'ありがとう', onSelect: () => closeDialog() }],
+      choices: [{ id: 'close', label: 'ありがとう', onSelect: () => closeDialog() }],
     });
   },
-  onShop: () => { openShopModal('gear'); },
+  onShop: () => { openShopModal('item'); },
   onGuildBoard: () => { if (combat) { combat.interactP1Prop('guild_board'); syncMenuLabels(); } },
   onProp: (title, lines) => {
     openDialog('hero', {
       speaker: title,
       portrait: 'hero',
       lines,
-      choices: [{ label: '閉じる', onSelect: () => closeDialog() }],
+      choices: [{ id: 'close', label: '閉じる', onSelect: () => closeDialog() }],
     });
   },
   onExit: (_leftId, retPos) => {
@@ -1576,9 +1576,9 @@ function openDialog(ownerId, dlg) {
   const enabledChoices = choices.filter(c => !c.disabled);
   const needsSafeFocus = choices.some(c =>
     c.id === 'nii_shelf_smith' || c.id === 'sena_follow' || c.id === 'open_job_select' ||
-    c.id.startsWith('buy_') || c.id.startsWith('give_pier_') || c.id === 'sell_copper' || c.id === 'craft_bell'
+    (c.id || '').startsWith('buy_') || (c.id || '').startsWith('give_pier_') || c.id === 'sell_copper' || c.id === 'craft_bell'
   );
-  const isShopDialog = choices.some(c => c.id.startsWith('buy_'));
+  const isShopDialog = choices.some(c => (c.id || '').startsWith('buy_'));
   const backBtn = document.getElementById('p1-dialog-back');
   if (backBtn) backBtn.style.display = isShopDialog ? 'none' : '';
   const safeIdx = isShopDialog
@@ -1614,6 +1614,7 @@ function openDialog(ownerId, dlg) {
     btn.onclick = (e) => {
       e.stopPropagation();
       if (btn.disabled) return;
+      if (typeof ch.onSelect === 'function') { ch.onSelect(); syncMenuLabels(); syncInputPrompts(); return; }
       const res = combat.handleP1Choice(ch.id);
       if (res?.openDialog) { openDialog(ownerId, res.openDialog); syncMenuLabels(); syncInputPrompts(); return; }
       if (res?.close) closeDialog();
@@ -1885,7 +1886,7 @@ function runOpeningPan(skip = false) {
       const c = walker.ground.cell([-7.4, -3.4, 0.0], 0.9);
       if (c >= 0) walker.p = walker.ground.pos(c);
       [S.x, S.y] = walker.px(walker.p);
-      combat.notify('宿のトワに話して、宿帳に名前を書こう', 3.4);
+      combat.notify('宿屋の扉を開けて、受付のトワに会おう', 3.6);
       combat.saveNow();
     }
     syncMenuLabels();
@@ -3611,6 +3612,8 @@ view.addEventListener('pointerdown', (e) => {
   }
 });
 addEventListener('keydown', (e) => {
+  // Always allow Escape to close the Inn ledger even when the name <input> is focused!
+  if (ledgerOpen && e.code === 'Escape') { e.preventDefault(); closeLedgerModal(); return; }
   if (e.target && e.target.tagName === 'INPUT') return;
   setInputMode('keyboard');
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();

@@ -118,7 +118,7 @@ export const INTERIOR_DEFS = {
       label: '木箱の番号札を見る',
       lines: ['預かり品につける木製の番号札が、小箱にきっちり並んでいる。', '俺「番号だけで渡しちゃ駄目だ。持ち主にしか分からないことを聞かないと。」'],
     },
-    extraAction: { pos: [506, 336], label: '買い物（道具・装備）', kind: 'shop' },
+    extraAction: { pos: [602, 376], label: '買い物（道具・装備）', kind: 'shop' },
   },
 };
 
@@ -236,6 +236,7 @@ export class InteriorScene {
     const dNpc = Math.hypot(this.px - this.def.talkSpot[0], this.py - this.def.talkSpot[1]);
     const dProp = this.def.prop ? Math.hypot(this.px - this.def.prop.pos[0], this.py - this.def.prop.pos[1]) : 999;
     const dExtra = this.def.extraAction ? Math.hypot(this.px - this.def.extraAction.pos[0], this.py - this.def.extraAction.pos[1]) : 999;
+    if (dExtra <= 64 && dExtra < dNpc) return { kind: 'extra', label: `[E] ${this.def.extraAction.label}`, extra: this.def.extraAction, pos: this.def.extraAction.pos };
     if (dNpc <= 76 && dNpc <= dProp + 12) return { kind: 'npc', label: `[E] ${this.def.npcName}に話す`, pos: this.def.talkSpot };
     if (dExtra <= 68) return { kind: 'extra', label: `[E] ${this.def.extraAction.label}`, extra: this.def.extraAction, pos: this.def.extraAction.pos };
     if (dProp <= 68) return { kind: 'prop', label: `[E] ${this.def.prop.label}`, prop: this.def.prop, pos: this.def.prop.pos };
