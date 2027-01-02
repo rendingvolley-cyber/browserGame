@@ -210,6 +210,7 @@
     border-radius: 999px; padding: 2px 12px;
     font-size: 11px; color: #f6eedc; white-space: nowrap; backdrop-filter: blur(4px);
   }
+  .p1-choices button:focus-visible, .p2-btn:focus-visible, .p1-choices button:focus, .p2-btn:focus { outline: 2px solid #ffe278; outline-offset: 2px; background: rgba(255,226,120,0.20) !important; }
 </style>
 </head>
 <body>
@@ -347,8 +348,8 @@ const keys = new Set();
 const areaCache = new Map();
 let switchingArea = false;
 let scene = null, walker = null, combat = null, roster = null, canvas = null, g = null, second = null, last = 0;
-let padPrev = { a: false, b: false, x: false, y: false, lb: false, rb: false, lt: false, rt: false, start: false, select: false };
-let inputMode = 'keyboard';
+let padPrev = { a: false, b: false, x: false, y: false, lb: false, rb: false, lt: false, rt: false, start: false, select: false, up: false, down: false, left: false, right: false };
+let inputMode = (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) ? 'touch' : 'keyboard';
 window.__PIXEL_RPG_INPUT_MODE__ = inputMode;
 function setInputMode(m) {
   if (inputMode === m) return;
@@ -364,13 +365,26 @@ function syncInputPrompts() {
   const atkL = getAttackLabel();
   const tbAtk = document.getElementById('tb-atk');
   if (tbAtk) tbAtk.textContent = atkL;
+  const tbCtx = document.getElementById('tb-ctx');
+  if (tbCtx) tbCtx.textContent = inputMode === 'touch' ? '調' : (inputMode === 'gamepad' ? 'A' : 'E');
+  if (typeof buildBtn !== 'undefined' && buildBtn) {
+    buildBtn.textContent = inputMode === 'gamepad' ? '育成[View]' : (inputMode === 'touch' ? '育成' : '育成[K]');
+  }
   const keysEl = document.getElementById('keys');
   if (!keysEl) return;
   if (inputMode === 'gamepad') {
-    keysEl.textContent = `[Lスティック] 移動　[A] 会話/${atkL}　[X] ${atkL}　[B] 回避　[Y] 鈴　[LB/RB/LT/RT] 技　[View] 育成　[Menu] 停止`;
+    keysEl.textContent = `[Lスティック/十字] 移動　[A] 決定/会話/${atkL}　[X] ${atkL}　[B] 回避/戻る　[Y] 鈴　[LB/RB/LT/RT] 技　[View] 育成　[Menu] 停止`;
   } else {
     keysEl.textContent = `[WASD/クリック] 移動　[1] ${atkL}　[2〜5] 技4枠　[Space] 回避　[B] 寄せ鈴　[K] 育成・装備　[E] 会話　[P] 停止`;
   }
+}
+function moveUiFocus(selector, delta) {
+  const items = Array.from(document.querySelectorAll(selector)).filter(el => !el.disabled && el.offsetParent !== null);
+  if (!items.length) return null;
+  const cur = items.indexOf(document.activeElement);
+  const next = cur < 0 ? 0 : (cur + delta + items.length) % items.length;
+  items[next].focus();
+  return items[next];
 }
 let activePadIdx = null;
 const frameTimes = [];
@@ -976,8 +990,8 @@ function hasNearbyInteract() {
   }
   if ((isTownArea(combat.areaId) || combat.areaId === 'heron_mill') && roster?.nearNpc(walker.p, 2.2)) return true;
   const pe = combat.area.portalEast, pw = combat.area.portalWest;
-  if (pe && Math.hypot(walker.p[0] - pe[0], walker.p[1] - pe[1]) < 1.9) return true;
-  if (pw && Math.hypot(walker.p[0] - pw[0], walker.p[1] - pw[1]) < 1.9) return true;
+  if (pe && Math.hypot(walker.p[0] - pe[0], walker.p[1] - pe[1]) < 2.2) return true;
+  if (pw && Math.hypot(walker.p[0] - pw[0], walker.p[1] - pw[1]) < 2.2) return true;
   return false;
 }
 function pollPad() {
@@ -986,6 +1000,10 @@ function pollPad() {
   activePadIdx = gp.index;
   let lx = Math.abs(gp.axes[0] || 0) > 0.2 ? gp.axes[0] : 0;
   let ly = Math.abs(gp.axes[1] || 0) > 0.2 ? -gp.axes[1] : 0;
+  const dUp = Boolean(gp.buttons[12]?.pressed) || ly > 0.65;
+  const dDown = Boolean(gp.buttons[13]?.pressed) || ly < -0.65;
+  const dLeft = Boolean(gp.buttons[14]?.pressed) || lx < -0.65;
+  const dRight = Boolean(gp.buttons[15]?.pressed) || lx > 0.65;
   if (gp.buttons[14]?.pressed) lx = -1; if (gp.buttons[15]?.pressed) lx = 1;
   if (gp.buttons[12]?.pressed) ly = 1; if (gp.buttons[13]?.pressed) ly = -1;
   const anyBtn = gp.buttons.some(b => b?.pressed) || lx !== 0 || ly !== 0;
@@ -1002,33 +1020,73 @@ function pollPad() {
   const sel = Boolean(gp.buttons[8]?.pressed);
   const start = Boolean(gp.buttons[9]?.pressed);
 
-  if (start && !padPrev.start) { triggerPause(!combat?.paused, 'コントローラー停止'); }
-  padPrev.start = start;
-  if (sel && !padPrev.select && !combat?.paused && !activeDialogOpen) { buildBtn.click(); }
-  padPrev.select = sel;
+  const upEdge = dUp && !padPrev.up;
+  const downEdge = dDown && !padPrev.down;
+  const leftEdge = dLeft && !padPrev.left;
+  const rightEdge = dRight && !padPrev.right;
+  const aEdge = btnA && !padPrev.a;
+  const bEdge = btnB && !padPrev.b;
+  const selEdge = sel && !padPrev.select;
+  const startEdge = start && !padPrev.start;
+
+  padPrev.up = dUp; padPrev.down = dDown; padPrev.left = dLeft; padPrev.right = dRight;
+  padPrev.a = btnA; padPrev.b = btnB; padPrev.start = start; padPrev.select = sel;
+
+  const introOpen = Boolean(combat?.p1 && !combat.p1.named && isTownArea(combat.areaId));
+  if (introOpen) {
+    if (aEdge) document.getElementById('p1-intro-start')?.click();
+    else if (bEdge) document.getElementById('p1-intro-skip')?.click();
+    padPrev.x = btnX; padPrev.y = btnY; padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
+    return [0, 0];
+  }
+
+  if (startEdge) { triggerPause(!combat?.paused, 'コントローラー停止'); return [0, 0]; }
+  if (combat.paused) {
+    if (aEdge) triggerPause(false);
+    padPrev.x = btnX; padPrev.y = btnY; padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
+    return [0, 0];
+  }
+
+  if (selEdge && !activeDialogOpen) {
+    buildBtn.click();
+    if (p2Panel.classList.contains('open')) moveUiFocus('#p2-panel button', 0);
+    padPrev.x = btnX; padPrev.y = btnY; padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
+    return [0, 0];
+  }
 
   if (activeDialogOpen) {
-    if (btnB && !padPrev.b) closeDialog();
-    if (btnA && !padPrev.a) document.querySelector('#p1-choices button:not(:disabled)')?.click();
-    padPrev.a = btnA; padPrev.b = btnB; padPrev.x = btnX; padPrev.y = btnY;
-    padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
+    if (upEdge || leftEdge) moveUiFocus('#p1-choices button', -1);
+    else if (downEdge || rightEdge) moveUiFocus('#p1-choices button', 1);
+    else if (bEdge) closeDialog();
+    else if (aEdge) {
+      const f = document.activeElement;
+      if (f && f.closest('#p1-choices') && !f.disabled) f.click();
+      else document.querySelector('#p1-choices button:not(:disabled)')?.click();
+    }
+    padPrev.x = btnX; padPrev.y = btnY; padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
     return [0, 0];
   }
-  if (combat.paused || p2Panel.classList.contains('open')) {
-    if (btnB && !padPrev.b && p2Panel.classList.contains('open')) { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); }
-    padPrev.a = btnA; padPrev.b = btnB; padPrev.x = btnX; padPrev.y = btnY;
-    padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
+
+  if (p2Panel.classList.contains('open')) {
+    if (upEdge || leftEdge) moveUiFocus('#p2-panel button', -1);
+    else if (downEdge || rightEdge) moveUiFocus('#p2-panel button', 1);
+    else if (bEdge) { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); }
+    else if (aEdge) {
+      const f = document.activeElement;
+      if (f && f.closest('#p2-panel') && !f.disabled) f.click();
+      else document.querySelector('#p2-panel button:not(:disabled)')?.click();
+    }
+    padPrev.x = btnX; padPrev.y = btnY; padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
     return [0, 0];
   }
+
   // [A]: context-sensitive — Talk/Investigate when near NPC/prop/portal, otherwise basic attack!
-  if (btnA && !padPrev.a) { if (hasNearbyInteract()) tryInteract(); else combat.queueAction('slash'); }
-  padPrev.a = btnA;
+  if (aEdge) { if (hasNearbyInteract()) tryInteract(); else combat.queueAction('slash'); }
   // [X]: always basic attack (斬/射/弾/打)
   if (btnX && !padPrev.x) combat.queueAction('slash');
   padPrev.x = btnX;
   // [B]: dodge
-  if (btnB && !padPrev.b) combat.queueAction('dodge');
-  padPrev.b = btnB;
+  if (bEdge) combat.queueAction('dodge');
   // [Y]: gathering bell
   if (btnY && !padPrev.y) combat.useBellRing();
   padPrev.y = btnY;
@@ -1160,10 +1218,10 @@ function tick(now) {
   if (rawDt > 0 && rawDt < 200) { frameTimes.push(rawDt); if (frameTimes.length > 90) frameTimes.shift(); }
   const dt = Math.min(0.05, rawDt / 1000);
   if (scene && combat && dt > 0) {
+    const [px, py] = pollPad();
     const uiBlocking = activeDialogOpen || p2Panel.classList.contains('open') || Boolean(combat.p1 && !combat.p1.named && isTownArea(combat.areaId));
     if (!combat.paused && !uiBlocking) {
       S.T += dt;
-      const [px, py] = pollPad();
       const kx = touchVec[0] || px || ((keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0));
       const ky = touchVec[1] || py || ((keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0));
       combat.step(dt, [kx, ky]);
@@ -1184,6 +1242,7 @@ addEventListener('beforeunload', () => { isUnloading = true; });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && !isUnloading && combat && !combat.paused) triggerPause(true, 'タブ非表示のため自動停止');
 });
+addEventListener('gamepadconnected', (e) => { activePadIdx = e.gamepad.index; setInputMode('gamepad'); });
 addEventListener('gamepaddisconnected', (e) => { if (combat && (activePadIdx === null || e.gamepad.index === activePadIdx)) triggerPause(true, 'コントローラーが切断されました'); });
 view.addEventListener('wheel', (e) => { e.preventDefault(); S.zoom = Math.min(3, Math.max(1, Math.round((zoom() - Math.sign(e.deltaY) * 0.5) * 2) / 2)); }, { passive: false });
 view.addEventListener('pointerdown', (e) => {
