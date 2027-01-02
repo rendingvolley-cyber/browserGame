@@ -127,7 +127,8 @@ import {
   createNewP2, createDefaultP2, normalizeP2, getActiveLoadout, getCombatStats,
   unlockPassive, unlockGift, checkSpellbladeEligible, syncP2History,
   grantStarterJob, grantJobAchievement, getSkillPoints,
-} from "./p2-progression.js";
+  isSkillAllowedForJob, syncEquippedSkillsForJob,
+} from "./p2-progression.js?v=ch1v46";
 import {
   ALLIES_P3, MASTERWORK_IDS,
   createDefaultP3, normalizeP3, pushFeed, recordCraftProgress, getTotalCerts,
@@ -1699,8 +1700,14 @@ export class PixelCombat {
     }
     this.p2.job = jobId;
     this.p1.jobLabel = JOBS_P2[jobId].name;
+    syncEquippedSkillsForJob(this.p2);
     // Keep all cooldowns untouched!
-    this.notify(`ジョブ変更: ${JOBS_P2[jobId].name}（既習技保持・無料）`, 2.4);
+    this.notify(
+      jobId === "spellblade"
+        ? `ジョブ変更: ${JOBS_P2[jobId].name}（全職の既習技を混成可・無料）`
+        : `ジョブ変更: ${JOBS_P2[jobId].name}（${JOBS_P2[jobId].name}の技に切替・無料）`,
+      2.4
+    );
     this.saveNow();
     return true;
   }
@@ -1813,6 +1820,10 @@ export class PixelCombat {
     if (sid === "spin") { this.queueAction("spin"); return true; }
     if (sid === "thrust") { this.queueAction("thrust"); return true; }
     if (!isTrialSlot && !this.p2.learnedSkills.includes(sid)) { this.notify("未習得の技です"); return false; }
+    if (!isTrialSlot && !isSkillAllowedForJob(sid, this.p2.job)) {
+      this.notify(`${JOBS_P2[this.p2.job]?.name || "この職"}では使えない技です`);
+      return false;
+    }
     if ((this.p2.skillCooldowns[sid] || 0) > 0) return false;
     const sk = SKILLS_P2[sid];
     if (!sk) return false;

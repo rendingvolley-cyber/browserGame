@@ -198,7 +198,7 @@ export function createDefaultP2() {
     triedJobs: ["swordsman", "mage", "hunter"],
     jobAchievements: { swordsman: 0, mage: 0, hunter: 0, spellblade: 0 },
     learnedSkills: ["spin", "thrust", "fireball", "frost_ring", "snipe", "snare_trap"],
-    equippedSkills: ["spin", "thrust", "fireball", "snipe"], // 4 active slots!
+    equippedSkills: ["spin", "thrust"], // Only current job's skills (Spellblade unlocks cross-job mixing!)
     skillMastery: {}, // skillId -> encounter wins while equipped
     skillBranches: { spin: null, fireball: null }, // "pull"|"push" / "explode"|"pierce"
     unlockedPassives: [],
@@ -230,6 +230,36 @@ export function createDefaultP2() {
   };
 }
 
+export function isSkillAllowedForJob(skillId, jobId) {
+  const sk = SKILLS_P2[skillId];
+  if (!sk) return false;
+  if (!jobId) return true; // 旅人 (unrestricted to whatever already learned, empty on fresh start)
+  if (jobId === "spellblade") return true; // 魔法剣士 perk: mix skills across all jobs!
+  return sk.job === jobId;
+}
+
+export function syncEquippedSkillsForJob(p2) {
+  if (!p2 || !Array.isArray(p2.equippedSkills)) return p2;
+  const jobId = p2.job;
+  const learned = Array.isArray(p2.learnedSkills) ? p2.learnedSkills : [];
+  if (!jobId || jobId === "spellblade") {
+    p2.equippedSkills = [...new Set(p2.equippedSkills.filter(sid => learned.includes(sid) && SKILLS_P2[sid]))].slice(0, 4);
+    return p2;
+  }
+  const jobOrder = JOBS_P2[jobId]?.skills || [];
+  const next = [...new Set(p2.equippedSkills.filter(sid => learned.includes(sid) && isSkillAllowedForJob(sid, jobId)))];
+  for (const sid of jobOrder) {
+    if (next.length >= 4) break;
+    if (learned.includes(sid) && !next.includes(sid)) next.push(sid);
+  }
+  for (const sid of learned) {
+    if (next.length >= 4) break;
+    if (isSkillAllowedForJob(sid, jobId) && !next.includes(sid)) next.push(sid);
+  }
+  p2.equippedSkills = next.slice(0, 4);
+  return p2;
+}
+
 export function normalizeP2(raw) {
   const isV2 = Boolean(raw && typeof raw === "object" && Number(raw.p2Rev) >= 2);
   const d = isV2 ? createNewP2() : createDefaultP2();
@@ -237,7 +267,7 @@ export function normalizeP2(raw) {
   const loadouts = Array.isArray(raw.loadouts) && raw.loadouts.length === 2
     ? raw.loadouts.map((l, i) => ({ ...d.loadouts[i], ...(l || {}) }))
     : d.loadouts;
-  return {
+  const out = {
     ...d,
     ...raw,
     job: isV2 ? (raw.job && JOBS_P2[raw.job] ? raw.job : null) : (raw.job && JOBS_P2[raw.job] ? raw.job : d.job),
@@ -260,6 +290,7 @@ export function normalizeP2(raw) {
     imbueElem: null, imbueT: 0, shieldHp: 0, shieldT: 0, parryT: 0, poiseT: 0, hasteT: 0, dodgeStrikeT: 0,
     recentKills: [],
   };
+  return syncEquippedSkillsForJob(out);
 }
 
 export function getActiveLoadout(p2) {
@@ -336,10 +367,8 @@ export function grantStarterJob(p2, jobId, combat) {
   p2.job = jobId;
   for (const sid of def.skills.slice(0, 2)) {
     if (!p2.learnedSkills.includes(sid)) p2.learnedSkills.push(sid);
-    if (p2.equippedSkills.length < 4 && !p2.equippedSkills.includes(sid)) {
-      p2.equippedSkills.push(sid);
-    }
   }
+  syncEquippedSkillsForJob(p2);
   if (combat?.p1) combat.p1.jobLabel = def.name;
   return true;
 }
@@ -352,6 +381,7 @@ export function grantJobAchievement(p2, combat) {
   const thirdSkill = def?.skills?.[2];
   if (thirdSkill && !p2.learnedSkills.includes(thirdSkill)) {
     p2.learnedSkills.push(thirdSkill);
+    syncEquippedSkillsForJob(p2);
     if (combat) combat.notify(`新技習得！「${SKILLS_P2[thirdSkill].name}」（${def.name}の3技目）`, 3.2);
     return thirdSkill;
   }
