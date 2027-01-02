@@ -820,10 +820,12 @@
   <div class="menu-row"><span>ランク / 職</span><strong id="p1-rank">未登録 · 剣士</strong></div>
   <div class="menu-row"><span>銅板 / 端材</span><strong id="p1-copper">0 / 0(転売不可)</strong></div>
   <div class="menu-row"><span>印 (力/信/生)</span><strong id="p1-seals">0 / 0 / 0</strong></div>
+  <div class="menu-sep">転生者の手帳・鑑定メモ</div>
+  <div class="menu-row"><span>現在地の痕跡</span><button id="btn-appraise-here">手帳で鑑定</button></div>
   <div class="p1-log" id="p1-log"></div>
   <details class="dev-details">
     <summary>開発・保存データ ▸</summary>
-    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v29</strong></div>
+    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v31</strong></div>
     <div class="menu-row"><span>データ</span>
       <div>
         <button id="btn-export">JSON</button>
@@ -846,7 +848,7 @@
   <div class="p1-title-stage">
     <div class="p1-title-kicker">MOSSVALE · 第1章</div>
     <h1 class="p1-title-main">渡し場に灯る朝</h1>
-    <p class="p1-title-hook">洪水の夜、目を覚ますと、そこは剣と魔法の異世界だった。<br />仕事なし。所持金ゼロ。さて、この町で何をして暮らそう？</p>
+    <p class="p1-title-hook">転生特典、手帳一冊。所持金、ゼロ。<br />で、この世界のギルドって、今日まだ開いてる？</p>
     <div class="p1-title-actions">
       <button class="p1-btn-title-go" id="p1-intro-start">はじめる</button>
       <button class="p1-btn-title-skip" id="p1-intro-skip">すぐ歩く</button>
@@ -868,9 +870,14 @@
     <h2 id="ledger-title">旅人の宿　宿帳</h2>
     <div class="ledger-meta">
       <span>身元保証：トワ</span>
+      <span>職業：無職</span>
       <span>所持金：0G</span>
-      <span>仕事：なし</span>
     </div>
+    <p style="font-size:11.5px;line-height:1.55;color:#5a4636;background:rgba(201,157,86,0.14);border-left:3px solid var(--ui-teal);padding:6px 10px;border-radius:4px;margin:0 0 12px;text-align:left;">
+      <strong>【宿帳の余白・三十年前】</strong><br />
+      にほんから きた ひとへ。私も転生した。剣と魔法だぞ。やった！<br />
+      追伸。無職だった。草原の飛石で、のりかえ。
+    </p>
     <div class="p1-input-row">
       <input id="p1-name-input" type="text" maxlength="12" placeholder="名前を書く（空欄なら「旅人」）" value="" />
       <button class="p1-btn-primary" id="ledger-confirm-btn">記名する</button>
@@ -954,9 +961,9 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js?v=bg2';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v26';
-import { CharacterRoster } from './character-composer.js?v=ch1v24';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v24';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v31';
+import { CharacterRoster } from './character-composer.js?v=ch1v31';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary, SENPAI_NOTES } from './p1-story.js?v=ch1v31';
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=ch1v22';
 import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=v3litna';
 
@@ -1113,9 +1120,9 @@ async function switchArea(targetId, fromDir = 'west', opts = {}) {
       if (!opts.keepState) combat.enterArea(targetId, fromDir);
       if (targetId === 'riverside_meadow' && combat.p1 && !combat.p1.meadowTwoKnocks) {
         combat.p1.meadowTwoKnocks = true;
-        combat.notify('木橋の先に、花の咲く草原がどこまでも広がっている。', 4.0);
-      } else if (targetId === 'mist_forest') combat.notify('杉の木立の向こうに、白い滝がのぞいている。（推奨 Lv.3〜7）', 3.6);
-      else if (targetId === 'old_mine') combat.notify('錆びたレールの先に、大きな鉄鐘が吊るされている。（推奨 Lv.6〜10）', 4.0);
+        combat.notify('花畑にスライム！ ……待て、飛石の並び、駅の乗換矢印だぞ？', 4.4);
+      } else if (targetId === 'mist_forest') combat.notify('滝の音が二重だ。駅の放送みたいに、あの倒木の中で響いてる！', 4.2);
+      else if (targetId === 'old_mine') combat.notify('トロッコにレール、奥にでっかい鉄鐘……あの青、うちの路線の色だ', 4.4);
       try { combat.sfx?.setAmbience(targetId); } catch {}
     }
     portalMustLeave = true;
@@ -1726,9 +1733,9 @@ document.getElementById('shop-modal').addEventListener('click', (e) => {
 });
 
 const PROLOGUE_BEATS = [
-  '昨日まで、駅の忘れ物窓口で働いていた。\nその夜、川があふれて、町中の電気が消えた。',
-  '真っ暗な川の向こうに、灯が見えた。\nさっき消えた窓と、同じ並びだった。足元が崩れた。',
-  '……知らない町。知らない服。この手も、私の手じゃない。\nどうやら、異世界に転生したらしい。（Lv.1 無職 · 0G）',
+  '深夜、駅の忘れ物窓口。最後の電話は、黒い傘。\n俺「38番ですね。少々お待ちください」',
+  '「開くとね、内側が……」 川があふれ、停電。足元が抜けた。\nそこで一生が終わった。……次の人生も、耳に川の水が入ってる。',
+  '……あれ、女神さまは？ チートスキルは？ 最強の剣は？\n【Lv.1 無職 0G】 所持品【転生者の手帳（鑑定）】 以上。',
 ];
 function renderPrologueBeat() {
   if (prologueTimer) { clearTimeout(prologueTimer); prologueTimer = null; }
@@ -1798,13 +1805,13 @@ function finishPrologueToPier() {
     openDialog('oru', {
       speaker: 'オル（渡し守）',
       lines: [
-        'おい。……聞こえるか。よし、息はしてるな。',
-        '舟の脇で、板にしがみついてたんだ。……ここはリトナ。川沿いの宿場町だよ。',
-        'その格好じゃ風邪をひく。上に赤いひさしが見えるだろ。宿のトワに、オルが連れてきたと言いな。',
+        'おい、生きてるか。指、何本だ？（俺：……スマホは？ 駅はどっちですか？）',
+        '指の数でそんなに悩むな。ここはリトナ。東の旧鉱山ダンジョンに潜る冒険者のための宿場町だ。',
+        '水車の隣、赤い屋根が宿だ。トワによろしくな！',
       ],
       choices: [
-        { id: 'oru_bell_clue', label: 'うなずいて、赤いひさしの宿へ向かう', preview: '「ここは異世界だ」と手帳に記録し、宿のトワを訪ねます' },
-        { id: 'close', label: '少し辺りを見てから行く' },
+        { id: 'oru_bell_clue', label: '助かった。宿はどっち？', preview: '水車の隣、赤い屋根の宿（トワ）へ向かいます' },
+        { id: 'close', label: 'ちょっと指を数え直す' },
       ],
     });
   }, 1150);
@@ -1854,10 +1861,10 @@ function closeLedgerModal() {
   document.getElementById('p1-ledger-modal')?.classList.remove('open');
 }
 const JOB_CARDS_UI = [
-  { id: 'swordsman', name: '剣士', accent: '#a84d2c', icon: 'ic_atk_slash.png', reach: 1, ctrl: 1, skills: '回転斬り / 溜め突き', desc: '囲まれたら回転斬り。初撃でひるみにくい前衛。' },
-  { id: 'mage', name: '術師', accent: '#176c70', icon: 'ic_fireball.png', reach: 2, ctrl: 3, skills: '火球 / 霜の輪', desc: '霜で止めて火球で追撃。属性で場を支配する。' },
-  { id: 'hunter', name: '狩人', accent: '#506932', icon: 'ic_snipe.png', reach: 3, ctrl: 2, skills: '狙い射ち / 足止め罠', desc: '罠で距離を保ち狙い撃ち。移動後初射で押返す。' },
-  { id: 'spellblade', name: '魔法剣士', accent: '#534b86', icon: 'ic_atk_magic.png', reach: 0, ctrl: 0, locked: true, skills: '属性付与の追加打', desc: '試練「鋼に宿る灯」で解放（剣士・術師の3技目後）。' },
+  { id: 'swordsman', name: '剣士', accent: '#a84d2c', icon: 'ic_atk_slash.png', reach: 1, ctrl: 1, skills: '回転斬り / 溜め突き', desc: '囲まれるのが楽しみって、人生初だ。俺が前に出る！' },
+  { id: 'mage', name: '術師', accent: '#176c70', icon: 'ic_fireball.png', reach: 2, ctrl: 3, skills: '火球 / 霜の輪', desc: '指先の火、そこまで育つのか！ 一発目は屋外で試そう。' },
+  { id: 'hunter', name: '狩人', accent: '#506932', icon: 'ic_snipe.png', reach: 3, ctrl: 2, skills: '狙い射ち / 足止め罠', desc: '近づかれる前に決めたい。最初の一射は俺がもらう！' },
+  { id: 'spellblade', name: '魔法剣士', accent: '#534b86', icon: 'ic_atk_magic.png', reach: 0, ctrl: 0, locked: true, skills: '属性付与の追加打', desc: '剣に魔法も乗るの！？ 試練「鋼に宿る灯」で解放。' },
 ];
 function mkPips(lbl, n) {
   let dots = '';
@@ -2025,7 +2032,7 @@ const WORLD_NODES = [
   { id: 'litna_town', name: 'リトナ宿場町', lv: 'Lv.1〜 / 拠点', desc: '赤い屋根の宿屋と水車、桟橋のある旅の拠点。灯りを戻し依頼を受けられる。', x: 313, y: 504, w: 240, h: 160, lx: 313, ly: 598 },
   { id: 'riverside_meadow', name: '川縁の草原', lv: 'Lv.1〜4', desc: '木橋と飛石の先に広がる野花の草原。苔スライムや莢射ち虫が棲む。', x: 630, y: 472, w: 240, h: 150, lx: 630, ly: 548 },
   { id: 'mist_forest', name: '霧杉の森', lv: 'Lv.3〜7', desc: '深い杉林と白い滝の渓谷。群れの霧狼と精鋭・白霧狼が潜む。', x: 878, y: 280, w: 250, h: 175, lx: 878, ly: 396 },
-  { id: 'old_mine', name: '旧鉱山', lv: 'Lv.6〜10 / ボス', desc: '赤褐色の岩肌に開いた坑道と古い鐘楼。奥にボス「鐘喰い」が待ち構える。', x: 1173, y: 333, w: 250, h: 190, lx: 1173, ly: 452 },
+  { id: 'old_mine', name: '旧鉱山', lv: 'Lv.6〜10 / ボス', desc: 'トロッコとレールの先に、青い縁の巨大な鉄鐘。奥にダンジョンの主「鐘喰い」が待ち構える。', x: 1173, y: 333, w: 250, h: 190, lx: 1173, ly: 452 },
   { id: 'ch2_port', name: '対岸の河港', lv: '第2章・未開放', desc: '白壁と青緑の屋根、灯台が並ぶ対岸の河港。第2章で開放予定（セーブ継続可）。', x: 313, y: 258, w: 210, h: 145, lx: 313, ly: 344, locked: true },
 ];
 const WORLD_NODE_MAP = Object.fromEntries(WORLD_NODES.map(n => [n.id, n]));
@@ -2649,6 +2656,16 @@ document.getElementById('btn-pop').onclick = (e) => {
   if (!combat) return; combat.showPopups = !combat.showPopups;
   e.target.textContent = combat.showPopups ? '数値ON' : '数値OFF'; e.target.setAttribute('aria-pressed', combat.showPopups);
 };
+document.getElementById('btn-appraise-here')?.addEventListener('click', () => {
+  if (!combat) return;
+  const note = SENPAI_NOTES[combat.areaId] || SENPAI_NOTES.litna_town;
+  menuPanel.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false');
+  openDialog('hero', {
+    speaker: `転生者の手帳（${note.title}）`,
+    lines: note.body.split('\n').filter(Boolean),
+    choices: [{ id: 'close', label: '手帳を閉じる' }],
+  });
+});
 document.getElementById('btn-mute').onclick = (e) => {
   if (!combat) return;
   const nextMuted = !combat.sfx.muted;
@@ -2719,28 +2736,30 @@ async function boot() {
   combat.onLedgerOpen = openLedgerModal;
   combat.onJobSelectOpen = openJobSelectModal;
   combat.onShopOpen = openShopModal;
-  combat.onChapter1Finale = () => {
-    // Gently frame the arriving First Guest (Mina) right after the pier lantern relights!
+  combat.onChapter1Finale = (isReplay = false) => {
     if (!walker) return;
+    const showMina = () => {
+      if (!isTownArea(combat?.areaId) || activeDialogOpen) return;
+      openDialog('first_guest', {
+        speaker: '旅の娘（ミナ）',
+        lines: [
+          '灯りが二つ、縦に並んで見えたんです。私、ミナです。今夜、泊まれるところはありますか？',
+          '対岸の河港で、頼まれたんです……「日本の駅で預けた、38番の黒い傘。開くと、内側は？」',
+          '俺「青空です。白い雲がひとつ。……そこだけ、手で縫ってあった」 ／ ミナ「当たり！ 日本から転生して三十年。ようやく、少々お待ちくださいの続きが聞けるって！」',
+        ],
+        choices: [
+          { id: 'finish_mina', label: '「ようこそ、リトナへ。宿まで案内するよ」（第1章 完）' },
+          { id: 'finish_mina', label: '「明日の朝飯、一緒にどう？」（第1章 完）' },
+        ],
+      });
+    };
+    if (isReplay) { setTimeout(showMina, 80); return; }
     setTimeout(() => {
       if (!isTownArea(combat?.areaId)) return;
       const [gx, gy] = walker.px([2.4, -11.4, -0.9]);
       S.x = gx; S.y = gy;
     }, 350);
-    setTimeout(() => {
-      if (!isTownArea(combat?.areaId) || activeDialogOpen) return;
-      openDialog('first_guest', {
-        speaker: '旅の娘（ミナ）',
-        lines: [
-          '霧が出てきたから、少し心配で……。でも、あの桟橋の明かりが見えてほっとしました。',
-          'あの……すみません。この町、今夜泊まれる宿はありますか？',
-        ],
-        choices: [
-          { id: 'close', label: '「案内するよ。私もそこに住んでるんだ」（第1章 完）' },
-          { id: 'close', label: '「赤いひさしの宿があるよ」（第1章 完）' },
-        ],
-      });
-    }, 1500);
+    setTimeout(showMina, 1500);
   };
   try { addEventListener('pointerdown', () => { try { combat?.sfx?.setAmbience(combat.areaId); } catch {} }, { once: true }); } catch {}
   combat.onDefeatToTown = () => { switchArea('litna_town', 'west', { keepState: true }).then(() => { combat.areaId = 'litna_town'; const sp = AREAS.litna_town.spawn; const c = walker.ground.cell(sp, 0.9); if (c >= 0) walker.p = walker.ground.pos(c); [S.x, S.y] = walker.px(walker.p); combat.spawnAreaEnemies(); syncMenuLabels(); combat.saveNow(); }); };
