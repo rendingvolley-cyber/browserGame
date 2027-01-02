@@ -191,14 +191,14 @@ export class CharacterRoster {
         const bob = pulse ? Math.sin(this.t * 2.6 + n.phase) * 2.0 : 0;
         if (emblemKey && typeof window !== "undefined") {
           window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
-          window.__OVERLAY_LABELS__.push({ kind: "emblem", key: emblemKey, u, v: v - (isNear ? 66 : 51) + bob, pulse });
+          window.__OVERLAY_LABELS__.push({ kind: "emblem", key: emblemKey, u, v: v - (isNear ? 76 : 60) + bob, pulse });
         }
         if (isNear && typeof window !== "undefined") {
           const im = (typeof window !== "undefined" && window.__PIXEL_RPG_INPUT_MODE__) || "keyboard";
           const kTag = im === "gamepad" ? "[A]" : (im === "touch" ? "タップ" : "[E]");
           const nmText = roleLabel ? `${kTag} ${n.name}（${roleLabel}）` : `${kTag} ${n.name}`;
           window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
-          window.__OVERLAY_LABELS__.push({ kind: "tag", u, v: v - 45 + breathe, text: nmText, col: roleCol });
+          window.__OVERLAY_LABELS__.push({ kind: "tag", u, v: v - 48 + breathe, text: nmText, col: roleCol });
         }
       }]);
     }

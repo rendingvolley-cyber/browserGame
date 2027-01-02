@@ -131,6 +131,7 @@ export const ITEMS_P2 = [
   { id: "bow_branch", slot: "bow", tier: 1, name: "枝渡りの弓", atk: 4, def: 0, hp: 0, cost: 0, special: "first_pierce" },
   // Coats
   { id: "coat_common", slot: "coat", tier: 0, name: "普及の外套", atk: 0, def: 1, hp: 0, cost: 0 },
+  { id: "coat_patch", slot: "coat", tier: 0, name: "補強の旅外套", atk: 0, def: 2, hp: 8, cost: 16 },
   { id: "coat_good", slot: "coat", tier: 1, name: "良質の旅外套", atk: 0, def: 4, hp: 16, cost: 90 },
   { id: "coat_master", slot: "coat", tier: 2, name: "名品・霧織外套", atk: 0, def: 7, hp: 28, cost: 0 },
   // Boots

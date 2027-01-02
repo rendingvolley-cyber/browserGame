@@ -160,13 +160,14 @@
     box-shadow: 0 2px 0 var(--ui-shadow);
   }
   .pause-card button.sec { background: var(--ui-paper-light); color: var(--ui-ink); }
-  /* Hide gameplay chrome on the live Night Title Screen for a cinematic RPG opening! */
+  /* Hide gameplay chrome & ambient overlays on the live Night Title Screen for a cinematic RPG opening! */
   body.title-screen-open .hud-tl,
   body.title-screen-open .obj-chip,
   body.title-screen-open .rumor-chip,
   body.title-screen-open .hud-tr,
   body.title-screen-open .skill-dock,
-  body.title-screen-open .compass { display: none !important; }
+  body.title-screen-open .compass,
+  body.title-screen-open #toast { display: none !important; }
   /* Night Opening Title Scrim (shows live animated Litna Town pier behind!) */
   .p1-overlay {
     position: fixed; inset: 0; display: none; align-items: flex-end; justify-content: center;
@@ -240,15 +241,24 @@
   .job-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
   @media (min-width: 680px) { .job-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .job-card {
-    display: flex; flex-direction: column; gap: 5px; text-align: left; padding: 11px 12px;
-    background: #fff8e8; border: 2px solid #8a7052; border-radius: 11px;
+    display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 12px 13px;
+    background: #fff9ec; border: 2px solid #8a7052; border-top: 5px solid var(--jc-accent, #a84d2c); border-radius: 12px;
     cursor: pointer; font: inherit; color: #2c221b; transition: transform 0.08s ease, border-color 0.1s ease;
   }
   .job-card:hover:not(:disabled), .job-card.is-pad-focus:not(:disabled) {
-    border-color: #c87e22; background: #fffdf4; transform: translateY(-2px);
-    box-shadow: 0 0 0 3px var(--ui-focus), 0 6px 14px rgba(48,34,18,0.22);
+    border-color: #176c70; background: #fffdf6; transform: translateY(-2px);
+    box-shadow: 0 0 0 3px var(--ui-focus), 0 8px 16px rgba(48,34,18,0.24);
   }
-  .job-card:disabled { opacity: 0.62; cursor: not-allowed; background: #e8dec8; border-style: dashed; }
+  .job-card:disabled { opacity: 0.72; cursor: not-allowed; background: #ece3cf; border-style: dashed; border-top-style: solid; }
+  .job-card-vig {
+    height: 46px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, rgba(255,255,255,0.72), rgba(226,210,178,0.48));
+    border: 1px solid rgba(90,68,44,0.22); margin-bottom: 1px;
+  }
+  .job-card-pips { display: flex; gap: 10px; font-size: 10px; font-weight: 800; color: #5c4634; }
+  .job-pips-row { display: inline-flex; align-items: center; gap: 3px; }
+  .job-pip { display: inline-block; width: 7px; height: 7px; border-radius: 2px; background: #d6c8ad; border: 1px solid #7d6448; }
+  .job-pip.on { background: var(--jc-accent, #a84d2c); border-color: #2c221b; }
   .job-card-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
   .job-card-name { font-size: 15px; font-weight: 900; }
   .job-card-badge { font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: #23766b; color: #fff8ea; }
@@ -721,7 +731,7 @@
   <div class="p1-log" id="p1-log"></div>
   <details class="dev-details">
     <summary>開発・保存データ ▸</summary>
-    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v18</strong></div>
+    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v22</strong></div>
     <div class="menu-row"><span>データ</span>
       <div>
         <button id="btn-export">JSON</button>
@@ -819,10 +829,10 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js?v=bg2';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v20';
-import { CharacterRoster } from './character-composer.js?v=ch1v18';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v20';
-import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=ch1v20';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v22';
+import { CharacterRoster } from './character-composer.js?v=ch1v19';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v22';
+import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=ch1v22';
 import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=v3litna';
 
 const view = document.getElementById('view');
@@ -860,10 +870,22 @@ function drawFacePortrait(cvId, bmp, cropY = 8, cropSz = 36) {
   const sx = Math.max(0, Math.round((64 - cropSz) / 2));
   ctx.drawImage(bmp, sx, cropY, cropSz, cropSz, 0, 0, cv.width, cv.height);
 }
-function syncHeroPortraits(walkBmp) {
+function syncHeroPortraits(walkBmp, avatarId = null) {
   if (!walkBmp) return;
   drawFacePortrait('hero-portrait-cv', walkBmp, 7, 36);
   drawFacePortrait('intro-portrait-cv', walkBmp, 6, 40);
+  const img = document.getElementById('hero-portrait-img');
+  const cv = document.getElementById('hero-portrait-cv');
+  if (!img || !cv) return;
+  const activeId = avatarId || combat?.avatarId || JOBS[jobIdx]?.id || 'courier';
+  if (activeId === 'courier') {
+    img.style.display = 'block';
+    cv.style.display = 'none';
+  } else {
+    img.style.display = 'none';
+    cv.style.display = 'block';
+    cv.style.background = '#25364B';
+  }
 }
 function syncInputPrompts() {
   const atkL = getAttackLabel();
@@ -875,7 +897,7 @@ function syncInputPrompts() {
   const lblBuild = document.getElementById('lbl-build');
   if (lblBuild) lblBuild.textContent = isPad ? '手帳[View]' : (inputMode === 'touch' ? '手帳' : '手帳[K]');
   const lblMap = document.getElementById('lbl-map');
-  if (lblMap) lblMap.textContent = isPad ? '地図[出口]' : (inputMode === 'touch' ? '地図' : '地図[M]');
+  if (lblMap) lblMap.textContent = isPad ? '地図' : (inputMode === 'touch' ? '地図' : '地図[M]');
   const sdk = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
   const atkIcons = { sword: 'ic_atk_slash.png', bow: 'ic_atk_shot.png', staff: 'ic_atk_magic.png', chime: 'ic_atk_strike.png' };
   const skillIcons = { spin: 'ic_spin.png', thrust: 'ic_thrust.png', parry: 'ic_parry.png', fireball: 'ic_fireball.png', frost_ring: 'ic_frost_ring.png', lamp_shield: 'ic_lamp_shield.png', snipe: 'ic_snipe.png', snare_trap: 'ic_trap.png', scatter: 'ic_scatter.png' };
@@ -897,12 +919,16 @@ function syncInputPrompts() {
       const sid = isTrial ? combat.trialState.skillId : combat.p2.equippedSkills[i];
       const sk = sid ? SKILLS_P2[sid] : null;
       const btn = document.getElementById(`sd-s${i}`);
-      sdk(`sdn-s${i}`, sk ? (isTrial ? `試:${sk.name.slice(0, 3)}` : sk.name.slice(0, 4)) : '—');
-      if (btn) btn.style.opacity = sk ? '1' : '0.45';
+      sdk(`sdn-s${i}`, sk ? (isTrial ? `試:${sk.name.slice(0, 3)}` : sk.name.slice(0, 4)) : '');
+      if (btn) {
+        btn.style.display = sk ? '' : 'none';
+        btn.style.opacity = '1';
+        btn.style.borderColor = isTrial ? '#176c70' : '';
+      }
       const sdi = document.getElementById(`sdi-s${i}`);
       if (sdi && sid && skillIcons[sid]) sdi.src = `./assets/ui/cozy_v1/${skillIcons[sid]}`;
       const tb = document.getElementById(`tb-s${i + 1}`);
-      if (tb) tb.textContent = sk ? sk.name.slice(0, 3) : '—';
+      if (tb) { tb.style.display = sk ? '' : 'none'; tb.textContent = sk ? sk.name.slice(0, 3) : ''; }
     }
   }
 }
@@ -1028,6 +1054,10 @@ async function setJob(idx) {
   const { w, s, actBmps, seqBmps } = jobCache.get(jb.id);
   combat.swapBaseSheets(w, s);
   combat.avatarId = jb.id;
+  syncHeroPortraits(w, jb.id);
+  if (!isTitleOverlayOpen()) {
+    combat.notify(`姿: ${jb.name}（${jb.attackLabel || '斬'}）`, 2.0);
+  }
   combat.weaponKind = jb.weaponKind || 'sword';
   // Reset actionSprites cleanly so previous avatar's dodge/victory pose never leaks onto another job!
   combat.actionSprites = { sit: combat.actionSprites.sit, ...actBmps };
@@ -1333,6 +1363,9 @@ function openDialog(ownerId, dlg) {
   const wrap = document.getElementById('p1-choices');
   wrap.innerHTML = '';
   const choices = dlg.choices || [];
+  const enabledChoices = choices.filter(c => !c.disabled);
+  const useSafeFocus = choices.some(c => c.id === 'nii_shelf_smith' || c.id === 'sena_follow');
+  const safeIdx = Math.max(0, enabledChoices.findIndex(c => c.id === 'close' || c.id === 'open_item_shop' || c.id === 'open_gear_shop'));
   const im = window.__PIXEL_RPG_INPUT_MODE__ || 'keyboard';
   choices.forEach((ch) => {
     const btn = document.createElement('button');
@@ -1371,7 +1404,7 @@ function openDialog(ownerId, dlg) {
     wrap.appendChild(btn);
   });
   const lines = (Array.isArray(dlg.lines) && dlg.lines.length) ? dlg.lines : [dlg.line || ''];
-  dialogState = { ownerId, lines, beatIdx: 0, charIdx: 0, typingTimer: null, typingDone: false, choicesReady: false, choices, focusIdx: 0 };
+  dialogState = { ownerId, lines, beatIdx: 0, charIdx: 0, typingTimer: null, typingDone: false, choicesReady: false, choices, focusIdx: useSafeFocus ? safeIdx : 0 };
   document.getElementById('p1-dialog').classList.add('open');
   renderDialogBeat();
 }
@@ -1433,11 +1466,16 @@ function closeLedgerModal() {
   document.getElementById('p1-ledger-modal')?.classList.remove('open');
 }
 const JOB_CARDS_UI = [
-  { id: 'swordsman', name: '剣士', skills: '回転斬り / 溜め突き', desc: '近接の要。初撃でひるみにくく、囲まれても安定して立ち回れる。' },
-  { id: 'mage', name: '術師', skills: '火球 / 霜の輪', desc: '遠近両用の魔法職。属性を当てて減速や追撃で場を支配する。' },
-  { id: 'hunter', name: '狩人', skills: '狙い射ち / 足止め罠', desc: '距離を取って戦う弓職。移動後の初射で敵を押し戻せる。' },
-  { id: 'spellblade', name: '魔法剣士', locked: true, skills: '属性付与の追加打', desc: '剣士・術師の3技目を習得後、ガロの試練「鋼に宿る灯」で解放！' },
+  { id: 'swordsman', name: '剣士', accent: '#a84d2c', icon: 'ic_atk_slash.png', reach: 1, ctrl: 1, skills: '回転斬り / 溜め突き', desc: '囲まれたら回転斬り。初撃でひるみにくい前衛。' },
+  { id: 'mage', name: '術師', accent: '#176c70', icon: 'ic_fireball.png', reach: 2, ctrl: 3, skills: '火球 / 霜の輪', desc: '霜で止めて火球で追撃。属性で場を支配する。' },
+  { id: 'hunter', name: '狩人', accent: '#506932', icon: 'ic_snipe.png', reach: 3, ctrl: 2, skills: '狙い射ち / 足止め罠', desc: '罠で距離を保ち狙い撃ち。移動後初射で押返す。' },
+  { id: 'spellblade', name: '魔法剣士', accent: '#534b86', icon: 'ic_atk_magic.png', reach: 0, ctrl: 0, locked: true, skills: '属性付与の追加打', desc: '試練「鋼に宿る灯」で解放（剣士・術師の3技目後）。' },
 ];
+function mkPips(lbl, n) {
+  let dots = '';
+  for (let i = 1; i <= 3; i++) dots += `<i class="job-pip${i <= n ? ' on' : ''}"></i>`;
+  return `<span class="job-pips-row">${lbl} ${dots}</span>`;
+}
 function updateJobCardFocus() {
   const btns = Array.from(document.querySelectorAll('#job-grid .job-card:not(:disabled)'));
   btns.forEach((b, i) => b.classList.toggle('is-pad-focus', i === jobSelectFocusIdx));
@@ -1459,12 +1497,16 @@ function openJobSelectModal() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'job-card';
+    btn.style.setProperty('--jc-accent', jc.accent);
     btn.disabled = Boolean(jc.locked);
     btn.dataset.jobId = jc.id;
     const badge = jc.locked
       ? '<span class="job-card-badge lock">試練解放</span>'
       : (tried.includes(jc.id) ? '<span class="job-card-badge">試用済み</span>' : '');
-    btn.innerHTML = `<div class="job-card-head"><span class="job-card-name">${jc.name}</span>${badge}</div><div class="job-card-skills">${jc.skills}</div><div class="job-card-desc">${jc.desc}</div>`;
+    const pips = jc.locked
+      ? `<div class="job-card-pips"><span>上位複合職</span></div>`
+      : `<div class="job-card-pips">${mkPips('射程', jc.reach)}${mkPips('足止め', jc.ctrl)}</div>`;
+    btn.innerHTML = `<div class="job-card-vig"><img src="./assets/ui/cozy_v1/${jc.icon}" alt="" style="width:36px;height:36px;object-fit:contain;" /></div><div class="job-card-head"><span class="job-card-name">${jc.name}</span>${badge}</div>${pips}<div class="job-card-skills">${jc.skills}</div><div class="job-card-desc">${jc.desc}</div>`;
     if (!jc.locked) {
       btn.onclick = () => {
         combat?.chooseGuildJob(jc.id);
@@ -2597,24 +2639,35 @@ function paintBackdropGradient(ctx, w, h, mood, areaId) {
     grad.addColorStop(0, '#1e1b26');
     grad.addColorStop(1, '#121017');
   } else if (mood === 'sunset') {
-    grad.addColorStop(0, '#5a5086');
-    grad.addColorStop(0.55, '#8c72a0');
-    grad.addColorStop(1, '#685e90');
+    grad.addColorStop(0, '#d9abab');
+    grad.addColorStop(0.28, '#a484a6');
+    grad.addColorStop(0.68, '#726696');
+    grad.addColorStop(1, '#58527e');
   } else if (mood === 'night') {
-    grad.addColorStop(0, '#182442');
-    grad.addColorStop(0.55, '#243a68');
-    grad.addColorStop(1, '#1a2c4f');
+    grad.addColorStop(0, '#263957');
+    grad.addColorStop(0.32, '#1f3356');
+    grad.addColorStop(1, '#152440');
   } else if (areaId === 'mist_forest') {
-    grad.addColorStop(0, '#6aa9be');
-    grad.addColorStop(0.45, '#5b9db2');
-    grad.addColorStop(1, '#2f7f94');
+    grad.addColorStop(0, '#8fc4c7');
+    grad.addColorStop(0.28, '#6aa9be');
+    grad.addColorStop(0.68, '#4c94ac');
+    grad.addColorStop(1, '#2b7b90');
   } else {
-    grad.addColorStop(0, '#78b8c4');
-    grad.addColorStop(0.50, '#5aa4b4');
-    grad.addColorStop(1, '#318498');
+    grad.addColorStop(0, '#96ccd0');
+    grad.addColorStop(0.30, '#6db0c0');
+    grad.addColorStop(0.70, '#4c9ab0');
+    grad.addColorStop(1, '#2c7e94');
   }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
+  if (areaId !== 'old_mine') {
+    ctx.save();
+    ctx.fillStyle = mood === 'night' ? 'rgba(130, 165, 210, 0.14)' : (mood === 'sunset' ? 'rgba(255, 224, 214, 0.22)' : 'rgba(232, 248, 246, 0.22)');
+    const hy = Math.round(h * 0.14);
+    ctx.beginPath(); ctx.ellipse(w * 0.22, hy, w * 0.08, h * 0.022, 0, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(w * 0.78, hy + h * 0.03, w * 0.10, h * 0.026, 0, Math.PI, 0); ctx.fill();
+    ctx.restore();
+  }
 }
 function put() {
   const [bx, by, , , z] = getViewRect();
@@ -2647,8 +2700,10 @@ for (const [k, fb] of Object.entries(EMBLEM_FALLBACKS)) {
   EMBLEM_SPRITES[k] = im;
 }
 function paintCrispScreenLabels(ctx, camX, camY, z) {
+  if (isTitleOverlayOpen()) return;
   const items = window.__OVERLAY_LABELS__;
   if (!items || !items.length) return;
+  const placedEnemyBoxes = [];
   const dpr = window.devicePixelRatio || 1;
   const fontFam = '"M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif';
   ctx.save();
@@ -2661,22 +2716,23 @@ function paintCrispScreenLabels(ctx, camX, camY, z) {
     if (sx < -260 || sy < -140 || sx > view.width + 260 || sy > view.height + 140) continue;
     if (it.kind === 'emblem') {
       const spr = EMBLEM_SPRITES[it.key];
-      const sz = Math.round((it.pulse ? 38 : 34) * dpr);
+      const sz = Math.round((it.pulse ? 40 : 36) * dpr);
       if (spr && spr.complete && spr.naturalWidth > 0) {
+        ctx.save();
         if (it.pulse) {
-          ctx.save();
-          ctx.shadowColor = it.key === 'turn_in' ? 'rgba(255,140,86,0.82)' : (it.key === 'sub_quest' ? 'rgba(92,188,255,0.80)' : 'rgba(255,204,76,0.86)');
-          ctx.shadowBlur = Math.round(10 * dpr);
-          ctx.drawImage(spr, sx - sz / 2, sy - sz / 2, sz, sz);
-          ctx.restore();
+          ctx.shadowColor = it.key === 'turn_in' ? 'rgba(255,140,86,0.88)' : (it.key === 'sub_quest' ? 'rgba(92,188,255,0.86)' : 'rgba(255,204,76,0.92)');
+          ctx.shadowBlur = Math.round(12 * dpr);
         } else {
-          ctx.save();
-          ctx.shadowColor = 'rgba(18,12,8,0.68)';
+          ctx.beginPath();
+          ctx.arc(sx, sy, sz * 0.44, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(20, 14, 10, 0.36)';
+          ctx.fill();
+          ctx.shadowColor = 'rgba(18,12,8,0.72)';
           ctx.shadowBlur = Math.round(5 * dpr);
           ctx.shadowOffsetY = Math.round(2 * dpr);
-          ctx.drawImage(spr, sx - sz / 2, sy - sz / 2, sz, sz);
-          ctx.restore();
         }
+        ctx.drawImage(spr, sx - sz / 2, sy - sz / 2, sz, sz);
+        ctx.restore();
       }
     } else if (it.kind === 'tag') {
       const fs = Math.round(12.5 * dpr);
@@ -2695,6 +2751,8 @@ function paintCrispScreenLabels(ctx, camX, camY, z) {
       const fs = Math.round(11.5 * dpr);
       ctx.font = `800 ${fs}px ${fontFam}`;
       const w = Math.ceil(ctx.measureText(it.text).width) + Math.round(12 * dpr), h = Math.round(19 * dpr);
+      if (placedEnemyBoxes.some(b => Math.abs(b.x - sx) < (b.w + w) * 0.45 && Math.abs(b.y - sy) < h * 1.15)) continue;
+      placedEnemyBoxes.push({ x: sx, y: sy, w });
       ctx.fillStyle = 'rgba(20, 16, 26, 0.84)';
       ctx.beginPath(); ctx.roundRect(sx - w / 2, sy - h / 2, w, h, Math.round(4 * dpr)); ctx.fill();
       ctx.fillStyle = it.col || '#b8f6ff';
@@ -2713,13 +2771,17 @@ function paintCrispScreenLabels(ctx, camX, camY, z) {
       ctx.globalAlpha = it.alpha ?? 1;
       const tFs = Math.round(16 * dpr), sFs = Math.round(12.5 * dpr);
       ctx.font = `900 ${tFs}px ${fontFam}`;
-      const w = Math.max(Math.round(190 * dpr), Math.ceil(ctx.measureText(it.text).width) + Math.round(34 * dpr));
-      const h = Math.round(46 * dpr);
+      const tW = Math.ceil(ctx.measureText(it.text).width);
+      ctx.font = `700 ${sFs}px ${fontFam}`;
+      const sW = Math.ceil(ctx.measureText(it.sub || '').width);
+      const w = Math.max(Math.round(210 * dpr), Math.max(tW, sW) + Math.round(38 * dpr));
+      const h = Math.round(48 * dpr);
       ctx.fillStyle = 'rgba(26, 18, 22, 0.92)';
       ctx.beginPath(); ctx.roundRect(sx - w / 2, sy - h / 2, w, h, Math.round(9 * dpr)); ctx.fill();
       ctx.lineWidth = Math.round(2 * dpr);
       ctx.strokeStyle = '#ffd978';
       ctx.stroke();
+      ctx.font = `900 ${tFs}px ${fontFam}`;
       ctx.fillStyle = '#ffe278';
       ctx.fillText(it.text, sx, sy - Math.round(9 * dpr));
       ctx.font = `700 ${sFs}px ${fontFam}`;

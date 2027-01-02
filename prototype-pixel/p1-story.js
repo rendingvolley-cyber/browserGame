@@ -440,6 +440,7 @@ export function buildNpcDialog(npcId, p1, combat) {
     if (p1.hasBellRing || p1.firstCopperUse === "bell") {
       // Optional workshop note
     }
+    choices.push({ id: "open_item_shop", label: "道具・装飾を買う（回復薬 8G／銅環）", preview: `所持金: ${combat.gold}G / 回復薬: ${combat.potions || 0}本` });
     if (combat?.p3 && !combat.p3.niiShelfDone) {
       choices.push({
         id: "nii_shelf_apothecary",
@@ -459,7 +460,6 @@ export function buildNpcDialog(npcId, p1, combat) {
         preview: "売却を選んだ常連向けの次回案内",
       });
     }
-    choices.push({ id: "open_item_shop", label: "道具・装飾を買う（回復薬／銅環）", preview: `所持金: ${combat.gold}G / 回復薬: ${combat.potions || 0}本` });
     choices.push({ id: "close", label: "見るだけにする" });
     let line;
     if (p1.firstCopperUse === "sell") {
