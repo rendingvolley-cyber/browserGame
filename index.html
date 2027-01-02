@@ -189,6 +189,10 @@
     padding: 6px 15px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
   }
   .prologue-skip:hover { background: rgba(255,255,255,0.18); color: #fff; }
+  /* Contextual HUD: hide ambient objective/toast/overhead labels while a story dialogue is open! */
+  body.dialog-open .obj-chip,
+  body.dialog-open .rumor-chip,
+  body.dialog-open #toast { display: none !important; }
   /* Hide gameplay chrome & ambient overlays on the live Night Title Screen for a cinematic RPG opening! */
   body.title-screen-open .hud-tl,
   body.title-screen-open .obj-chip,
@@ -760,7 +764,7 @@
   <div class="p1-log" id="p1-log"></div>
   <details class="dev-details">
     <summary>開発・保存データ ▸</summary>
-    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v25</strong></div>
+    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v26</strong></div>
     <div class="menu-row"><span>データ</span>
       <div>
         <button id="btn-export">JSON</button>
@@ -783,7 +787,7 @@
   <div class="p1-title-stage">
     <div class="p1-title-kicker">MOSSVALE · 第1章</div>
     <h1 class="p1-title-main">渡し場に灯る朝</h1>
-    <p class="p1-title-hook">洪水の夜、消えた窓と同じ並びの灯を対岸に見た。<br />波音が響く見知らぬ桟橋で、あなたの朝が始まる。</p>
+    <p class="p1-title-hook">洪水の夜、見知らぬ桟橋で目を覚ました。<br />波音の先、暗い窓と折れた船鐘が待っている。</p>
     <div class="p1-title-actions">
       <button class="p1-btn-title-go" id="p1-intro-start">はじめる</button>
       <button class="p1-btn-title-skip" id="p1-intro-skip">すぐ歩く</button>
@@ -867,7 +871,7 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js?v=bg2';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v23';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v26';
 import { CharacterRoster } from './character-composer.js?v=ch1v24';
 import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v24';
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=ch1v22';
@@ -1024,7 +1028,12 @@ async function switchArea(targetId, fromDir = 'west', opts = {}) {
     if (combat) {
       combat.w = walker;
       if (!opts.keepState) combat.enterArea(targetId, fromDir);
-      if (targetId === 'mist_forest' && combat.lv < 3) combat.notify('霧杉の森（推奨 Lv.3〜7）— 無理は禁物', 3.2);
+      if (targetId === 'riverside_meadow' && combat.p1 && !combat.p1.meadowTwoKnocks) {
+        combat.p1.meadowTwoKnocks = true;
+        setTimeout(() => { try { combat.sfx?.play('echo'); } catch {} }, 400);
+        setTimeout(() => { try { combat.sfx?.play('echo'); } catch {} }, 820);
+        combat.notify('……コン、コン。山の向こうから、また二つ鳴った', 3.8);
+      } else if (targetId === 'mist_forest' && combat.lv < 3) combat.notify('霧杉の森（推奨 Lv.3〜7）— 無理は禁物', 3.2);
       else if (targetId === 'old_mine' && combat.lv < 5) combat.notify('旧鉱山（推奨 Lv.6〜10）— 強敵に注意', 3.2);
     }
     portalMustLeave = true;
@@ -1325,6 +1334,7 @@ function closeDialog() {
     pImg.dataset.owner = '';
   }
   document.getElementById('p1-portrait-frame')?.classList.add('hidden');
+  document.body.classList.remove('dialog-open');
   view?.focus?.({ preventScroll: true });
 }
 const PORTRAIT_DECODED = new Map();
@@ -1398,9 +1408,11 @@ function openDialog(ownerId, dlg) {
   if (!dlg) return;
   clearDialogTimer();
   activeDialogOpen = true;
+  document.body.classList.add('dialog-open');
   keys.clear();
   if (combat) {
     combat.buffer = null; combat.charging = false; combat.chargeT = 0; combat.pendingCharge = false;
+    combat.levelUpFx = 0; combat.toast = null; // Clear prior celebration banner so it never bleeds into a new scene!
   }
   if (walker) walker.way = [];
   setPortrait(ownerId);
@@ -1413,7 +1425,12 @@ function openDialog(ownerId, dlg) {
     c.id === 'nii_shelf_smith' || c.id === 'sena_follow' || c.id === 'open_job_select' ||
     c.id.startsWith('buy_') || c.id.startsWith('give_pier_') || c.id === 'sell_copper' || c.id === 'craft_bell'
   );
-  const safeIdx = Math.max(0, enabledChoices.findIndex(c => c.id === 'close' || c.id === 'open_item_shop' || c.id === 'open_gear_shop'));
+  const isShopDialog = choices.some(c => c.id.startsWith('buy_'));
+  const backBtn = document.getElementById('p1-dialog-back');
+  if (backBtn) backBtn.style.display = isShopDialog ? 'none' : '';
+  const safeIdx = isShopDialog
+    ? Math.max(0, enabledChoices.findIndex(c => c.id === 'close'))
+    : Math.max(0, enabledChoices.findIndex(c => c.id === 'close' || c.id === 'open_item_shop' || c.id === 'open_gear_shop'));
   const im = window.__PIXEL_RPG_INPUT_MODE__ || 'keyboard';
   choices.forEach((ch) => {
     const btn = document.createElement('button');
@@ -1541,8 +1558,8 @@ function finishPrologueToPier() {
       speaker: 'オル（渡し守）',
       lines: [
         '……っ、息してるな！ よかった、冷たくなってたから焦ったぞ。',
-        '洪水の晩から、流木で舟の鐘の舌が折れた。……ほら、耳を澄ませてみろ。山の方から「コン、コン」って二つ鳴ったか？',
-        '宿のトワもあんたを捜して、厨房の火を濡らしちまった。まずは階段を上がって、トワに顔を見せてきてくれ。',
+        '流木に舟をぶつけて、船鐘の舌が折れた。……ほら、耳を澄ませてみろ。山の方から「コン、コン」って二つ鳴ったか？',
+        'トワもずぶ濡れで捜し回ってたぞ。ほら、あの赤いひさしの宿だ。顔を見せてきてくれ。',
       ],
       choices: [
         { id: 'oru_bell_clue', label: 'うなずいて、宿のトワに会いに行く', preview: '船鐘と「二打」の手掛かりを手帳に記録します' },
@@ -2850,7 +2867,7 @@ for (const [k, fb] of Object.entries(EMBLEM_FALLBACKS)) {
   EMBLEM_SPRITES[k] = im;
 }
 function paintCrispScreenLabels(ctx, camX, camY, z) {
-  if (isTitleOverlayOpen()) return;
+  if (isTitleOverlayOpen() || prologueActive) return;
   const items = window.__OVERLAY_LABELS__;
   if (!items || !items.length) return;
   const placedEnemyBoxes = [];
@@ -2865,6 +2882,7 @@ function paintCrispScreenLabels(ctx, camX, camY, z) {
     const sy = (it.v - camY) * z;
     if (sx < -260 || sy < -140 || sx > view.width + 260 || sy > view.height + 140) continue;
     if (it.kind === 'emblem') {
+      if (activeDialogOpen) continue;
       const spr = EMBLEM_SPRITES[it.key];
       // Refined HD-2D scale: compact crisp pixel art (NO chunky dark circle blob, NO loud neon blur smear!)
       const sz = Math.round((it.pulse ? 26 : 22) * dpr);
@@ -2879,6 +2897,7 @@ function paintCrispScreenLabels(ctx, camX, camY, z) {
         ctx.restore();
       }
     } else if (it.kind === 'tag') {
+      if (activeDialogOpen) continue;
       const fs = Math.round(12.5 * dpr);
       ctx.font = `800 ${fs}px ${fontFam}`;
       const padX = Math.round(9 * dpr), h = Math.round(22 * dpr);
