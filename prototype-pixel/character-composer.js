@@ -169,13 +169,14 @@ export class CharacterRoster {
         let emblemKey = null, pulse = false, roleLabel = null, roleCol = "#f6e7c4";
         if (n.id === "towa") {
           if (p1 && !p1.innLit) { emblemKey = "main_quest"; pulse = true; }
-          else { roleLabel = "宿屋"; roleCol = "#f5cc6c"; }
+          else { emblemKey = "inn"; roleLabel = "宿屋"; roleCol = "#f5cc6c"; }
         } else if (n.id === "isa") {
           if (p1 && p1.innLit && p1.rank === "UNREG") { emblemKey = "main_quest"; pulse = true; }
           else if (p1 && p1.rank === "F" && (p1.postFJobs?.length || 0) >= 2) { emblemKey = "turn_in"; pulse = true; }
           else { emblemKey = "guild"; roleLabel = "ギルド"; roleCol = "#8cd8ff"; }
         } else if (n.id === "oru") {
-          if (p1 && !p1.pierLit && (p1.ringCopper > 0 || p1.reclaimedCopper > 0)) { emblemKey = "turn_in"; pulse = true; }
+          if (p1 && !p1.pierLit && !p1.pierBellHeard) { emblemKey = "main_quest"; pulse = true; }
+          else if (p1 && !p1.pierLit && (p1.ringCopper > 0 || p1.reclaimedCopper > 0)) { emblemKey = "turn_in"; pulse = true; }
           else { emblemKey = "ferry"; roleLabel = "渡し船"; roleCol = "#7fe6d2"; }
         } else if (n.id === "garo") {
           if (p1 && !p1.settledIds?.["garo_pot"] && p1.innLit) { emblemKey = "sub_quest"; pulse = true; }
@@ -183,7 +184,7 @@ export class CharacterRoster {
         } else if (n.id === "nii") {
           emblemKey = "shop"; roleLabel = "道具屋"; roleCol = "#9ef2a6";
         } else if (n.id === "sena") {
-          if (p1?.senaFollowing) { roleLabel = "同行中"; roleCol = "#ff9ea0"; }
+          if (p1?.senaFollowing) { emblemKey = "in_progress"; roleLabel = "同行中"; roleCol = "#d4dce8"; }
           else if (p1 && !p1.settledIds?.["sena_battle"] && p1.innLit) { emblemKey = "sub_quest"; pulse = true; }
         }
         const isNear = this.nearNpc(this.w.p, 2.65) === n;

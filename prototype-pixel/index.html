@@ -820,7 +820,7 @@
 import { Scene, LAMPS } from './_kit/page/scene.js?v=bg2';
 import { Walker } from './_kit/page/walk.js?v=v3';
 import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v20';
-import { CharacterRoster } from './character-composer.js?v=ch1v17';
+import { CharacterRoster } from './character-composer.js?v=ch1v18';
 import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v20';
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=ch1v20';
 import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=v3litna';
@@ -2632,15 +2632,18 @@ const EMBLEM_FALLBACKS = {
   main_quest: './assets/ui/cozy_v1/ic_objective.png',
   sub_quest: './assets/ui/cozy_v1/ic_rumor.png',
   turn_in: './assets/ui/cozy_v1/ic_check.png',
+  in_progress: './assets/ui/cozy_v1/ic_rumor.png',
   shop: './assets/ui/cozy_v1/ic_gold.png',
   smith: './assets/ui/cozy_v1/ic_atk_strike.png',
+  armor: './assets/ui/cozy_v1/ic_def_guard.png',
+  inn: './assets/ui/cozy_v1/ic_rest.png',
   guild: './assets/ui/cozy_v1/ic_ledger.png',
   ferry: './assets/ui/cozy_v1/ic_map.png',
 };
 for (const [k, fb] of Object.entries(EMBLEM_FALLBACKS)) {
   const im = new Image();
   im.onerror = () => { im.onerror = null; im.src = fb; };
-  im.src = `./assets/ui/markers_v1/mk_${k}.png?v=m1`;
+  im.src = `./assets/ui/markers_v2/mk_${k}.png?v=m2`;
   EMBLEM_SPRITES[k] = im;
 }
 function paintCrispScreenLabels(ctx, camX, camY, z) {
@@ -2658,18 +2661,18 @@ function paintCrispScreenLabels(ctx, camX, camY, z) {
     if (sx < -260 || sy < -140 || sx > view.width + 260 || sy > view.height + 140) continue;
     if (it.kind === 'emblem') {
       const spr = EMBLEM_SPRITES[it.key];
-      const sz = Math.round((it.pulse ? 39 : 33) * dpr);
+      const sz = Math.round((it.pulse ? 38 : 34) * dpr);
       if (spr && spr.complete && spr.naturalWidth > 0) {
         if (it.pulse) {
           ctx.save();
-          ctx.shadowColor = it.key === 'turn_in' ? 'rgba(232,132,101,0.70)' : 'rgba(230,182,83,0.72)';
-          ctx.shadowBlur = Math.round(9 * dpr);
+          ctx.shadowColor = it.key === 'turn_in' ? 'rgba(255,140,86,0.82)' : (it.key === 'sub_quest' ? 'rgba(92,188,255,0.80)' : 'rgba(255,204,76,0.86)');
+          ctx.shadowBlur = Math.round(10 * dpr);
           ctx.drawImage(spr, sx - sz / 2, sy - sz / 2, sz, sz);
           ctx.restore();
         } else {
           ctx.save();
-          ctx.shadowColor = 'rgba(28,18,12,0.55)';
-          ctx.shadowBlur = Math.round(4 * dpr);
+          ctx.shadowColor = 'rgba(18,12,8,0.68)';
+          ctx.shadowBlur = Math.round(5 * dpr);
           ctx.shadowOffsetY = Math.round(2 * dpr);
           ctx.drawImage(spr, sx - sz / 2, sy - sz / 2, sz, sz);
           ctx.restore();
