@@ -22,8 +22,8 @@ export const INTERIOR_DEFS = {
     npcId: 'towa',
     npcName: 'トワ',
     npcSheet: './chars/npc_towa.png?v=cute2',
-    npcPos: [548, 212],
-    npcClipBottom: 15,
+    npcPos: [552, 212],
+    npcClipBottom: 24,
     talkSpot: [498, 294],
     bgUrl: './assets/interiors/interior_inn_bg.png',
     exitPos: [584, 456],
@@ -48,8 +48,8 @@ export const INTERIOR_DEFS = {
     npcId: 'isa',
     npcName: 'イサ',
     npcSheet: './chars/npc_isa.png?v=cute2',
-    npcPos: [460, 212],
-    npcClipBottom: 15,
+    npcPos: [462, 210],
+    npcClipBottom: 24,
     talkSpot: [462, 304],
     bgUrl: './assets/interiors/interior_guild_bg.png',
     exitPos: [480, 488],
@@ -75,8 +75,8 @@ export const INTERIOR_DEFS = {
     npcId: 'garo',
     npcName: 'ガロ',
     npcSheet: './chars/npc_garo.png?v=cute2',
-    npcPos: [436, 260],
-    talkSpot: [482, 318],
+    npcPos: [428, 276],
+    talkSpot: [482, 326],
     bgUrl: './assets/interiors/interior_smith_bg.png',
     exitPos: [452, 476],
     spawnPos: [442, 408],
@@ -100,8 +100,8 @@ export const INTERIOR_DEFS = {
     npcId: 'nii',
     npcName: 'ニイ',
     npcSheet: './chars/npc_nii.png?v=cute2',
-    npcPos: [498, 222],
-    npcClipBottom: 15,
+    npcPos: [492, 226],
+    npcClipBottom: 24,
     talkSpot: [516, 326],
     bgUrl: './assets/interiors/interior_shop_bg.png',
     exitPos: [486, 486],
@@ -164,7 +164,7 @@ export class InteriorScene {
       const im = new Image();
       im.onload = () => { im._ok = true; };
       im.onerror = () => { im._ok = false; };
-      im.src = `${def.bgUrl}?v=ch1v35`;
+      im.src = `${def.bgUrl}?v=ch1v36`;
       this.bgImgs[def.id] = im;
     }
     if (!this.npcImgs[def.npcId]) {
@@ -382,6 +382,7 @@ export class InteriorScene {
     const ctx = this.ctx, def = this.def;
     const bg = this.bgImgs[def.id];
     ctx.save();
+    // Draw 480x270 background at EXACT 2.0x integer scale so world pixels & 64x64 sprite pixels (also 2.0x) match 1:1!
     if (bg && bg._ok) {
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(bg, 0, 0, INTERIOR_W, INTERIOR_H);
@@ -390,10 +391,10 @@ export class InteriorScene {
     }
 
     // Y-sort NPC behind counter vs Hero
-    const bobNpc = Math.sin(this.animT * 2.2) > 0.4 ? -1.5 : 0;
-    const bobHero = this.moving ? Math.sin(this.animT * 12) * 2.5 : 0;
+    const bobNpc = Math.sin(this.animT * 2.2) > 0.4 ? -2 : 0;
+    const bobHero = this.moving ? Math.round(Math.sin(this.animT * 12)) * 2 : 0;
     const npcImg = this.npcImgs[def.npcId];
-    this._drawChar(ctx, npcImg, def.npcPos[0], def.npcPos[1], 1.55, bobNpc, false, (bg && bg._ok && def.npcClipBottom) ? def.npcClipBottom : 0);
+    this._drawChar(ctx, npcImg, def.npcPos[0], def.npcPos[1], 2.0, bobNpc, false, (bg && bg._ok && def.npcClipBottom) ? def.npcClipBottom : 0);
 
     // Draw wooden counter front rail (so NPC stands authentically behind it!)
     if (!(bg && bg._ok)) {
@@ -416,7 +417,7 @@ export class InteriorScene {
         im.src = hs;
       }
     }
-    this._drawChar(ctx, this.heroImg, this.px, this.py, 1.55, bobHero, true);
+    this._drawChar(ctx, this.heroImg, this.px, this.py, 2.0, bobHero, true);
 
     // Soft glowing exit threshold ring on painted floor
     if (bg && bg._ok) {
