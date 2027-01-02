@@ -621,7 +621,8 @@ export class PixelCombat {
     this.spawnSparks(hu, hv - 14, 16, "#ffe87a");
     this.sfx.play("quest");
     this.lastSummary = "宿の窓が点灯し、トワが名前を呼んだ";
-    this.levelUpFx = 2.1;
+    this.levelUpFx = 3.4;
+    this.bannerDur = 3.4;
     this.bannerTitle = "宿に灯りが戻った！";
     this.bannerSub = `${this.p1.playerName}、ようこそリトナへ（+20G・「灯し火」）`;
     this.notify(`${this.p1.playerName}、あんたの分もよそったよ！（+20G・「灯し火」習得）`, 3.8);
@@ -2771,9 +2772,16 @@ export class PixelCombat {
             if (dv && dv / 100 - 64 > own_ + oy * 0.5 / (32 * S34) + 0.18) occ++;
           }
           if (occ >= 2) {
+            // Crisp cyan-tinted translucent silhouette so wolves/slimes behind dense canopies stay clearly readable!
+            this.sg.clearRect(0, 0, sz, sz);
+            this.sg.drawImage(bmp, 0, hop);
+            this.sg.globalCompositeOperation = "source-atop";
+            this.sg.fillStyle = "rgba(184, 246, 255, 0.58)";
+            this.sg.fillRect(0, 0, sz, sz);
+            this.sg.globalCompositeOperation = "source-over";
             g.save();
-            g.globalAlpha = 0.34;
-            g.drawImage(bmp, 0, hop + 0, sz, sz, ux - Math.floor(sz / 2), vy - fy, sz, sz);
+            g.globalAlpha = 0.68;
+            g.drawImage(this.sc, 0, 0, sz, sz, ux - Math.floor(sz / 2), vy - fy, sz, sz);
             g.restore();
           }
         }
@@ -2921,7 +2929,7 @@ export class PixelCombat {
 
   paintFx(g) {
     if (this.levelUpFx > 0) {
-      const lp = 1 - this.levelUpFx / 2.2, [hu, hv] = this.w.px(this.w.p);
+      const lp = 1 - this.levelUpFx / (this.bannerDur || 2.2), [hu, hv] = this.w.px(this.w.p);
       const x = Math.round(hu), y = Math.round(hv);
       if (lp < 0.78) {
         const pa = lp < 0.14 ? lp / 0.14 : Math.max(0, 1 - (lp - 0.14) / 0.64);

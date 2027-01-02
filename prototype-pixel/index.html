@@ -731,7 +731,7 @@
   <div class="p1-log" id="p1-log"></div>
   <details class="dev-details">
     <summary>開発・保存データ ▸</summary>
-    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v22</strong></div>
+    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v23</strong></div>
     <div class="menu-row"><span>データ</span>
       <div>
         <button id="btn-export">JSON</button>
@@ -829,7 +829,7 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js?v=bg2';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v22';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v23';
 import { CharacterRoster } from './character-composer.js?v=ch1v19';
 import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v22';
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=ch1v22';
@@ -1071,7 +1071,10 @@ async function setJob(idx) {
 function syncMenuLabels() {
   if (!combat) return;
   document.getElementById('area-txt').textContent = combat.area.name;
-  document.getElementById('relic-txt').textContent = combat.activeRelic ? RELICS[combat.activeRelic].name : 'なし';
+  const coatId = combat?.p2?.loadouts?.[combat.p2.activeLoadout === 1 ? 1 : 0]?.coat;
+  const coatNm = coatId && ITEM_BY_ID[coatId]?.name;
+  const relNm = combat.activeRelic ? RELICS[combat.activeRelic].name : null;
+  document.getElementById('relic-txt').textContent = coatNm || relNm || 'なし';
   document.getElementById('btn-route-canal').setAttribute('aria-pressed', combat.route === 'canal');
   document.getElementById('btn-route-ridge').setAttribute('aria-pressed', combat.route === 'ridge');
   document.getElementById('btn-up-reach').disabled = combat.upgrades.reach;
@@ -1154,10 +1157,11 @@ function moveDialogFocus(delta) {
 function showDialogChoices() {
   if (!dialogState) return;
   dialogState.choicesReady = true;
+  dialogState.choicesReadyAt = performance.now();
   document.getElementById('p1-dialog-next').style.display = 'none';
   const wrap = document.getElementById('p1-choices');
   wrap.style.display = 'grid';
-  dialogState.focusIdx = 0;
+  dialogState.focusIdx = dialogState.initialFocusIdx ?? 0;
   updateDialogFocusVisual();
 }
 function setDialogSpeakerLabel(rawSpeaker) {
@@ -1254,6 +1258,8 @@ function advanceDialog() {
     showDialogChoices();
     return;
   }
+  // Spam-guard: ignore Enter/A for 350ms right after choices appear so mashing never auto-buys/auto-selects!
+  if (performance.now() - (dialogState.choicesReadyAt || 0) < 350) return;
   const enabled = Array.from(document.querySelectorAll('#p1-choices .p1-choice-btn')).filter(b => !b.disabled);
   const target = enabled[dialogState.focusIdx] || enabled[0];
   if (target) target.click();
@@ -1281,6 +1287,7 @@ function closeDialog() {
     pImg.dataset.owner = '';
   }
   document.getElementById('p1-portrait-frame')?.classList.add('hidden');
+  view?.focus?.({ preventScroll: true });
 }
 const PORTRAIT_DECODED = new Map();
 if (typeof Image !== 'undefined') {
@@ -1364,7 +1371,10 @@ function openDialog(ownerId, dlg) {
   wrap.innerHTML = '';
   const choices = dlg.choices || [];
   const enabledChoices = choices.filter(c => !c.disabled);
-  const useSafeFocus = choices.some(c => c.id === 'nii_shelf_smith' || c.id === 'sena_follow');
+  const needsSafeFocus = choices.some(c =>
+    c.id === 'nii_shelf_smith' || c.id === 'sena_follow' || c.id === 'open_job_select' ||
+    c.id.startsWith('buy_') || c.id.startsWith('give_pier_') || c.id === 'sell_copper' || c.id === 'craft_bell'
+  );
   const safeIdx = Math.max(0, enabledChoices.findIndex(c => c.id === 'close' || c.id === 'open_item_shop' || c.id === 'open_gear_shop'));
   const im = window.__PIXEL_RPG_INPUT_MODE__ || 'keyboard';
   choices.forEach((ch) => {
@@ -1404,7 +1414,7 @@ function openDialog(ownerId, dlg) {
     wrap.appendChild(btn);
   });
   const lines = (Array.isArray(dlg.lines) && dlg.lines.length) ? dlg.lines : [dlg.line || ''];
-  dialogState = { ownerId, lines, beatIdx: 0, charIdx: 0, typingTimer: null, typingDone: false, choicesReady: false, choices, focusIdx: useSafeFocus ? safeIdx : 0 };
+  dialogState = { ownerId, lines, beatIdx: 0, charIdx: 0, typingTimer: null, typingDone: false, choicesReady: false, choicesReadyAt: 0, choices, initialFocusIdx: needsSafeFocus ? safeIdx : 0, focusIdx: needsSafeFocus ? safeIdx : 0 };
   document.getElementById('p1-dialog').classList.add('open');
   renderDialogBeat();
 }
@@ -1487,8 +1497,10 @@ function moveJobSelectFocus(delta) {
   jobSelectFocusIdx = (jobSelectFocusIdx + delta + btns.length) % btns.length;
   updateJobCardFocus();
 }
+let jobSelectOpenedAt = 0;
 function openJobSelectModal() {
   jobSelectOpen = true;
+  jobSelectOpenedAt = performance.now();
   keys.clear();
   const grid = document.getElementById('job-grid');
   grid.innerHTML = '';
@@ -2466,6 +2478,7 @@ function pollPad() {
     else if (downEdge || rightEdge) moveJobSelectFocus(1);
     else if (bEdge) closeJobSelectModal();
     else if (aEdge) {
+      if (performance.now() - jobSelectOpenedAt < 350) return [0, 0];
       const f = document.querySelectorAll('#job-grid .job-card:not(:disabled)')[jobSelectFocusIdx];
       f?.click();
     }
@@ -3012,7 +3025,12 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Escape') { closeJobSelectModal(); return; }
     if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); moveJobSelectFocus(-1); return; }
     if (e.code === 'ArrowRight' || e.code === 'KeyD' || e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); moveJobSelectFocus(1); return; }
-    if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); document.querySelectorAll('#job-grid .job-card:not(:disabled)')[jobSelectFocusIdx]?.click(); return; }
+    if (e.code === 'Enter' || e.code === 'Space') {
+      e.preventDefault();
+      if (e.repeat || performance.now() - jobSelectOpenedAt < 350) return;
+      document.querySelectorAll('#job-grid .job-card:not(:disabled)')[jobSelectFocusIdx]?.click();
+      return;
+    }
     return;
   }
   if (ledgerOpen) {
