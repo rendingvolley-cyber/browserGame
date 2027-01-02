@@ -44,8 +44,9 @@ export const AREAS = {
   },
   mist_forest: {
     id: "mist_forest", name: "霧杉の森（渓流道）", mood: "morning", seamless: false,
-    sceneId: "canal_ridge",
-    spawn: [-1.8, -6.5, 0.0], portalWest: [-1.8, -8.5, 0.0], portalEast: null,
+    sceneId: "mist_forest_v2",
+    spawn: [-1.8, -6.5, 0.0], portalWest: [-1.8, -8.5, 0.0], portalEast: [17.0, 5.5, 0.44],
+    ferryLanding: [8.5, -6.8, -0.55],
     enemies: [
       { id: "mf_wolf_1", kind: "slime", x: -0.8, y: 1.2, z: 0.0, hp: 59, def: 6, atk: 12, name: "霧狼" },
       { id: "mf_wolf_2", kind: "slime", x: 1.0, y: 0.6, z: 0.0, hp: 59, def: 6, atk: 12, name: "霧狼" },
@@ -57,7 +58,7 @@ export const AREAS = {
   },
   old_mine: {
     id: "old_mine", name: "旧鉱山（荷捌き場）", mood: "night", seamless: false,
-    sceneId: "sluice_gate",
+    sceneId: "old_mine_v2",
     spawn: [-1.4, -4.5, 0.03], portalWest: [-1.4, -5.8, 0.03], portalEast: null,
     enemies: [
       { id: "om_iron_bud", kind: "shield", x: -2.0, y: 0.8, z: 0.0, hp: 140, def: 12, atk: 16, elite: "iron_bud", name: "精鋭・鉄蕾" },

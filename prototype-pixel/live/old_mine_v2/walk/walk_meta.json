@@ -1,0 +1,133 @@
+{
+ "version": "1.0",
+ "id": "old_mine_v2",
+ "name": "Old Mine",
+ "width": 1440,
+ "height": 810,
+ "orthoPxPerM": 32.0,
+ "master": "../still_morning.webp",
+ "spawn": {
+  "x": -1.4,
+  "y": -4.5,
+  "z": 0.03,
+  "u": 575.18,
+  "v": 444.88,
+  "floor": 0,
+  "dirIdx": 3
+ },
+ "camera": {
+  "type": "ORTHO_2_1_ISOMETRIC",
+  "unit_m_per_px": 0.03125,
+  "ortho_px_per_m": 32.0,
+  "target": [
+   0.0,
+   0.5,
+   0.0
+  ],
+  "cam_pos": [
+   33.6805,
+   -33.1805,
+   27.5
+  ],
+  "sx": [
+   0.7071067811865476,
+   0.7071067811865476,
+   0.0
+  ],
+  "up": [
+   -0.3535533905932738,
+   0.3535533905932738,
+   0.8660254037844386
+  ],
+  "actorDBias": 0.14
+ },
+ "nav": {
+  "file": "nav.bin",
+  "compression": "zlib",
+  "dtype": "uint16_le",
+  "layout": "planar_layers_y_x",
+  "gw": 297,
+  "gh": 273,
+  "layers": 1,
+  "cellM": 0.1,
+  "xMin": -15.2,
+  "yMin": -15.0,
+  "blockedValue": 0,
+  "zOffsetM": 40.0,
+  "zScale": 100.0,
+  "maxStepDeltaM": 0.36
+ },
+ "depth": {
+  "file": "depth.bin",
+  "compression": "zlib",
+  "width": 1440,
+  "height": 810,
+  "layout": "planar_uint16le_depth_then_uint8_type",
+  "depthByteOffset": 0,
+  "typeByteOffset": 2332800,
+  "depthOffset": 64.0,
+  "depthScale": 100.0
+ },
+ "sitAnchors": [],
+ "interacts": [],
+ "places": {
+  "portal_west": [
+   -1.4,
+   -5.8,
+   0.03
+  ],
+  "iron_bud": [
+   -2.0,
+   0.8,
+   0.0
+  ],
+  "soot_lamp": [
+   2.4,
+   -1.8,
+   0.0
+  ],
+  "bell_eater": [
+   0.6,
+   1.8,
+   0.0
+  ],
+  "arena_left": [
+   -5.5,
+   0.0,
+   0.0
+  ],
+  "arena_right": [
+   5.5,
+   0.0,
+   0.0
+  ],
+  "arena_back": [
+   0.0,
+   6.5,
+   0.0
+  ],
+  "lower_yard": [
+   -11.0,
+   -1.5,
+   -1.0
+  ],
+  "loading_deck": [
+   9.0,
+   0.0,
+   1.2
+  ]
+ },
+ "links": [],
+ "light": {
+  "file": "light.bin",
+  "compression": "zlib",
+  "cell": 16,
+  "w": 90,
+  "h": 51,
+  "moods": [
+   "morning",
+   "sunset",
+   "night"
+  ]
+ }
+}

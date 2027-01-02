@@ -303,106 +303,88 @@
     .p1-dialog { bottom: 8px; padding: 8px 10px; gap: 8px; }
     .p1-dialog-line { font-size: 12.5px; }
   }
-  /* FF12-style Interactive Hybrid World Map Overlay (Astra WORLD_MAP_DESIGN_ASTRA.md) */
+  /* Continuous Blender Pixel-Art Miniature World Map v2 (Astra WORLD_MAP_V2_ASTRA.md) */
   .wm-overlay {
     position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
-    background: rgba(16, 12, 10, 0.90); backdrop-filter: blur(5px); z-index: 28;
-    padding: 6px; opacity: 0; transition: opacity 0.22s ease;
+    background: rgba(16, 12, 10, 0.90); backdrop-filter: blur(4px); z-index: 28;
+    padding: 8px; opacity: 0; transition: opacity 0.2s ease;
   }
   .wm-overlay.open { display: flex; opacity: 1; }
   .wm-stage {
-    position: relative; width: min(100vw, 177.78vh); height: min(56.25vw, 100vh);
-    max-width: 1280px; max-height: 720px; border-radius: 10px; overflow: hidden;
-    border: 2px solid #8c6c3e; box-shadow: 0 22px 58px rgba(0,0,0,0.72);
-    background: #efe0be; color: #382f29;
+    position: relative; width: min(100vw - 16px, 177.78vh - 28px); height: min(56.25vw - 9px, 100vh - 16px);
+    max-width: 1440px; max-height: 810px; border-radius: 10px; overflow: hidden;
+    border: 4px solid #6b4e31;
+    box-shadow: 0 22px 58px rgba(0,0,0,0.78), 0 0 0 2px #d8be8a, inset 0 0 0 2px #3b2a1a;
+    background: #1d2a34; color: #382f29;
   }
-  .wm-base {
-    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
-    transition: filter 0.35s ease;
+  .wm-base, .wm-live-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    image-rendering: pixelated; image-rendering: crisp-edges;
   }
-  .wm-stage[data-mood="sunset"] .wm-base, .wm-stage[data-mood="sunset"] .wm-landmark-img { filter: sepia(0.18) saturate(1.08) brightness(0.95); }
-  .wm-stage[data-mood="night"] .wm-base, .wm-stage[data-mood="night"] .wm-landmark-img { filter: brightness(0.76) saturate(0.82) hue-rotate(-8deg); }
-  .wm-svg-routes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
-  .wm-edge-road { stroke: rgba(90, 66, 40, 0.65); stroke-width: 6; stroke-linecap: round; fill: none; }
-  .wm-edge-road-in { stroke: #f3dfb5; stroke-width: 2.2; stroke-dasharray: 8 7; fill: none; opacity: 0.85; }
-  .wm-edge-active { stroke: #ffe296; stroke-width: 5; stroke-dasharray: 11 7; stroke-linecap: round; fill: none; filter: drop-shadow(0 0 6px rgba(255,212,92,0.95)); animation: wmDash 1.6s linear infinite; }
-  .wm-edge-ferry { stroke: #2c6d7a; stroke-width: 3; stroke-dasharray: 5 7; fill: none; opacity: 0.55; }
-  .wm-edge-ferry.active { stroke: #6ff5ff; stroke-width: 4.5; opacity: 1; filter: drop-shadow(0 0 6px rgba(100,245,255,0.9)); animation: wmDash 1.8s linear infinite; }
-  .wm-edge-locked { stroke: rgba(110, 96, 78, 0.62); stroke-width: 2.5; stroke-dasharray: 3 7; fill: none; }
-  @keyframes wmDash { to { stroke-dashoffset: -36; } }
-  .wm-landmarks { position: absolute; inset: 0; z-index: 3; }
+  .wm-live-canvas { pointer-events: none; z-index: 2; }
+  .wm-svg-routes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+  .wm-edge-active { stroke: #f6d68b; stroke-width: 3.2; stroke-dasharray: 8 7; stroke-linecap: round; fill: none; opacity: 0.9; animation: wmDash 1.6s linear infinite; }
+  .wm-edge-active-glow { stroke: rgba(246, 214, 139, 0.28); stroke-width: 9; stroke-linecap: round; fill: none; }
+  .wm-edge-ferry-active { stroke: #7cf4f8; stroke-width: 3; stroke-dasharray: 7 7; stroke-linecap: round; fill: none; opacity: 0.9; animation: wmDash 2.0s linear infinite; }
+  @keyframes wmDash { to { stroke-dashoffset: -30; } }
+  .wm-landmarks { position: absolute; inset: 0; z-index: 4; }
   .wm-lm {
-    position: absolute; transform: translate(-50%, -100%); border: 0; background: transparent;
-    padding: 0; cursor: pointer; outline: none; display: flex; flex-direction: column; align-items: center;
-    transition: transform 0.16s ease, filter 0.16s ease;
+    position: absolute; transform: translate(-50%, -50%); border: 0; background: transparent;
+    padding: 0; cursor: pointer; outline: none; pointer-events: auto;
   }
-  .wm-lm-img { display: block; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 4px 5px rgba(56,42,24,0.34)); }
-  .wm-lm-lights { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 0.4s ease; }
-  .wm-lm-lights.lit { opacity: 0.95; animation: wmGlow 3.2s ease-in-out infinite; }
-  @keyframes wmGlow { 0%,100% { opacity: 0.78; } 50% { opacity: 1; } }
-  .wm-lm.is-current .wm-lm-img { filter: drop-shadow(0 0 9px rgba(35,118,107,0.95)) drop-shadow(0 4px 6px rgba(32,22,12,0.42)); }
-  .wm-lm.is-adjacent .wm-lm-img { filter: drop-shadow(0 0 8px rgba(255,226,150,0.85)) drop-shadow(0 4px 5px rgba(32,22,12,0.38)); }
-  .wm-lm.is-locked .wm-lm-img { filter: grayscale(0.32) opacity(0.84) drop-shadow(0 3px 4px rgba(32,22,12,0.28)); }
-  .wm-lm.is-focused { transform: translate(-50%, -100%) scale(1.06); z-index: 6; }
-  .wm-lm-ring {
-    position: absolute; bottom: 8%; left: 50%; transform: translateX(-50%);
-    width: 66%; height: 18%; border-radius: 50%; pointer-events: none; opacity: 0;
+  .wm-lm-hit {
+    display: block; width: 100%; height: 100%; border-radius: 16px;
+    border: 0; background: transparent;
   }
-  .wm-lm.is-current .wm-lm-ring {
-    opacity: 1; border: 3px solid #23766b; box-shadow: 0 0 14px rgba(100,245,255,0.85), inset 0 0 8px rgba(158,250,230,0.65);
-    animation: wmPulse 2.2s ease-in-out infinite;
-  }
-  .wm-lm.is-focused .wm-lm-ring {
-    opacity: 1; border: 3px solid #fff4ac; box-shadow: 0 0 14px rgba(255,214,80,0.95);
-  }
-  @keyframes wmPulse { 0%,100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.08); } }
+  .wm-lm.is-focused .wm-lm-hit { background: rgba(255, 232, 130, 0.06); }
   .wm-label-pill {
-    position: absolute; left: 50%; top: calc(100% - 4px); transform: translateX(-50%);
+    position: absolute; transform: translate(-50%, -50%);
     background: rgba(255, 243, 213, 0.96); border: 1.5px solid #68533d; border-radius: 6px;
-    padding: 2px 9px; white-space: nowrap; text-align: center; pointer-events: auto;
-    box-shadow: 0 3px 8px rgba(42,28,16,0.28); line-height: 1.25;
+    padding: 2px 10px; white-space: nowrap; text-align: center; cursor: pointer;
+    box-shadow: 0 3px 8px rgba(24,18,12,0.42); line-height: 1.2; z-index: 5;
   }
-  .wm-lm.is-focused .wm-label-pill { border: 2px solid #d49622; background: #fff9e6; box-shadow: 0 0 0 2px #382f29, 0 4px 12px rgba(42,28,16,0.42); }
-  .wm-lm.is-current .wm-label-pill { border-color: #23766b; }
-  .wm-label-name { font-size: clamp(11px, 1.35vw, 15px); font-weight: 800; color: #382f29; }
-  .wm-label-meta { font-size: clamp(9px, 0.95vw, 11px); font-weight: 700; color: #68533d; }
+  .wm-label-pill.is-focused { border: 2px solid #d49622; background: #fff9e6; box-shadow: 0 0 0 2px #382f29, 0 4px 12px rgba(24,18,12,0.52); }
+  .wm-label-pill.is-current { border-color: #1f7468; }
+  .wm-label-name { font-size: clamp(11px, 1.28vw, 15px); font-weight: 800; color: #382f29; }
+  .wm-label-meta { font-size: clamp(9px, 0.9vw, 11px); font-weight: 700; color: #68533d; }
   .wm-label-meta.adj { color: #0e6f7d; }
   .wm-label-meta.cur { color: #1b695e; }
+  .wm-pin-dot {
+    position: absolute; transform: translate(-50%, -100%); pointer-events: none; z-index: 5;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #ffe680; border: 2.5px solid #2b2016;
+    box-shadow: 0 0 0 3px rgba(35,118,107,0.75); animation: wmPin 1.8s ease-in-out infinite;
+  }
+  @keyframes wmPin { 0%,100% { transform: translate(-50%, -100%); } 50% { transform: translate(-50%, -125%); } }
   .wm-badge {
     display: inline-block; margin-right: 4px; border-radius: 999px; padding: 0 5px; vertical-align: 1px;
     font-size: 9.5px; font-weight: 800; border: 1px solid #382f29; line-height: 1.35;
   }
   .wm-badge.cur { background: #ffe680; color: #382f29; }
   .wm-badge.obj { background: #d95740; color: #fff8ea; }
-  .wm-badge.lock { background: #777a78; color: #f6eedc; }
-  .wm-atmo { position: absolute; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
-  .wm-cloud { position: absolute; opacity: 0.24; animation: wmDrift 44s linear infinite alternate; }
-  .wm-mist { position: absolute; opacity: 0.34; animation: wmMist 16s ease-in-out infinite alternate; }
-  @keyframes wmDrift { from { transform: translateX(-18px); } to { transform: translateX(36px); } }
-  @keyframes wmMist { from { transform: translateX(-14px); opacity: 0.24; } to { transform: translateX(20px); opacity: 0.40; } }
+  .wm-badge.lock { background: #6b7278; color: #f6eedc; }
   .wm-overlay:not(.open) * { animation-play-state: paused !important; }
-  .wm-compass { position: absolute; top: 10px; right: 12px; width: clamp(46px, 5.8vw, 72px); height: auto; pointer-events: none; z-index: 5; filter: drop-shadow(0 2px 4px rgba(42,28,16,0.35)); }
+  .wm-compass { position: absolute; top: 10px; right: 12px; width: clamp(42px, 5vw, 62px); height: auto; pointer-events: none; z-index: 6; image-rendering: auto; filter: drop-shadow(0 2px 4px rgba(18,14,10,0.5)); }
   .wm-hdr-bar {
     position: absolute; top: 10px; left: 14px; display: flex; align-items: center; gap: 10px; z-index: 7;
     background: rgba(255, 243, 213, 0.94); border: 1.5px solid #68533d; border-radius: 8px; padding: 4px 12px;
-    box-shadow: 0 3px 10px rgba(42,28,16,0.25);
+    box-shadow: 0 3px 10px rgba(24,18,12,0.34);
   }
-  .wm-title { font-size: clamp(12px, 1.35vw, 16px); font-weight: 800; color: #382f29; letter-spacing: 0.05em; }
+  .wm-title { font-size: clamp(12px, 1.3vw, 16px); font-weight: 800; color: #382f29; letter-spacing: 0.04em; }
   .wm-mode-pill { font-size: 10px; font-weight: 800; background: #23766b; color: #fff8ea; border-radius: 999px; padding: 1px 8px; }
-  .wm-ferry-boat { position: absolute; width: 42px; height: auto; transform: translate(-50%, -65%); pointer-events: none; z-index: 5; filter: drop-shadow(0 3px 3px rgba(30,52,60,0.45)); }
   .wm-info-panel {
-    position: absolute; left: 2.5%; right: 2.5%; bottom: 2.4%; z-index: 8;
+    position: absolute; left: 2.2%; right: 2.2%; bottom: 2.2%; z-index: 8;
     background: rgba(255, 243, 213, 0.96); border: 2px solid #68533d; border-radius: 10px;
-    padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    box-shadow: 0 8px 24px rgba(36,24,12,0.38), inset 0 0 0 1px rgba(255,255,255,0.65);
+    padding: 7px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    box-shadow: 0 8px 24px rgba(24,16,10,0.46), inset 0 0 0 1px rgba(255,255,255,0.65);
   }
-  .wm-info-left { flex: 1; min-width: 0; line-height: 1.35; }
+  .wm-info-left { flex: 1; min-width: 0; line-height: 1.32; }
   .wm-info-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
-  .wm-info-name { font-size: clamp(13px, 1.4vw, 17px); font-weight: 800; color: #382f29; }
+  .wm-info-name { font-size: clamp(13px, 1.35vw, 17px); font-weight: 800; color: #382f29; }
   .wm-info-lv { font-size: clamp(10.5px, 1vw, 12.5px); font-weight: 700; color: #68533d; }
   .wm-info-state { font-size: clamp(10px, 0.95vw, 12px); font-weight: 800; color: #0d6c7a; }
   .wm-info-state.warn { color: #a65218; }
-  .wm-info-desc { font-size: clamp(10.5px, 1vw, 12.5px); color: #4a3a2b; margin-top: 2px; }
+  .wm-info-desc { font-size: clamp(10.5px, 1vw, 12.5px); color: #4a3a2b; margin-top: 1px; }
   .wm-info-sub { font-size: clamp(9.5px, 0.85vw, 11px); color: #68533d; margin-top: 1px; }
   .wm-info-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   .wm-go-btn {
@@ -484,16 +466,11 @@
 </div>
 <div class="wm-overlay" id="world-map" role="dialog" aria-modal="true" aria-label="旅人の地図">
   <div class="wm-stage" id="wm-stage" data-mood="morning">
-    <img class="wm-base" src="./world_map/wm_ch01_base.webp" alt="" draggable="false" />
-    <svg class="wm-svg-routes" id="wm-svg" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg"></svg>
+    <img class="wm-base" id="wm-base-img" src="./world_map/v2/morning.webp" alt="" draggable="false" />
+    <canvas class="wm-live-canvas" id="wm-live-canvas" width="1440" height="810"></canvas>
+    <svg class="wm-svg-routes" id="wm-svg" viewBox="0 0 1440 810" xmlns="http://www.w3.org/2000/svg"></svg>
     <div class="wm-landmarks" id="wm-landmarks"></div>
-    <div class="wm-atmo">
-      <img class="wm-cloud" src="./world_map/wm_cloud_a.webp" alt="" style="left:16%;top:2%;width:15%" />
-      <img class="wm-cloud" src="./world_map/wm_cloud_b.webp" alt="" style="left:41%;top:3%;width:13%;animation-duration:56s" />
-      <img class="wm-mist" src="./world_map/wm_forest_mist.webp" alt="" style="left:50%;top:28%;width:22%" />
-    </div>
     <img class="wm-compass" src="./world_map/wm_compass.webp" alt="" draggable="false" />
-    <img class="wm-ferry-boat" id="wm-ferry-boat" src="./world_map/wm_ferry.webp" alt="" style="display:none" />
     <div class="wm-hdr-bar">
       <span class="wm-title">旅人の地図 — 第1章・リトナ流域</span>
       <span class="wm-mode-pill" id="wm-mode-pill">隣接移動</span>
@@ -624,7 +601,7 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=meadow2';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v2';
 import { CharacterRoster } from './character-composer.js?v=cute2';
 import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=cute2';
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=v3litna';
@@ -994,31 +971,59 @@ function tryInteract() {
   }
 }
 
-// FF12-style Interactive Hybrid World Map (Astra WORLD_MAP_DESIGN_ASTRA.md + Muse wm_ch01_atlas_v1)
+// Continuous Blender 5.3.1 + _kit Pixel-Art Miniature World Map v2 (Astra WORLD_MAP_V2_ASTRA.md)
+const WM_W = 1440, WM_H = 810;
 const WORLD_NODES = [
-  { id: 'litna_town', name: 'リトナ宿場町', lv: 'Lv.1〜 / 拠点', desc: '三段の石積みと水車、桟橋のある旅の拠点。灯りを戻し依頼を受けられる。', x: 242, y: 426, w: 208, h: 152, img: './world_map/wm_litna_town.webp', lights: './world_map/wm_litna_lights.webp' },
-  { id: 'riverside_meadow', name: '川縁の草原', lv: 'Lv.1〜4', desc: '水車橋の東に広がる野花と浅瀬の草原。苔スライムや莢射ち虫が棲む。', x: 522, y: 392, w: 184, h: 126, img: './world_map/wm_riverside_meadow.webp' },
-  { id: 'mist_forest', name: '霧杉の森', lv: 'Lv.3〜7', desc: '深い霧と渓流の杉林。群れの霧狼と精鋭・白霧狼が潜む。', x: 794, y: 248, w: 200, h: 156, img: './world_map/wm_mist_forest.webp' },
-  { id: 'old_mine', name: '旧鉱山', lv: 'Lv.6〜10 / ボス', desc: '赤褐色の岩肌に開いた坑道と荷捌き場。奥にボス「鐘喰い」が待ち構える。', x: 1082, y: 336, w: 192, h: 152, img: './world_map/wm_old_mine.webp' },
-  { id: 'ch2_port', name: '対岸の河港', lv: '第2章・未開放', desc: '白壁と青緑の屋根が並ぶ対岸の河港。第2章で開放予定（セーブ継続可）。', x: 342, y: 186, w: 156, h: 112, img: './world_map/wm_ch2_port.webp', locked: true },
+  { id: 'litna_town', name: 'リトナ宿場町', lv: 'Lv.1〜 / 拠点', desc: '赤い屋根の宿屋と水車、桟橋のある旅の拠点。灯りを戻し依頼を受けられる。', x: 313, y: 504, w: 240, h: 160, lx: 313, ly: 598 },
+  { id: 'riverside_meadow', name: '川縁の草原', lv: 'Lv.1〜4', desc: '木橋と飛石の先に広がる野花の草原。苔スライムや莢射ち虫が棲む。', x: 630, y: 472, w: 240, h: 150, lx: 630, ly: 548 },
+  { id: 'mist_forest', name: '霧杉の森', lv: 'Lv.3〜7', desc: '深い杉林と白い滝の渓谷。群れの霧狼と精鋭・白霧狼が潜む。', x: 878, y: 280, w: 250, h: 175, lx: 878, ly: 396 },
+  { id: 'old_mine', name: '旧鉱山', lv: 'Lv.6〜10 / ボス', desc: '赤褐色の岩肌に開いた坑道と古い鐘楼。奥にボス「鐘喰い」が待ち構える。', x: 1173, y: 333, w: 250, h: 190, lx: 1173, ly: 452 },
+  { id: 'ch2_port', name: '対岸の河港', lv: '第2章・未開放', desc: '白壁と青緑の屋根、灯台が並ぶ対岸の河港。第2章で開放予定（セーブ継続可）。', x: 313, y: 258, w: 210, h: 145, lx: 313, ly: 344, locked: true },
 ];
 const WORLD_NODE_MAP = Object.fromEntries(WORLD_NODES.map(n => [n.id, n]));
 const WORLD_EDGES = [
-  { a: 'litna_town', b: 'riverside_meadow', kind: 'road', d: 'M 308 410 C 370 434 422 378 468 386' },
-  { a: 'riverside_meadow', b: 'mist_forest', kind: 'road', d: 'M 578 364 C 650 340 676 262 730 242' },
-  { a: 'mist_forest', b: 'old_mine', kind: 'road', d: 'M 862 240 C 938 214 958 320 1018 322' },
-  { a: 'litna_town', b: 'mist_forest', kind: 'ferry', d: 'M 278 336 C 282 152 548 134 734 174' },
-  { a: 'litna_town', b: 'ch2_port', kind: 'locked', d: 'M 218 344 C 194 276 262 224 316 188' },
+  { a: 'litna_town', b: 'riverside_meadow', kind: 'road', key: 'town_meadow', d: 'M 313 501 Q 470 495 630 472' },
+  { a: 'riverside_meadow', b: 'mist_forest', kind: 'road', key: 'meadow_forest', d: 'M 630 472 Q 770 390 878 280' },
+  { a: 'mist_forest', b: 'old_mine', kind: 'road', key: 'forest_mine', d: 'M 878 280 Q 1030 250 1173 333' },
+  { a: 'litna_town', b: 'mist_forest', kind: 'ferry', key: 'ferry', d: 'M 278 468 Q 520 350 830 290' },
+  { a: 'litna_town', b: 'ch2_port', kind: 'locked', d: '' },
 ];
+let wmMeta = null;
+let wmMetaPromise = null;
+async function ensureWorldMapMeta() {
+  if (wmMeta) return wmMeta;
+  if (!wmMetaPromise) {
+    wmMetaPromise = fetch('./world_map/v2/map.json').then(r => r.ok ? r.json() : null).then(d => {
+      if (d) {
+        wmMeta = d;
+        for (const n of WORLD_NODES) {
+          const a = d.areas?.[n.id];
+          if (a) { n.x = a.anchor[0]; n.y = a.anchor[1]; n.lx = a.label[0]; n.ly = a.label[1]; }
+        }
+        for (const ed of WORLD_EDGES) {
+          const pts = ed.key === 'ferry' ? d.ferry : d.roads?.[ed.key];
+          if (pts && pts.length > 1) {
+            ed.d = 'M ' + pts.map(p => `${p[0]} ${p[1]}`).join(' L ');
+          }
+        }
+      }
+      return wmMeta;
+    }).catch(() => null);
+  }
+  return wmMetaPromise;
+}
 let worldMapOpen = false;
 let worldMapFocusId = 'litna_town';
 let portalMustLeave = true;
 let portalCooldown = 0.8;
 const wmOverlay = document.getElementById('world-map');
 const wmStage = document.getElementById('wm-stage');
+const wmBaseImg = document.getElementById('wm-base-img');
+const wmLiveCanvas = document.getElementById('wm-live-canvas');
+const wmLiveCtx = wmLiveCanvas?.getContext('2d');
+if (wmLiveCtx) wmLiveCtx.imageSmoothingEnabled = false;
 const wmSvg = document.getElementById('wm-svg');
 const wmLandmarks = document.getElementById('wm-landmarks');
-const wmFerryBoat = document.getElementById('wm-ferry-boat');
 const wmBtn = document.getElementById('btn-map');
 
 function normalizeMapAreaId(id) {
@@ -1052,30 +1057,87 @@ function getRouteHint(curId, targetId) {
   const via = (i < j ? order.slice(i + 1, j) : order.slice(j + 1, i)).map(id => WORLD_NODE_MAP[id]?.name || id);
   return `${via.join('、')}を経由して向かえます。`;
 }
-let wmFerryRaf = 0, wmFerryStart = 0;
-function stopFerryAnim() { if (wmFerryRaf) { cancelAnimationFrame(wmFerryRaf); wmFerryRaf = 0; } }
-function startFerryAnim() {
-  stopFerryAnim();
-  if (!wmFerryBoat || !isFerryUnlocked() || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    if (wmFerryBoat) wmFerryBoat.style.display = 'none';
-    return;
-  }
-  const pathEl = wmSvg.querySelector('#wm-ferry-path');
-  if (!pathEl || typeof pathEl.getTotalLength !== 'function') return;
-  const len = pathEl.getTotalLength();
-  wmFerryBoat.style.display = 'block';
-  wmFerryStart = performance.now();
-  const loop = (now) => {
-    if (!worldMapOpen) { wmFerryRaf = 0; return; }
-    const cycle = ((now - wmFerryStart) / 18000) % 2;
-    const u = cycle <= 1 ? cycle : 2 - cycle;
-    const pt = pathEl.getPointAtLength(u * len);
-    const bob = Math.sin(now / 360) * 1.6;
-    wmFerryBoat.style.left = `${(pt.x / 1280) * 100}%`;
-    wmFerryBoat.style.top = `${((pt.y + bob) / 720) * 100}%`;
-    wmFerryRaf = requestAnimationFrame(loop);
+let wmLiveRaf = 0, wmLiveStart = 0;
+function stopWorldMapLive() { if (wmLiveRaf) { cancelAnimationFrame(wmLiveRaf); wmLiveRaf = 0; } }
+function startWorldMapLive() {
+  stopWorldMapLive();
+  if (!wmLiveCtx) return;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  wmLiveStart = performance.now();
+  const drawFrame = (now) => {
+    if (!worldMapOpen) { wmLiveRaf = 0; return; }
+    const t = reduced ? 0 : (now - wmLiveStart) / 1000;
+    const mood = S.mood || 'morning';
+    const ctx = wmLiveCtx;
+    ctx.clearRect(0, 0, WM_W, WM_H);
+    const fx = wmMeta?.fx || {
+      wheel: [298, 492], chimney: [315, 422], waterfall: [894, 218],
+      lighthouse: [275, 198], mine_lantern: [1062, 270], pier_lantern: [262, 514],
+    };
+    const px = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+
+    // 1. Waterfall sparkling white spray at Mist Forest
+    for (let i = 0; i < 6; i++) {
+      const p = (t * 1.4 + i / 6) % 1;
+      px(fx.waterfall[0] - 8 + ((i * 7) % 16), fx.waterfall[1] - 10 + p * 34, 3, 4, p < 0.7 ? 'rgba(232,250,252,0.85)' : 'rgba(182,235,240,0.55)');
+    }
+    // 2. Litna Inn chimney drifting pixel smoke puffs
+    for (let i = 0; i < 4; i++) {
+      const p = (t * 0.25 + i / 4) % 1;
+      const sx = fx.chimney[0] + p * 22 + Math.sin(t * 1.3 + i) * 3;
+      const sy = fx.chimney[1] - p * 34;
+      const sz = Math.round(4 + p * 6);
+      px(sx, sy, sz, sz, `rgba(244,240,232,${(1 - p) * 0.45})`);
+    }
+    // 3. Soft warm lantern & lighthouse halos (sunset / night + pierLit!)
+    const drawHalo = (pt, r, rgb, a) => {
+      const cx = Math.round(pt[0]), cy = Math.round(pt[1]);
+      px(cx - r, cy - r, r * 2, r * 2, `rgba(${rgb},${a * 0.22})`);
+      px(cx - Math.round(r * 0.55), cy - Math.round(r * 0.55), Math.round(r * 1.1), Math.round(r * 1.1), `rgba(${rgb},${a * 0.48})`);
+      px(cx - 2, cy - 2, 4, 4, `rgba(255,248,214,${Math.min(1, a * 1.25)})`);
+    };
+    const pulse = 0.85 + 0.15 * Math.sin(t * 3.1);
+    if (mood === 'night' || mood === 'sunset') {
+      const mScale = mood === 'night' ? 1.0 : 0.6;
+      drawHalo(fx.mine_lantern, 10, '255,174,72', 0.82 * mScale * pulse);
+      const lhPulse = 0.55 + 0.45 * Math.max(0, Math.sin(t * 2.1));
+      drawHalo(fx.lighthouse, 12, '255,232,154', 0.9 * mScale * lhPulse);
+      // Tiny glowing fireflies over Mist Forest & Meadow
+      const ffCount = mood === 'night' ? 10 : 5;
+      for (let i = 0; i < ffCount; i++) {
+        const bx = 560 + ((i * 97) % 410);
+        const by = 240 + ((i * 61) % 270);
+        const fx_ = bx + Math.sin(t * 0.9 + i * 1.7) * 14;
+        const fy_ = by + Math.cos(t * 1.1 + i * 2.3) * 9;
+        const fa = 0.35 + 0.65 * Math.max(0, Math.sin(t * 2.4 + i * 1.9));
+        px(fx_, fy_, 3, 3, `rgba(218,255,148,${fa.toFixed(2)})`);
+      }
+    }
+    if (isFerryUnlocked()) drawHalo(fx.pier_lantern, 9, '255,212,110', (mood === 'morning' ? 0.55 : 0.95) * pulse);
+
+    // 4. Pixel-art Ferry Boat sailing smoothly along exact river route ONLY when pierLit === true!
+    const ferryPts = wmMeta?.ferry;
+    if (ferryPts && ferryPts.length > 1) {
+      let pt = ferryPts[0], moving = false;
+      if (isFerryUnlocked() && !reduced) {
+        moving = true;
+        const cyc = (t / 28) % 2;
+        const u = cyc <= 1 ? cyc : 2 - cyc;
+        const fidx = u * (ferryPts.length - 1);
+        const i0 = Math.floor(fidx), i1 = Math.min(ferryPts.length - 1, i0 + 1);
+        const fr = fidx - i0;
+        pt = [ferryPts[i0][0] + (ferryPts[i1][0] - ferryPts[i0][0]) * fr, ferryPts[i0][1] + (ferryPts[i1][1] - ferryPts[i0][1]) * fr];
+      }
+      const bx = Math.round(pt[0]), by = Math.round(pt[1] + Math.sin(t * 2.4) * 1.2);
+      if (moving) px(bx - 12, by + 3, 6, 2, 'rgba(232,250,252,0.75)');
+      px(bx - 7, by - 1, 14, 5, '#5b3a24');
+      px(bx - 5, by - 4, 10, 4, '#2d8286');
+      px(bx - 2, by - 8, 2, 5, '#efe2c4');
+      px(bx, by - 8, 5, 4, '#fff4dc');
+    }
+    if (!reduced) wmLiveRaf = requestAnimationFrame(drawFrame);
   };
-  wmFerryRaf = requestAnimationFrame(loop);
+  drawFrame(wmLiveStart);
 }
 function syncWorldMapInfo() {
   const curId = normalizeMapAreaId(combat?.areaId || 'litna_town');
@@ -1110,10 +1172,14 @@ function renderWorldMap() {
   const curId = normalizeMapAreaId(combat?.areaId || 'litna_town');
   const adj = getAdjacentAreaIds(curId);
   const ferryOn = isFerryUnlocked();
-  const townLit = Boolean(combat?.p1?.innLit || combat?.p1?.pierLit);
-  if (wmStage) wmStage.setAttribute('data-mood', S.mood || 'morning');
+  const mood = ['morning', 'sunset', 'night'].includes(S.mood) ? S.mood : 'morning';
+  if (wmStage) wmStage.setAttribute('data-mood', mood);
+  if (wmBaseImg) {
+    const want = `./world_map/v2/${mood}.webp`;
+    if (wmBaseImg.getAttribute('src') !== want) wmBaseImg.setAttribute('src', want);
+  }
 
-  // Dynamic SVG route curves (Layer 20/50)
+  // Highlight ONLY adjacent travelable routes on top of the 3D Blender roads/river!
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, attrs = {}) => {
     const x = document.createElementNS(NS, tag);
@@ -1123,59 +1189,77 @@ function renderWorldMap() {
   };
   wmSvg.innerHTML = '';
   for (const ed of WORLD_EDGES) {
+    if (!ed.d || ed.kind === 'locked') continue;
     const touchesCur = (ed.a === curId || ed.b === curId);
     const other = ed.a === curId ? ed.b : ed.a;
-    if (ed.kind === 'locked') {
-      el('path', { d: ed.d, class: 'wm-edge-locked' });
-      continue;
-    }
     if (ed.kind === 'ferry') {
-      el('path', { id: 'wm-ferry-path', d: ed.d, class: (ferryOn && touchesCur) ? 'wm-edge-ferry active' : 'wm-edge-ferry' });
+      if (ferryOn && touchesCur) el('path', { d: ed.d, class: 'wm-edge-ferry-active' });
       continue;
     }
-    el('path', { d: ed.d, class: 'wm-edge-road' });
-    el('path', { d: ed.d, class: (touchesCur && adj.includes(other)) ? 'wm-edge-active' : 'wm-edge-road-in' });
+    if (touchesCur && adj.includes(other)) {
+      el('path', { d: ed.d, class: 'wm-edge-active-glow' });
+      el('path', { d: ed.d, class: 'wm-edge-active' });
+    }
   }
 
-  // Transparent miniature landmark vignettes + crisp HTML labels (Layer 30/70)
+  // Invisible hit areas directly over the 3D landmarks + crisp HTML parchment nameplate pills!
   wmLandmarks.innerHTML = '';
   for (const n of WORLD_NODES) {
     const isCur = n.id === curId;
     const isAdj = adj.includes(n.id);
     const isFoc = n.id === worldMapFocusId;
+    const selectNode = (e) => {
+      e.stopPropagation();
+      worldMapFocusId = n.id;
+      if (isAdj && !n.locked) travelWorldMap(n.id);
+      else { syncWorldMapFocusStyles(); if (n.locked) combat?.notify('第2章「対岸の河港」は未開放です', 2.2); else if (!isCur) combat?.notify('隣接するエリアのみ移動できます', 2.0); }
+    };
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = ['wm-lm', isCur ? 'is-current' : (n.locked ? 'is-locked' : (isAdj ? 'is-adjacent' : 'is-far')), isFoc ? 'is-focused' : ''].filter(Boolean).join(' ');
     btn.setAttribute('data-node-id', n.id);
     btn.setAttribute('aria-label', `${n.name} ${n.lv}`);
-    btn.style.left = `${(n.x / 1280) * 100}%`;
-    btn.style.top = `${(n.y / 720) * 100}%`;
-    btn.style.width = `${(n.w / 1280) * 100}%`;
-    btn.style.height = `${(n.h / 720) * 100}%`;
+    btn.style.left = `${(n.x / WM_W) * 100}%`;
+    btn.style.top = `${(n.y / WM_H) * 100}%`;
+    btn.style.width = `${(n.w / WM_W) * 100}%`;
+    btn.style.height = `${(n.h / WM_H) * 100}%`;
+    btn.innerHTML = '<span class="wm-lm-hit"></span>';
+    btn.addEventListener('pointerenter', () => { worldMapFocusId = n.id; syncWorldMapFocusStyles(); });
+    btn.addEventListener('click', selectNode);
+    wmLandmarks.appendChild(btn);
+
+    if (isCur) {
+      const pin = document.createElement('span');
+      pin.className = 'wm-pin-dot';
+      pin.style.left = `${(n.x / WM_W) * 100}%`;
+      pin.style.top = `${((n.y - 24) / WM_H) * 100}%`;
+      wmLandmarks.appendChild(pin);
+    }
+
     const metaTxt = isCur ? '現在地' : (n.locked ? '第2章' : (isAdj ? '移動可' : n.lv));
     const metaCls = isCur ? 'cur' : (isAdj ? 'adj' : '');
     const badge = isCur ? '<span class="wm-badge cur">★</span>' : (n.locked ? '<span class="wm-badge lock">🔒</span>' : (n.id === 'riverside_meadow' && curId === 'litna_town' && !combat?.p1?.markerCleared ? '<span class="wm-badge obj">!</span>' : ''));
-    btn.innerHTML =
-      `<span class="wm-lm-ring"></span>` +
-      `<img class="wm-lm-img" src="${n.img}" alt="" draggable="false" />` +
-      (n.lights ? `<img class="wm-lm-lights ${townLit ? 'lit' : ''}" src="${n.lights}" alt="" draggable="false" />` : '') +
-      `<span class="wm-label-pill"><div class="wm-label-name">${badge}${n.name}</div><div class="wm-label-meta ${metaCls}">${metaTxt}</div></span>`;
-    btn.addEventListener('pointerenter', () => { worldMapFocusId = n.id; syncWorldMapFocusStyles(); });
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      worldMapFocusId = n.id;
-      if (isAdj && !n.locked) travelWorldMap(n.id);
-      else { syncWorldMapFocusStyles(); if (n.locked) combat?.notify('第2章「対岸の河港」は未開放です', 2.2); else if (!isCur) combat?.notify('隣接するエリアのみ移動できます', 2.0); }
-    });
-    wmLandmarks.appendChild(btn);
+    const lbl = document.createElement('button');
+    lbl.type = 'button';
+    lbl.className = ['wm-label-pill', isCur ? 'is-current' : '', isFoc ? 'is-focused' : ''].filter(Boolean).join(' ');
+    lbl.setAttribute('data-label-id', n.id);
+    lbl.style.left = `${(n.lx / WM_W) * 100}%`;
+    lbl.style.top = `${(n.ly / WM_H) * 100}%`;
+    lbl.innerHTML = `<div class="wm-label-name">${badge}${n.name}</div><div class="wm-label-meta ${metaCls}">${metaTxt}</div>`;
+    lbl.addEventListener('pointerenter', () => { worldMapFocusId = n.id; syncWorldMapFocusStyles(); });
+    lbl.addEventListener('click', selectNode);
+    wmLandmarks.appendChild(lbl);
   }
   syncWorldMapInfo();
-  startFerryAnim();
+  startWorldMapLive();
 }
 function syncWorldMapFocusStyles() {
   if (!wmLandmarks) return;
   wmLandmarks.querySelectorAll('.wm-lm').forEach(node => {
     node.classList.toggle('is-focused', node.getAttribute('data-node-id') === worldMapFocusId);
+  });
+  wmLandmarks.querySelectorAll('.wm-label-pill').forEach(node => {
+    node.classList.toggle('is-focused', node.getAttribute('data-label-id') === worldMapFocusId);
   });
   syncWorldMapInfo();
 }
@@ -1195,11 +1279,12 @@ function openWorldMap() {
   wmOverlay.classList.add('open');
   wmBtn?.setAttribute('aria-expanded', 'true');
   renderWorldMap();
+  ensureWorldMapMeta().then(() => { if (worldMapOpen) renderWorldMap(); });
 }
 function closeWorldMap() {
   if (!worldMapOpen) return;
   worldMapOpen = false;
-  stopFerryAnim();
+  stopWorldMapLive();
   wmOverlay.classList.remove('open');
   wmBtn?.setAttribute('aria-expanded', 'false');
   portalMustLeave = true;
