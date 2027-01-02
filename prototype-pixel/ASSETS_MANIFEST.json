@@ -100,6 +100,14 @@
       "submissionAllowed": true
     },
     {
+      "assetId": "markers_and_chest_v1",
+      "paths": ["assets/ui/markers_v1/chest_closed.png", "assets/ui/markers_v1/chest_open.png", "assets/ui/markers_v1/mk_main_quest.png", "assets/ui/markers_v1/mk_sub_quest.png", "assets/ui/markers_v1/mk_turn_in.png", "assets/ui/markers_v1/mk_shop.png", "assets/ui/markers_v1/mk_smith.png", "assets/ui/markers_v1/mk_guild.png", "assets/ui/markers_v1/mk_ferry.png"],
+      "generator": "Muse (mossvale_markers_and_chest_v1.zip, Drive 1meM32lc6EPAg28QwBKQULeqWZUDj5KZH, ZIP SHA256 cdec832671d47631a4ad35fcf5f9fd915b1cb5d0c308ed572133ed624fff9cdb; 9 original 64x64 RGBA Cozy Atlas sprites)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
       "assetId": "portraits_v1",
       "paths": ["portraits/portrait_towa.png", "portraits/portrait_garo.png", "portraits/portrait_nii.png", "portraits/portrait_isa.png", "portraits/portrait_oru.png", "portraits/portrait_sena.png", "portraits/portrait_hero.png"],
       "generator": "Muse (mossvale_portraits_v1.zip, Drive 1NnJ4_5DZ6N5NQNXAsg9h8Tzutu9d0QoR, ZIP SHA256 031f70110f49b614a162195980ebd73bb50b5c546ae49a8a70237bacc504f31e; 7 original 512x512 RGBA transparent bust-up portraits)",

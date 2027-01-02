@@ -255,8 +255,16 @@ for b_side in (4.35, 7.65):
         st.box(px_ - 0.08, py_ - 0.08, zz - 0.85, px_ + 0.08, py_ + 0.08, zz + 0.72, P['bark'])
 st.done()
 
-# 4. Warm Organic Stepping-Stone Dirt Trails (like riverside_meadow_v2!)
-def scatter_trail(b, curve, z_fn, step=0.68, seed=7):
+# 4. Warm Organic Stepping-Stone Dirt Trails — STRICT global overlap rejection (ZERO coplanar black blotches!)
+placed_dirt = []
+placed_stones = []
+def _can_place(lst, x, y, r, pad=0.06):
+    for ox, oy, or_ in lst:
+        if math.hypot(x - ox, y - oy) < r + or_ + pad:
+            return False
+    return True
+
+def scatter_trail(b, curve, z_fn, step=0.78, seed=7):
     rs_ = np.random.RandomState(seed)
     for i, pt in enumerate(pn.resample(curve, step)):
         px_, py_ = pt[0], pt[1]
@@ -265,14 +273,33 @@ def scatter_trail(b, curve, z_fn, step=0.68, seed=7):
             continue
         if 31.2 < aa < 36.8 and -9.0 < bb < 0.8:
             continue
-        z_ = z_fn(aa, bb) + 0.025
+        z_ = z_fn(aa, bb)
+        # Non-overlapping flat warm soil patches (z + 0.015)
         if i % 2 == 0:
-            b.cyl(px_ + rs_.uniform(-0.18, 0.18), py_ + rs_.uniform(-0.18, 0.18), z_ - 0.04, z_ + 0.015, float(rs_.uniform(0.32, 0.56)), P['dirt'], n=7)
-        if rs_.rand() < 0.78:
+            dx_ = px_ + float(rs_.uniform(-0.18, 0.18))
+            dy_ = py_ + float(rs_.uniform(-0.18, 0.18))
+            rd_ = float(rs_.uniform(0.30, 0.48))
+            if _can_place(placed_dirt, dx_, dy_, rd_, pad=0.08):
+                placed_dirt.append((dx_, dy_, rd_))
+                b.cyl(dx_, dy_, z_ - 0.02, z_ + 0.016, rd_, P['dirt'], n=8)
+        # Non-overlapping flat natural stepping stones cleanly above soil (z + 0.055)
+        if rs_.rand() < 0.85:
             for _ in range(int(rs_.randint(1, 3))):
-                b.cyl(px_ + rs_.uniform(-0.55, 0.55), py_ + rs_.uniform(-0.55, 0.55), z_ - 0.02, z_ + 0.04, float(rs_.uniform(0.18, 0.34)), P['stone_stp'], n=6)
+                for _try in range(6):
+                    sx_ = px_ + float(rs_.uniform(-0.58, 0.58))
+                    sy_ = py_ + float(rs_.uniform(-0.58, 0.58))
+                    rs_r = float(rs_.uniform(0.16, 0.30))
+                    if _can_place(placed_stones, sx_, sy_, rs_r, pad=0.09):
+                        placed_stones.append((sx_, sy_, rs_r))
+                        b.cyl(sx_, sy_, z_ - 0.01, z_ + 0.055, rs_r, P['stone_stp'], n=7)
+                        break
 
 tr = MB('ForestTrails', 'Ground')
+# Single curated fork hub stones BEFORE branch scatters so paths meet cleanly without overlap
+for fa, fb, fr in [(-17.0, 7.0, 0.34), (-16.1, 6.2, 0.24), (-18.0, 7.6, 0.26), (-17.2, 8.2, 0.22), (-15.8, 7.5, 0.22)]:
+    fx_, fy_ = XY(fa, fb)
+    placed_stones.append((fx_, fy_, fr))
+    tr.cyl(fx_, fy_, FOREST_FLOOR - 0.01, FOREST_FLOOR + 0.055, fr, P['stone_stp'], n=7)
 scatter_trail(tr, pn.catmull(ROAD_WEST, n=12), lambda a, b: FOREST_FLOOR, seed=11)
 scatter_trail(tr, pn.catmull(ROAD_NORTH, n=12), lambda a, b: HIGH_CEDAR if b < -4.0 else FOREST_FLOOR, seed=19)
 scatter_trail(tr, pn.catmull(ROAD_MAIN, n=14), lambda a, b: CEDAR_LEDGE if a > -3.0 else FOREST_FLOOR, seed=23)
@@ -320,11 +347,7 @@ for k in range(8):
     lm.cyl(fx_ + math.cos(ang) * 0.58, fy_ + math.sin(ang) * 0.58, fz_, fz_ + 0.24, 0.16, P['ashlar_dk'], n=6)
 lm.cyl(fx_, fy_, fz_ + 0.06, fz_ + 0.44, 0.26, P['fire_glow'], n=7)
 
-# Z3 Hidden Treasure Chest overlooking the twin-tier waterfall
-tx_, ty_, tz_ = CHEST_POS
-lm.box(tx_ - 0.54, ty_ - 0.36, tz_, tx_ + 0.54, ty_ + 0.36, tz_ + 0.54, P['chest_wd'])
-lm.box(tx_ - 0.58, ty_ - 0.40, tz_ + 0.50, tx_ + 0.58, ty_ + 0.40, tz_ + 0.74, P['chest_wd'])
-lm.box(tx_ - 0.12, ty_ - 0.43, tz_ + 0.36, tx_ + 0.12, ty_ - 0.35, tz_ + 0.58, P['gold'])
+# Z3 Hidden Treasure Chest is rendered dynamically at runtime (animated closed/open sprite + loot!) — NOT baked as a box!
 
 # Z4 Tapered Fallen Mossy Hollow Log (tilted 18°, jagged bark rings, dark interior, broken branches & roots!)
 lx_, ly_, lz_ = HOLLOW_LOG
