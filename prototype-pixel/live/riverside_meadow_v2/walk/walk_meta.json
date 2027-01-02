@@ -1,0 +1,208 @@
+{
+ "version": "1.0",
+ "id": "riverside_meadow_v2",
+ "name": "Riverside Meadow",
+ "width": 1440,
+ "height": 810,
+ "orthoPxPerM": 32.0,
+ "master": "../still_morning.webp",
+ "spawn": {
+  "x": -14.0,
+  "y": 1.0,
+  "z": 0.04,
+  "u": 414.53,
+  "v": 239.9,
+  "floor": 0,
+  "dirIdx": 3
+ },
+ "camera": {
+  "type": "ORTHO_2_1_ISOMETRIC",
+  "unit_m_per_px": 0.03125,
+  "ortho_px_per_m": 32.0,
+  "target": [
+   0.0,
+   0.5,
+   0.0
+  ],
+  "cam_pos": [
+   33.6805,
+   -33.1805,
+   27.5
+  ],
+  "sx": [
+   0.7071067811865476,
+   0.7071067811865476,
+   0.0
+  ],
+  "up": [
+   -0.3535533905932738,
+   0.3535533905932738,
+   0.8660254037844386
+  ],
+  "actorDBias": 0.14
+ },
+ "nav": {
+  "file": "nav.bin",
+  "compression": "zlib",
+  "dtype": "uint16_le",
+  "layout": "planar_layers_y_x",
+  "gw": 431,
+  "gh": 300,
+  "layers": 1,
+  "cellM": 0.1,
+  "xMin": -23.0,
+  "yMin": -15.0,
+  "blockedValue": 0,
+  "zOffsetM": 40.0,
+  "zScale": 100.0,
+  "maxStepDeltaM": 0.36
+ },
+ "depth": {
+  "file": "depth.bin",
+  "compression": "zlib",
+  "width": 1440,
+  "height": 810,
+  "layout": "planar_uint16le_depth_then_uint8_type",
+  "depthByteOffset": 0,
+  "typeByteOffset": 2332800,
+  "depthOffset": 64.0,
+  "depthScale": 100.0
+ },
+ "sitAnchors": [
+  {
+   "near": -11.63,
+   "id": "bench_1",
+   "label": "Bench",
+   "kind": "bench",
+   "x": -12.49,
+   "y": 5.52,
+   "z": 0.0,
+   "seat_z": 0.47,
+   "u": 550.77,
+   "v": 206.89,
+   "cushion_u": 550.77,
+   "cushion_v": 193.86,
+   "floor": 0,
+   "look": 0,
+   "dirIdx": 1,
+   "approach_x": -12.5,
+   "approach_y": 4.8,
+   "approach_u": 534.46,
+   "approach_v": 214.91
+  },
+  {
+   "near": -13.09,
+   "id": "bench_2",
+   "label": "Bench",
+   "kind": "bench",
+   "x": -12.49,
+   "y": 6.36,
+   "z": 0.0,
+   "seat_z": 0.47,
+   "u": 569.78,
+   "v": 197.38,
+   "cushion_u": 569.78,
+   "cushion_v": 184.36,
+   "floor": 0,
+   "look": 0,
+   "dirIdx": 1,
+   "approach_x": -13.2,
+   "approach_y": 5.5,
+   "approach_u": 534.46,
+   "approach_v": 199.07
+  },
+  {
+   "near": -2.55,
+   "id": "bench_3",
+   "label": "Bench",
+   "kind": "bench",
+   "x": 7.68,
+   "y": 12.23,
+   "z": 1.0,
+   "seat_z": 1.47,
+   "u": 1159.24,
+   "v": 331.38,
+   "cushion_u": 1159.24,
+   "cushion_v": 318.35,
+   "floor": 0,
+   "look": 270,
+   "dirIdx": 7,
+   "approach_x": 8.0,
+   "approach_y": 11.7,
+   "approach_u": 1154.45,
+   "approach_v": 341.05
+  },
+  {
+   "near": -1.61,
+   "id": "bench_4",
+   "label": "Bench",
+   "kind": "bench",
+   "x": 8.52,
+   "y": 12.23,
+   "z": 1.0,
+   "seat_z": 1.47,
+   "u": 1178.25,
+   "v": 340.88,
+   "cushion_u": 1178.25,
+   "cushion_v": 327.85,
+   "floor": 0,
+   "look": 270,
+   "dirIdx": 7,
+   "approach_x": 8.5,
+   "approach_y": 11.6,
+   "approach_u": 1163.5,
+   "approach_v": 347.84
+  }
+ ],
+ "interacts": [],
+ "places": {
+  "pocket_a": [
+   -8.75,
+   1.0,
+   0.0
+  ],
+  "pocket_b": [
+   -0.5,
+   -1.5,
+   0.0
+  ],
+  "ford": [
+   -0.25,
+   -9.8,
+   -0.84
+  ],
+  "ridge_stairs": [
+   7.0,
+   2.5,
+   1.0
+  ],
+  "pocket_c": [
+   9.5,
+   7.0,
+   1.0
+  ],
+  "portal_west": [
+   -19.4,
+   1.0,
+   0.21
+  ],
+  "portal_east": [
+   18.0,
+   8.5,
+   1.0
+  ]
+ },
+ "links": [],
+ "light": {
+  "file": "light.bin",
+  "compression": "zlib",
+  "cell": 16,
+  "w": 90,
+  "h": 51,
+  "moods": [
+   "morning",
+   "sunset",
+   "night"
+  ]
+ }
+}
