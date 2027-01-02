@@ -60,6 +60,14 @@
       "submissionAllowed": false
     },
     {
+      "assetId": "wm_ch01_atlas_v1",
+      "paths": ["world_map/*.webp"],
+      "generator": "Muse (wm_ch01_atlas_v1.zip, Drive 1W20yJUR4MfhjsiNBFyTdeonXZWQFW7lb, ZIP SHA256 7ea5fc428ffa6986cccc2dcd5580609bad673255419f6ee16d56636efee22e16; designed against WORLD_MAP_DESIGN_ASTRA.md, WebP-optimized 0.75MB total)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
       "assetId": "fox_ice_swordsman",
       "paths": ["chars/fox_*.png"],
       "generator": "Muse (mossvale_fox_hero_v1.zip / mossvale_fox_motion_pack_v2.zip)",
