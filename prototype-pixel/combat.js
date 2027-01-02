@@ -267,7 +267,13 @@ export class PixelCombat {
   }
 
   async loadSprites() {
-    const names = ["slime_idle", "slime_tele", "shooter_idle", "shooter_tele", "shield_closed", "shield_open", "boss_idle", "boss_stomp", "boss_sweep"];
+    const names = [
+      "slime_idle", "slime_tele", "shooter_idle", "shooter_tele", "shield_closed", "shield_open",
+      "boss_idle", "boss_stomp", "boss_sweep",
+      "enemy_mist_wolf_idle", "enemy_mist_wolf_tele",
+      "enemy_white_wolf_idle", "enemy_white_wolf_tele",
+      "enemy_honey_bee_idle", "enemy_honey_bee_tele",
+    ];
     await Promise.all(names.map(async (n) => {
       try {
         const r = await fetch(`./enemies/${n}.png`);
@@ -2651,11 +2657,22 @@ export class PixelCombat {
           }
         }
         const hop = Math.sin(this.t * (e.boss ? 2.4 : 3.4) + e.phase) > 0.55 ? -1 : 0;
-        const sprKey = e.kind === "boss"
+        let sprKey = e.kind === "boss"
           ? (e.telegraph > 0 ? (e.teleKind === "cone" ? "boss_sweep" : "boss_stomp") : "boss_idle")
           : e.kind === "shooter" ? (e.telegraph > 0 ? "shooter_tele" : "shooter_idle")
             : e.kind === "shield" ? ((e.vulnT > 0 || e.telegraph > 0) ? "shield_open" : "shield_closed")
               : (e.telegraph > 0 ? "slime_tele" : "slime_idle");
+        // Prefer dedicated Mist Forest enemy pixel art when loaded!
+        if (e.elite === "white_wolf") {
+          const wk = e.telegraph > 0 ? "enemy_white_wolf_tele" : "enemy_white_wolf_idle";
+          if (this.sprites[wk]) sprKey = wk;
+        } else if (e.name === "霧狼") {
+          const wk = e.telegraph > 0 ? "enemy_mist_wolf_tele" : "enemy_mist_wolf_idle";
+          if (this.sprites[wk]) sprKey = wk;
+        } else if (e.name === "蜜羽") {
+          const bk = e.telegraph > 0 ? "enemy_honey_bee_tele" : "enemy_honey_bee_idle";
+          if (this.sprites[bk]) sprKey = bk;
+        }
         const bmp = this.sprites[sprKey];
         if (bmp) {
           const sz = e.boss ? 64 : 48, fy = e.boss ? 58 : 42;
