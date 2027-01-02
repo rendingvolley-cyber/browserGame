@@ -180,21 +180,23 @@ export function buildNpcDialog(npcId, p1, combat) {
   const hasAnyCopper = p1.ringCopper > 0 || p1.reclaimedCopper > 0;
 
   if (npcId === "towa") {
+    if (!p1.named) {
+      return {
+        speaker: "トワ（宿主）",
+        lines: [
+          p1.innLit
+            ? "あっ、灯りはありがとう！ そういえば名前をまだ宿帳に書いてなかったね。"
+            : "ずぶ濡れだね。ほら、これ巻いときな。……あんたを捜しに出て、火を濡らしちまった。",
+          "宿帳、ここに名前を書きな。保証人の欄は私が書いとくよ。所持金 0G、仕事なし……まずはここからだね。",
+        ],
+        line: "宿帳、ここに名前。保証人の欄は私が書くよ。",
+        choices: [
+          { id: "open_ledger", label: "宿帳に名前を書く（身元保証: トワ）", preview: "記名するとギルド登録へ進めます（空欄なら「旅人」）" },
+          { id: "close", label: "少し息を整える" },
+        ],
+      };
+    }
     if (!p1.innLit) {
-      if (!p1.named) {
-        return {
-          speaker: "トワ（宿主）",
-          lines: [
-            "ずぶ濡れだね。ほら、これ巻いときな。……あんたを捜しに出て、火を濡らしちまった。",
-            "宿帳、ここに名前を書きな。保証人の欄は私が書いとくよ。所持金 0G、仕事なし……ま、まずは温かい椀からだね。",
-          ],
-          line: "ずぶ濡れだね。ほら、これ巻いときな。宿帳、ここに名前。下は私が書くよ。",
-          choices: [
-            { id: "open_ledger", label: "宿帳に名前を書く", preview: "身元保証: トワ / 所持金: 0G / 仕事: なし" },
-            { id: "close", label: "少し息を整える" },
-          ],
-        };
-      }
       return {
         speaker: "トワ（宿主）",
         lines: [
@@ -260,10 +262,13 @@ export function buildNpcDialog(npcId, p1, combat) {
           speaker: "イサ（ギルド書記）",
           lines: [
             "保証人の欄が空いています。",
-            "先に宿でトワさんに宿帳を書いてもらってください。",
+            "宿でトワさんに宿帳を書いてもらうか、この場で控えに記名することもできます。",
           ],
-          line: "保証人の欄が空いています。宿でトワさんに。",
-          choices: [{ id: "close", label: "宿へ戻る" }],
+          line: "保証人の欄が空いています。宿でトワさんに、またはこの場で記名できます。",
+          choices: [
+            { id: "open_ledger", label: "この場で宿帳に記名する（トワ保証）", preview: "記名後にそのままFランク登録へ進めます" },
+            { id: "close", label: "宿へ戻る" },
+          ],
         };
       }
       if (!p1.innLit) {
