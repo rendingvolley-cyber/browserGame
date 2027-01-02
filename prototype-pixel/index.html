@@ -721,10 +721,10 @@
 <div class="keys" id="keys"></div>
 
 <script type="module">
-import { Scene, LAMPS } from './_kit/page/scene.js?v=bg1';
+import { Scene, LAMPS } from './_kit/page/scene.js?v=bg2';
 import { Walker } from './_kit/page/walk.js?v=v3';
 import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v19';
-import { CharacterRoster } from './character-composer.js?v=ch1v16';
+import { CharacterRoster } from './character-composer.js?v=ch1v17';
 import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v18';
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=v3litna';
 import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=v3litna';
@@ -2149,19 +2149,7 @@ function zoom() {
   return Math.max(1, Math.min(3, minZ));
 }
 function hasNearbyInteract() {
-  if (!combat || !walker) return false;
-  if (isTownArea(combat.areaId)) {
-    for (const pr of P1_PROPS) {
-      if ((pr.id === 'wick' || pr.id === 'spare_wick') && combat.p1.innLit) continue;
-      if (pr.id === 'drift_crate' && combat.p1.settledIds['shallow_crate']) continue;
-      if (Math.hypot(walker.p[0] - pr.pos[0], walker.p[1] - pr.pos[1]) < 1.85 && Math.abs(walker.p[2] - pr.pos[2]) < 0.75) return true;
-    }
-  }
-  if ((isTownArea(combat.areaId) || combat.areaId === 'heron_mill') && roster?.nearNpc(walker.p, 2.65)) return true;
-  const pe = combat.area.portalEast, pw = combat.area.portalWest;
-  if (pe && Math.hypot(walker.p[0] - pe[0], walker.p[1] - pe[1]) < 2.2) return true;
-  if (pw && Math.hypot(walker.p[0] - pw[0], walker.p[1] - pw[1]) < 2.2) return true;
-  return false;
+  return Boolean(getNearestInteractTarget());
 }
 function pollPad() {
   const gp = Array.from(navigator.getGamepads?.() || []).find(Boolean);

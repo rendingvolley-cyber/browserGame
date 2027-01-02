@@ -70,7 +70,28 @@
  },
  "sitAnchors": [
   {
+   "near": -6.15,
    "id": "chair_1",
+   "label": "Chair",
+   "kind": "chair",
+   "x": -11.5,
+   "y": -1.62,
+   "z": 0.0,
+   "seat_z": 0.45,
+   "u": 411.72,
+   "v": 298.85,
+   "cushion_u": 411.72,
+   "cushion_v": 286.38,
+   "floor": 0,
+   "look": 0,
+   "dirIdx": 1,
+   "approach_x": -12.0,
+   "approach_y": -1.1,
+   "approach_u": 412.27,
+   "approach_v": 287.31
+  },
+  {
+   "id": "chair_2",
    "label": "Chair",
    "kind": "chair",
    "x": -10.06,
@@ -152,7 +173,6 @@
    "approach_v": 590.58
   },
   {
-   "near": 10.23,
    "id": "bench_4",
    "label": "Bench",
    "kind": "bench",

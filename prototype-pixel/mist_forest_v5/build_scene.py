@@ -57,9 +57,16 @@ P['step_lt']   = flat('mf5_step_lt', '#c4c2b0', vary=.08)
 P['shingle']   = rooftile('mf5_shingle', '#2b5848', '#3c7660', '#56987e', pitch=.20, row=.24)
 P['timber']    = flat('mf5_timber', '#5c402c', vary=.09)
 P['plank_w']   = planks('mf5_plank_w', '#b8946c', '#987652', '#684c34', .18, 1.4)
-P['bark']      = flat('mf5_bark', '#4f3928', vary=.12)
-P['bark_in']   = flat('mf5_bark_in', '#241a14', vary=.08)
+P['bark']      = flat('mf5_bark', '#5a3f2c', vary=.12)
+P['bark_lt']   = flat('mf5_bark_lt', '#78563c', vary=.10)
+P['bark_dk']   = flat('mf5_bark_dk', '#3a281d', vary=.10)
+P['bark_in']   = flat('mf5_bark_in', '#261b14', vary=.08)
 P['moss_cap']  = flat('mf5_moss_cap', '#4f864c', vary=.10)
+P['mush_cap']  = flat('mf5_mush_cap', '#c44d38', vary=.08)
+P['mush_dot']  = flat('mf5_mush_dot', '#f4ebd4', vary=.04)
+P['mush_stem'] = flat('mf5_mush_stem', '#e4d6b8', vary=.06)
+P['shelf_msh'] = flat('mf5_shelf_msh', '#c99352', vary=.08)
+P['heartwood'] = flat('mf5_heartwood', '#9c7852', vary=.10)
 P['win_lit']   = litglass('mf5_win_lit', '#c8782c', '#f5b24c', '#ffe8a4', s=2.2, scale=1.8, cam=1.0)
 P['lamp_glow'] = litglass('mf5_lamp_glow', '#d98c32', '#ffc95e', '#fff2be', s=2.8, scale=1.6, cam=1.0)
 P['fire_glow'] = litglass('mf5_fire_glow', '#dc5a20', '#ffa034', '#ffea98', s=3.4, scale=1.4, cam=1.0)
@@ -349,29 +356,130 @@ lm.cyl(fx_, fy_, fz_ + 0.06, fz_ + 0.44, 0.26, P['fire_glow'], n=7)
 
 # Z3 Hidden Treasure Chest is rendered dynamically at runtime (animated closed/open sprite + loot!) — NOT baked as a box!
 
-# Z4 Tapered Fallen Mossy Hollow Log (tilted 18°, jagged bark rings, dark interior, broken branches & roots!)
+# Z4 Storybook Fallen Mossy Hollow Log (S-curved fluted bark trunk, recessed hollow rim, billowing moss cushions, roots, ferns & mushrooms!)
 lx_, ly_, lz_ = HOLLOW_LOG
-ang_l = math.radians(18.0)
+ang_l = math.radians(20.0)
 ca_, sa_ = math.cos(ang_l), math.sin(ang_l)
 def lpt(u, v, z):
-    return (lx_ + u * ca_ - v * sa_, ly_ + u * sa_ + v * ca_, lz_ + z)
-segs = 6
+    # Gentle natural S-bend + root flare height curve so it nestles into the mossy soil
+    bend = 0.24 * math.sin(u * 0.72 + 0.3)
+    return (lx_ + u * ca_ - (v + bend) * sa_, ly_ + u * sa_ + (v + bend) * ca_, lz_ + z)
+
+segs, rads = 12, 16
+def log_r(t, a, jagged=False):
+    # Flared cedar root buttress at t=0 -> tapering gently toward broken mouth at t=1
+    base = 0.66 - 0.24 * t + 0.28 * ((1.0 - t) ** 3.2)
+    ridge = 0.042 * math.sin(a * 7.0 + t * 5.0) + 0.025 * math.cos(a * 11.0 - t * 3.0)
+    if jagged:
+        return base + ridge + 0.03 * math.sin(a * 5.0)
+    return base + ridge
+
+# Outer fluted cedar bark shell (slightly sunken into soil so zero floating seam!)
 for s_i in range(segs):
-    u0, u1 = -2.1 + 4.2 * (s_i / segs), -2.1 + 4.2 * ((s_i + 1) / segs)
-    r0 = 0.68 - 0.18 * (s_i / segs)
-    r1 = 0.68 - 0.18 * ((s_i + 1) / segs)
-    for k in range(10):
-        a0, a1 = k * math.tau / 10, (k + 1) * math.tau / 10
-        y00, z00 = math.cos(a0) * r0, max(-0.18, math.sin(a0) * r0 + 0.42)
-        y10, z10 = math.cos(a1) * r0, max(-0.18, math.sin(a1) * r0 + 0.42)
-        y01, z01 = math.cos(a0) * r1, max(-0.18, math.sin(a0) * r1 + 0.42)
-        y11, z11 = math.cos(a1) * r1, max(-0.18, math.sin(a1) * r1 + 0.42)
-        is_moss = math.sin((a0 + a1) * 0.5) > 0.32 and (s_i % 2 == 0 or math.sin(a0 * 2.0) > 0.1)
-        lm.face([lpt(u0, y00, z00), lpt(u1, y01, z01), lpt(u1, y11, z11), lpt(u0, y10, z10)], P['moss_cap'] if is_moss else P['bark'])
-# Dark hollow mouth cap + roots at thick end + 3 broken stub branches
-lm.face([lpt(2.08, math.cos(k*math.tau/8)*0.40, math.sin(k*math.tau/8)*0.36+0.42) for k in range(8)], P['dark_hole'])
-for rb in ((-2.15, -0.55, 0.15, -2.75, -0.95, -0.05), (-2.15, 0.45, 0.25, -2.85, 0.85, -0.05), (-0.6, 0.48, 0.65, -0.2, 1.05, 1.08), (0.8, -0.42, 0.55, 1.1, -0.92, 0.92)):
-    lm.tube([lpt(rb[0], rb[1], rb[2]), lpt(rb[3], rb[4], rb[5])], 0.10, P['bark'], n=5)
+    t0, t1 = s_i / segs, (s_i + 1) / segs
+    u0, u1 = -2.25 + 4.45 * t0, -2.25 + 4.45 * t1
+    for k in range(rads):
+        a0, a1 = k * math.tau / rads, (k + 1) * math.tau / rads
+        r00, r10 = log_r(t0, a0), log_r(t0, a1)
+        r01, r11 = log_r(t1, a0), log_r(t1, a1)
+        # Jagged snapped rim at hollow end (u1)
+        j0 = 0.14 * math.sin(a0 * 4.0 + 0.5) if s_i == segs - 1 else 0.0
+        j1 = 0.14 * math.sin(a1 * 4.0 + 0.5) if s_i == segs - 1 else 0.0
+        zc0 = 0.34 - 0.08 * t0
+        zc1 = 0.34 - 0.08 * t1
+        p00 = lpt(u0, math.cos(a0) * r00, max(-0.22, math.sin(a0) * r00 + zc0))
+        p10 = lpt(u0, math.cos(a1) * r10, max(-0.22, math.sin(a1) * r10 + zc0))
+        p11 = lpt(u1 + j1, math.cos(a1) * r11, max(-0.22, math.sin(a1) * r11 + zc1))
+        p01 = lpt(u1 + j0, math.cos(a0) * r01, max(-0.22, math.sin(a0) * r01 + zc1))
+        # Natural vertical shading: brighter bark on sunlit flank, deep dark bark underneath/in crevices
+        ang_mid = (a0 + a1) * 0.5
+        if math.sin(ang_mid) < -0.15:
+            bm = P['bark_dk']
+        elif (k + s_i) % 3 == 0 and math.cos(ang_mid) < 0.35:
+            bm = P['bark_lt']
+        else:
+            bm = P['bark']
+        lm.face([p00, p01, p11, p10], bm, smooth=True)
+
+# Thick splintered heartwood rim + recessed hollow tunnel (NO flat black sticker!)
+t_end = 1.0
+u_end = 2.20
+zc_end = 0.26
+inner_pts, outer_pts, deep_pts = [], [], []
+for k in range(rads):
+    a = k * math.tau / rads
+    ro = log_r(t_end, a)
+    ri = ro * 0.66
+    ju = 0.14 * math.sin(a * 4.0 + 0.5)
+    outer_pts.append(lpt(u_end + ju, math.cos(a) * ro, max(-0.18, math.sin(a) * ro + zc_end)))
+    inner_pts.append(lpt(u_end + ju * 0.7 - 0.04, math.cos(a) * ri, max(-0.14, math.sin(a) * ri + zc_end)))
+    deep_pts.append(lpt(u_end - 0.85, math.cos(a) * ri * 0.84, max(-0.10, math.sin(a) * ri * 0.84 + zc_end)))
+for k in range(rads):
+    k2 = (k + 1) % rads
+    lm.face([outer_pts[k], outer_pts[k2], inner_pts[k2], inner_pts[k]], P['heartwood'])
+    lm.face([inner_pts[k], inner_pts[k2], deep_pts[k2], deep_pts[k]], P['bark_in'])
+lm.face(deep_pts, P['dark_hole'])
+
+# Closed gnarled root stump base at t=0
+root_cap = [lpt(-2.25, math.cos(k*math.tau/rads)*log_r(0, k*math.tau/rads)*0.95, max(-0.22, math.sin(k*math.tau/rads)*log_r(0, k*math.tau/rads)+0.34)) for k in range(rads)]
+lm.face(root_cap, P['bark_dk'])
+
+# Billowing organic moss cushions draped gracefully across the crest & cascading down sides (NO flat green rectangles!)
+moss_puffs = [
+    (-1.75,  0.08, 0.90, 0.56, 0.30, 'moss_sun'),
+    (-1.20, -0.18, 0.86, 0.48, 0.25, 'moss_mid'),
+    (-0.78,  0.14, 0.84, 0.52, 0.24, 'moss_sun'),
+    (-0.22, -0.10, 0.78, 0.46, 0.22, 'moss_cap'),
+    ( 0.32,  0.16, 0.73, 0.44, 0.21, 'moss_mid'),
+    ( 0.84, -0.14, 0.67, 0.40, 0.19, 'moss_sun'),
+    ( 1.38,  0.08, 0.62, 0.38, 0.18, 'moss_cap'),
+    ( 1.76, -0.10, 0.56, 0.30, 0.15, 'moss_mid'),
+    # Overhanging moss lips on sunlit north flank
+    (-1.42,  0.48, 0.56, 0.26, 0.20, 'moss_mid'),
+    (-0.52,  0.46, 0.50, 0.24, 0.18, 'moss_cap'),
+    ( 0.58,  0.42, 0.46, 0.22, 0.16, 'moss_mid'),
+    (-1.98,  0.34, 0.62, 0.34, 0.22, 'moss_shd'),
+]
+for mu, mv, mz, mr, mh, mk in moss_puffs:
+    lm.ball(lpt(mu, mv, mz), mr, P[mk], n=10, sz=(mr, mr, mh))
+
+# Gnarled spreading roots gripping the forest floor & curved broken stub branches
+root_paths = [
+    [lpt(-1.95, -0.45, 0.38), lpt(-2.55, -0.82, 0.14), lpt(-3.08, -1.16, -0.08)],
+    [lpt(-2.05,  0.22, 0.52), lpt(-2.72,  0.60, 0.20), lpt(-3.24,  0.96, -0.08)],
+    [lpt(-2.12, -0.05, 0.22), lpt(-2.85, -0.14, 0.02), lpt(-3.36, -0.26, -0.10)],
+    [lpt(-1.82,  0.54, 0.32), lpt(-2.18,  1.05, 0.08), lpt(-2.45,  1.38, -0.08)],
+    [lpt(-1.72, -0.62, 0.28), lpt(-2.02, -1.12, 0.06), lpt(-2.30, -1.42, -0.08)],
+]
+for rp in root_paths:
+    lm.tube(rp, 0.17, P['bark_dk'], n=7, smooth=True, taper=0.42)
+# Natural curved broken fork branch + side knot stub (tapered, never straight dowels!)
+lm.tube([lpt(-0.55, 0.34, 0.68), lpt(-0.22, 0.72, 1.02), lpt(0.08, 0.94, 1.24)], 0.13, P['bark'], n=7, smooth=True, taper=0.46)
+lm.tube([lpt(-0.22, 0.72, 1.02), lpt(-0.52, 0.96, 1.28)], 0.08, P['bark_lt'], n=6, smooth=True, taper=0.45)
+lm.tube([lpt(0.95, -0.34, 0.48), lpt(1.26, -0.78, 0.72), lpt(1.52, -0.96, 0.86)], 0.09, P['bark_dk'], n=6, smooth=True, taper=0.42)
+
+# Storybook Shelf Mushrooms sprouting along the shaded side + Red-cap Toadstools on the floor!
+for su, sv, sz, sr in ((-0.95, -0.58, 0.42, 0.18), (-0.72, -0.62, 0.31, 0.14), (0.48, -0.52, 0.36, 0.16), (0.68, -0.49, 0.24, 0.12), (-1.52, -0.68, 0.48, 0.15)):
+    lm.ball(lpt(su, sv, sz), sr, P['shelf_msh'], n=8, sz=(sr, sr, sr * 0.34))
+for tu, tv, th, tr in ((-1.45, -1.08, 0.26, 0.18), (-1.18, -1.24, 0.19, 0.13), (1.72, -0.82, 0.24, 0.16), (2.02, -0.66, 0.16, 0.11), (-2.38, 0.46, 0.22, 0.15)):
+    tp = lpt(tu, tv, 0.0)
+    lm.cyl(tp[0], tp[1], tp[2] - 0.04, tp[2] + th, tr * 0.30, P['mush_stem'], r1=tr * 0.24, n=6)
+    lm.ball((tp[0], tp[1], tp[2] + th + 0.01), tr, P['mush_cap'], n=9, sz=(tr, tr, tr * 0.58))
+    lm.ball((tp[0] + tr * 0.35, tp[1] - tr * 0.15, tp[2] + th + tr * 0.36), tr * 0.18, P['mush_dot'], n=6, sz=(tr * 0.18, tr * 0.18, tr * 0.12))
+
+# Lush leafy fern clusters & mossy companion boulders nestled at both ends of the log
+for fu, fv, fs in ((-2.45, -0.58, 1.0), (-2.12, 0.88, 0.92), (1.92, 0.72, 0.86), (0.12, 0.88, 0.76), (1.65, -1.05, 0.70)):
+    fp = lpt(fu, fv, 0.0)
+    for k in range(5):
+        fa = ang_l + k * math.tau / 5.0 + 0.3
+        lm.tube([
+            (fp[0], fp[1], fp[2] - 0.02),
+            (fp[0] + math.cos(fa) * 0.34 * fs, fp[1] + math.sin(fa) * 0.34 * fs, fp[2] + 0.36 * fs),
+            (fp[0] + math.cos(fa) * 0.68 * fs, fp[1] + math.sin(fa) * 0.68 * fs, fp[2] + 0.20 * fs),
+        ], 0.095 * fs, P['leaf_lt'] if k % 2 == 0 else P['leaf'], n=4, smooth=False, taper=0.22)
+lm.ball(lpt(-1.92, -0.96, 0.14), 0.34, P['cliff_ms'], n=8, sz=(0.34, 0.34, 0.20))
+lm.ball(lpt(-1.92, -0.94, 0.28), 0.26, P['moss_sun'], n=7, sz=(0.26, 0.26, 0.10))
+lm.ball(lpt(2.38, 0.36, 0.12), 0.26, P['cliff_dk'], n=7, sz=(0.26, 0.26, 0.15))
 
 # Z5 Ancient Wolf Shrine (broken asymmetric mossy stone circle + twin glowing lanterns + open 120° south entrance!)
 wx_, wy_, wz_ = WOLF_SHRINE

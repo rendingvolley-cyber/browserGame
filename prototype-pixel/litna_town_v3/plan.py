@@ -21,15 +21,12 @@ WAREHOUSE = (-14.0, -6.0, -10.0, -3.0) # 河岸倉庫 (low waterfront cargo ware
 WHEEL = (-3.28, 2.5, 0.35)
 PADDLES, STEPS = 12, 6
 
-# Street lamps marking real destinations (no evenly spaced highway poles!)
+# Street lamps anchored cleanly at real stone quay curbs & corners (never blocking doors, stalls, stairs, or signposts!)
 LAMPS = [
-    (-7.8, -4.6, YARD),   # 宿前広場
-    (-3.2, -5.8, YARD),   # 中央街路の入口
-    (0.8, -3.8, YARD),    # ギルド階段下
-    (5.6, 0.8, TER),      # 上町テラス
-    (9.2, -4.8, YARD),    # 市場広場
-    (15.6, -1.6, YARD),   # 橋詰め
-    (5.2, -9.2, LOW),     # 河岸休憩
+    (-10.4, -6.6, YARD),  # 西側河岸階段わきの角
+    (-1.4, -6.6, YARD),   # 中央通り・運河縁の角
+    (6.2, -6.6, YARD),    # 東側河岸階段・市場の角
+    (16.4, -6.4, YARD),   # 南東の河岸コーナー
 ]
 
 # Story-clustered mixed flower beds (never identical copies!)
