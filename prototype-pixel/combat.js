@@ -19,12 +19,14 @@ export const AREAS = {
   },
   riverside_meadow: {
     id: "riverside_meadow", name: "川縁の草原", mood: "morning", seamless: true,
-    spawn: [-9.899, -13.011, 0.0], portalWest: [-13.435, -16.263, 0.0], portalEast: [16.122, 13.294, 0.0],
+    sceneId: "riverside_meadow_v2",
+    spawn: [-14.0, 1.0, 0.0], portalWest: [-19.4, 1.0, 0.21], portalEast: [18.0, 8.5, 1.0],
     enemies: [
-      { id: "rm_slime_solo", kind: "slime", x: -4.455, y: -7.566, z: 0.0, hp: 35, def: 0, atk: 8, name: "苔スライム" },
-      { id: "rm_slime_p1", kind: "slime", x: 5.728, y: 3.465, z: 0.0, hp: 43, def: 2, atk: 10, name: "苔スライム" },
-      { id: "rm_slime_p2", kind: "slime", x: 8.627, y: 4.101, z: 0.0, hp: 43, def: 2, atk: 10, name: "苔スライム" },
-      { id: "rm_shooter_p3", kind: "shooter", x: 7.778, y: 6.647, z: 0.0, hp: 48, def: 2, atk: 10, name: "莢射ち虫" },
+      { id: "rm_slime_solo", kind: "slime", x: -8.75, y: 1.0, z: 0.0, hp: 35, def: 0, atk: 8, name: "苔スライム" },
+      { id: "rm_slime_p1", kind: "slime", x: -1.75, y: -2.25, z: 0.0, hp: 43, def: 2, atk: 10, name: "苔スライム" },
+      { id: "rm_slime_p2", kind: "slime", x: 0.75, y: -3.25, z: 0.0, hp: 43, def: 2, atk: 10, name: "苔スライム" },
+      { id: "rm_shooter_p3", kind: "shooter", x: 2.25, y: -0.5, z: 0.0, hp: 48, def: 2, atk: 10, name: "莢射ち虫" },
+      { id: "rm_shield_c1", kind: "shield", x: 9.5, y: 7.0, z: 1.0, hp: 64, def: 5, atk: 11, name: "盾蕾" },
     ],
   },
   mossvale_valley: {
