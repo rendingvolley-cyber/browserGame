@@ -22,10 +22,10 @@ export const INTERIOR_DEFS = {
     npcId: 'towa',
     npcName: 'トワ',
     npcSheet: './chars/npc_towa.png?v=cute2',
-    npcPos: [552, 212],
-    npcClipBottom: 24,
+    npcPos: [548, 224],
     talkSpot: [498, 294],
     bgUrl: './assets/interiors/interior_inn_bg.png',
+    frontUrl: './assets/interiors/interior_inn_front.png',
     exitPos: [584, 456],
     spawnPos: [506, 392],
     colors: { void: '#201410', wallL: '#6e4933', wallR: '#593928', trim: '#382218', floorA: '#b48252', floorB: '#a47244', rug: '#9e3e36', rugTrim: '#e8c474', counter: '#6b4228', accent: '#ffba66' },
@@ -48,10 +48,10 @@ export const INTERIOR_DEFS = {
     npcId: 'isa',
     npcName: 'イサ',
     npcSheet: './chars/npc_isa.png?v=cute2',
-    npcPos: [462, 210],
-    npcClipBottom: 24,
+    npcPos: [452, 214],
     talkSpot: [462, 304],
     bgUrl: './assets/interiors/interior_guild_bg.png',
+    frontUrl: './assets/interiors/interior_guild_front.png',
     exitPos: [480, 488],
     spawnPos: [458, 412],
     colors: { void: '#121b1e', wallL: '#2f514a', wallR: '#243f3c', trim: '#1a2b2b', floorA: '#8b6f4e', floorB: '#7d6243', rug: '#2c5b52', rugTrim: '#d8be70', counter: '#4a3525', accent: '#8cd8ff' },
@@ -100,10 +100,10 @@ export const INTERIOR_DEFS = {
     npcId: 'nii',
     npcName: 'ニイ',
     npcSheet: './chars/npc_nii.png?v=cute2',
-    npcPos: [492, 226],
-    npcClipBottom: 24,
+    npcPos: [492, 232],
     talkSpot: [516, 326],
     bgUrl: './assets/interiors/interior_shop_bg.png',
+    frontUrl: './assets/interiors/interior_shop_front.png',
     exitPos: [486, 486],
     spawnPos: [466, 412],
     colors: { void: '#161c16', wallL: '#6e6a46', wallR: '#585639', trim: '#2e2b1d', floorA: '#b99c6e', floorB: '#a98d60', rug: '#4e7d54', rugTrim: '#ebd89a', counter: '#6b5034', accent: '#9ef2a6' },
@@ -142,6 +142,7 @@ export class InteriorScene {
     this.moving = false;
     this.animT = 0;
     this.bgImgs = {};
+    this.frontImgs = {};
     this.npcImgs = {};
     this.heroImg = null;
     this.fade = 0;
@@ -164,8 +165,15 @@ export class InteriorScene {
       const im = new Image();
       im.onload = () => { im._ok = true; };
       im.onerror = () => { im._ok = false; };
-      im.src = `${def.bgUrl}?v=ch1v36`;
+      im.src = `${def.bgUrl}?v=ch1v37`;
       this.bgImgs[def.id] = im;
+    }
+    if (def.frontUrl && !this.frontImgs[def.id] && AVAILABLE_INTERIOR_BGS.has(def.id)) {
+      const fim = new Image();
+      fim.onload = () => { fim._ok = true; };
+      fim.onerror = () => { fim._ok = false; };
+      fim.src = `${def.frontUrl}?v=ch1v37`;
+      this.frontImgs[def.id] = fim;
     }
     if (!this.npcImgs[def.npcId]) {
       const im = new Image();
@@ -193,6 +201,7 @@ export class InteriorScene {
     this.toastT = 1.9;
     this.canvas.style.display = 'block';
     this.canvas.style.pointerEvents = 'auto';
+    document.getElementById('interior-backdrop')?.style.setProperty('display', 'flex');
     if (this.cb.onEnter) this.cb.onEnter(def);
     return true;
   }
@@ -206,6 +215,7 @@ export class InteriorScene {
     this.transitionLock = 0.35;
     this.canvas.style.display = 'none';
     this.canvas.style.pointerEvents = 'none';
+    document.getElementById('interior-backdrop')?.style.setProperty('display', 'none');
     if (this.cb.onExit) this.cb.onExit(leftId, ret);
     return ret;
   }
@@ -393,8 +403,16 @@ export class InteriorScene {
     // Y-sort NPC behind counter vs Hero
     const bobNpc = Math.sin(this.animT * 2.2) > 0.4 ? -2 : 0;
     const bobHero = this.moving ? Math.round(Math.sin(this.animT * 12)) * 2 : 0;
+    // Draw full un-clipped NPC standing on floor behind the desk, THEN exact diagonal front counter overlay!
     const npcImg = this.npcImgs[def.npcId];
-    this._drawChar(ctx, npcImg, def.npcPos[0], def.npcPos[1], 2.0, bobNpc, false, (bg && bg._ok && def.npcClipBottom) ? def.npcClipBottom : 0);
+    const front = this.frontImgs[def.id];
+    this._drawChar(ctx, npcImg, def.npcPos[0], def.npcPos[1], 2.0, bobNpc, false, 0);
+    if (bg && bg._ok && front && front._ok) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(front, 0, 0, INTERIOR_W, INTERIOR_H);
+      ctx.restore();
+    }
 
     // Draw wooden counter front rail (so NPC stands authentically behind it!)
     if (!(bg && bg._ok)) {
