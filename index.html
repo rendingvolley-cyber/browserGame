@@ -828,7 +828,7 @@
   <div class="p1-log" id="p1-log"></div>
   <details class="dev-details">
     <summary>開発・保存データ ▸</summary>
-    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v39</strong></div>
+    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v40</strong></div>
     <div class="menu-row"><span>データ</span>
       <div>
         <button id="btn-export">JSON</button>
@@ -964,10 +964,10 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js?v=bg2';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v39';
-import { CharacterRoster } from './character-composer.js?v=ch1v39';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary, SENPAI_NOTES } from './p1-story.js?v=ch1v39';
-import { INTERIOR_DOORS, INTERIOR_DEFS, InteriorScene } from './interiors.js?v=ch1v39';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v40';
+import { CharacterRoster } from './character-composer.js?v=ch1v40';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary, SENPAI_NOTES } from './p1-story.js?v=ch1v40';
+import { INTERIOR_DOORS, INTERIOR_DEFS, InteriorScene } from './interiors.js?v=ch1v40';
 window.__USE_INTERIORS__ = true;
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=ch1v22';
 import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=v3litna';
@@ -2847,7 +2847,7 @@ async function boot() {
         cooldowns: { ...combat.cooldowns },
         frameMs: { p50: Number((s[Math.floor(s.length * 0.5)] || 0).toFixed(2)), p95: Number((s[Math.floor(s.length * 0.95)] || 0).toFixed(2)) },
         enemiesAlive: combat.enemies.filter(e => !e.dead).length,
-        npcs: roster ? roster.npcs.map(n => ({ id: n.id, name: n.name, px: walker.px(n.p) })) : [],
+        npcs: roster ? roster.npcs.filter(n => !roster.isNpcVisible || roster.isNpcVisible(n)).map(n => ({ id: n.id, name: n.name, px: walker.px(n.p) })) : [],
         enemies: combat.enemies.map(e => ({ id: e.id, kind: e.kind, boss: e.boss, hp: e.hp, dead: e.dead, p: [e.x, e.y, e.z], px: walker.px([e.x, e.y, e.z]) })),
         action: combat.action?.kind || (combat.charging ? 'charge' : 'idle'),
         p1: combat.p1 ? JSON.parse(JSON.stringify(combat.p1)) : null,
@@ -3570,6 +3570,7 @@ view.addEventListener('pointerdown', (e) => {
   }
   if (isTownArea(combat.areaId)) {
     for (const pr of P1_PROPS) {
+      if (window.__USE_INTERIORS__ && combat.areaId === 'litna_town' && pr.id === 'guild_board') continue;
       if ((pr.id === 'wick' || pr.id === 'spare_wick') && combat.p1.innLit) continue;
       if (pr.id === 'drift_crate' && combat.p1.settledIds['shallow_crate']) continue;
       const [pu, pv] = walker.px(pr.pos);
@@ -3586,7 +3587,11 @@ view.addEventListener('pointerdown', (e) => {
     }
   }
   if ((combat.areaId === 'heron_mill' || isTownArea(combat.areaId)) && roster) {
-    const npc = roster.npcs.find(n => { const [nu, nv] = walker.px(n.p); return Math.hypot(nu - p[0], nv - 16 - p[1]) < 18; });
+    const npc = roster.npcs.find(n => {
+      if (roster.isNpcVisible && !roster.isNpcVisible(n)) return false;
+      const [nu, nv] = walker.px(n.p);
+      return Math.hypot(nu - p[0], nv - 16 - p[1]) < 18;
+    });
     if (npc) {
       const dist = Math.hypot(walker.p[0] - npc.p[0], walker.p[1] - npc.p[1]);
       if (dist <= 2.45) { combat.interactNpc(npc); syncMenuLabels(); return; }
