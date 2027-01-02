@@ -13,7 +13,7 @@
     "name": "トワ",
     "role": "innkeeper",
     "poseSet": "studio64_idle2",
-    "sheet": "./chars/npc_towa.png",
+    "sheet": "./chars/npc_towa.png?v=cute2",
     "spawn": [ -6.2, -1.6, 0.0 ],
     "line": "宿の灯りが消えて困ってるんだ。"
   },
@@ -22,7 +22,7 @@
     "name": "ガロ",
     "role": "blacksmith",
     "poseSet": "studio64_idle2",
-    "sheet": "./chars/npc_garo.png",
+    "sheet": "./chars/npc_garo.png?v=cute2",
     "spawn": [ 13.8, 1.8, 0.0 ],
     "line": "あと一打で割れる。そこで止めたのがいい。"
   },
@@ -31,7 +31,7 @@
     "name": "ニイ",
     "role": "merchant",
     "poseSet": "studio64_idle2",
-    "sheet": "./chars/npc_nii.png",
+    "sheet": "./chars/npc_nii.png?v=cute2",
     "spawn": [ 7.6, -2.5, 0.0 ],
     "line": "その銅、売る？ それとも次の客を連れてくる？"
   },
@@ -40,7 +40,7 @@
     "name": "イサ",
     "role": "guild_clerk",
     "poseSet": "studio64_idle2",
-    "sheet": "./chars/npc_isa.png",
+    "sheet": "./chars/npc_isa.png?v=cute2",
     "spawn": [ 3.4, 1.8, 1.0 ],
     "line": "記録は事実だけ書きます。"
   },
@@ -49,7 +49,7 @@
     "name": "オル",
     "role": "ferryman",
     "poseSet": "studio64_idle2",
-    "sheet": "./chars/npc_oru.png",
+    "sheet": "./chars/npc_oru.png?v=cute2",
     "spawn": [ -0.2, -11.4, -0.9 ],
     "line": "船鐘が鳴れば、対岸にも届く。"
   },
@@ -58,7 +58,7 @@
     "name": "セナ",
     "role": "companion",
     "poseSet": "studio64_idle2",
-    "sheet": "./chars/npc_sena.png",
+    "sheet": "./chars/npc_sena.png?v=cute2",
     "spawn": [ 12.0, -8.8, -0.9 ],
     "line": "前に出るよ。後ろの草むら、気をつけて。"
   }

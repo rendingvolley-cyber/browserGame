@@ -36,9 +36,17 @@
       "submissionAllowed": false
     },
     {
-      "assetId": "litna_residents_and_props_v1",
-      "paths": ["chars/npc_towa.png", "chars/npc_garo.png", "chars/npc_nii.png", "chars/npc_isa.png", "chars/npc_oru.png", "chars/npc_sena.png", "chars/npc_first_guest.png", "props/prop_wick_wet.png", "props/prop_wick_spare.png", "props/prop_drift_crate.png", "props/prop_guild_board.png"],
+      "assetId": "litna_props_v1",
+      "paths": ["props/prop_wick_wet.png", "props/prop_wick_spare.png", "props/prop_drift_crate.png", "props/prop_guild_board.png"],
       "generator": "Muse (mossvale_litna_residents_and_props_v1.zip, Drive 1whvBw-lQH7DOs9oK_lDS84WnruwIRlYO, SHA256 2bf296cd...)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
+      "assetId": "litna_cute_npcs_v2",
+      "paths": ["chars/npc_towa.png", "chars/npc_garo.png", "chars/npc_nii.png", "chars/npc_isa.png", "chars/npc_oru.png", "chars/npc_sena.png", "chars/npc_first_guest.png"],
+      "generator": "Muse (mossvale_litna_cute_npcs_v2.zip, Drive 1OAgj3UnKSO8VKJXEOWtWSeK45aeRg1K_, ZIP SHA256 8db139b5b421cb4230b1efcabca78e39d77bd987fb2c9cc90301891e26e9f841; designed against CHARACTER_CAST_ASTRA.md)",
       "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
       "distributionAllowed": true,
       "submissionAllowed": false

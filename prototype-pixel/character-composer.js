@@ -92,7 +92,7 @@ export class CharacterRoster {
     }
     // Unique arriving traveler/guest sprite (npc_first_guest.png — NO recolor!) shown on the jetty once pierLit === true
     try {
-      const gr = await fetch("./chars/npc_first_guest.png");
+      const gr = await fetch("./chars/npc_first_guest.png?v=cute2");
       if (gr.ok) {
         roster.pierGuestBmp = await createImageBitmap(await gr.blob());
       }
