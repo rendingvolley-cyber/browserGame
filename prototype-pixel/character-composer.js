@@ -64,13 +64,53 @@ export class CharacterRoster {
       const resp = await fetch(d.sheet);
       if (!resp.ok) continue;
       const bmp = await createImageBitmap(await resp.blob());
+      let finalBmp = bmp;
+      if (Array.isArray(d.tint) && d.tint.length === 3) {
+        const tc = new OffscreenCanvas(bmp.width, bmp.height);
+        const tg = tc.getContext("2d");
+        tg.drawImage(bmp, 0, 0);
+        const im = tg.getImageData(0, 0, tc.width, tc.height), px = im.data;
+        const [tr, tg_, tb] = d.tint;
+        for (let i = 0; i < px.length; i += 4) {
+          if (px[i + 3] < 64) continue;
+          // Preserve dark outlines & warm skin highlights; gently tint clothes/midtones
+          const lum = px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11;
+          if (lum < 48) continue;
+          px[i] = Math.min(255, Math.round(px[i] * tr));
+          px[i + 1] = Math.min(255, Math.round(px[i + 1] * tg_));
+          px[i + 2] = Math.min(255, Math.round(px[i + 2] * tb));
+        }
+        tg.putImageData(im, 0, 0);
+        finalBmp = tc;
+      }
       const c = walker.ground.cell(d.spawn, 0.85);
       const p = c >= 0 ? walker.ground.pos(c) : d.spawn;
       roster.npcs.push({
         id: d.id, name: d.name, role: d.role, line: d.line || "",
-        bmp, p, phase: roster.npcs.length * 1.9,
+        bmp: finalBmp, homeP: [...p], p: [...p], phase: roster.npcs.length * 1.9,
       });
     }
+    // Optional arriving traveler/guest sprite shown on the jetty once pierLit === true
+    try {
+      const gr = await fetch("./chars/parcel_clerk.png");
+      if (gr.ok) {
+        const gbmp = await createImageBitmap(await gr.blob());
+        const gc = new OffscreenCanvas(gbmp.width, gbmp.height);
+        const gg = gc.getContext("2d");
+        gg.drawImage(gbmp, 0, 0);
+        const gim = gg.getImageData(0, 0, gc.width, gc.height), gd = gim.data;
+        for (let i = 0; i < gd.length; i += 4) {
+          if (gd[i + 3] < 64) continue;
+          const lum = gd[i] * 0.3 + gd[i + 1] * 0.59 + gd[i + 2] * 0.11;
+          if (lum < 48) continue;
+          gd[i] = Math.min(255, Math.round(gd[i] * 1.12));
+          gd[i + 1] = Math.min(255, Math.round(gd[i + 1] * 1.05));
+          gd[i + 2] = Math.min(255, Math.round(gd[i + 2] * 0.72));
+        }
+        gg.putImageData(gim, 0, 0);
+        roster.pierGuestBmp = gc;
+      }
+    } catch {}
     return roster;
   }
 
@@ -119,22 +159,73 @@ export class CharacterRoster {
         }
         this.sg.putImageData(im, 0, 0);
         g.drawImage(this.sc, X, Y);
-        // Dedicated quest marker on Miel ('!' intro / '★' return), else tiny speech bubble ONLY on nearest NPC!
-        const qStage = window.__PIXEL_RPG_QUEST__;
-        if (n.id === "miel" && (qStage === "intro" || qStage === "boss_down")) {
+        // P1 contextual quest markers (hidden once p1.markerCleared is true!)
+        const p1 = window.__PIXEL_RPG_P1__;
+        const showMarker = p1 && !p1.markerCleared;
+        let marker = null, mCol = "#ffe25a";
+        if (showMarker) {
+          if (n.id === "towa" && !p1.innLit) { marker = "!"; mCol = "#ffe25a"; }
+          else if (n.id === "isa" && p1.innLit && p1.rank === "UNREG") { marker = "!"; mCol = "#78d8ff"; }
+          else if (n.id === "oru" && p1.rank === "F" && !p1.pierLit && (p1.ringCopper > 0 || p1.reclaimedCopper > 0)) { marker = "★"; mCol = "#8bf8cc"; }
+        }
+        if (marker) {
           const by = Math.round(v) - 48 + Math.round(Math.sin(this.t * 4) * 1.5);
           g.fillStyle = "#221814"; g.fillRect(Math.round(u) - 5, by - 9, 10, 12);
-          g.fillStyle = qStage === "boss_down" ? "#8bf8cc" : "#ffe25a";
+          g.fillStyle = mCol;
           g.fillRect(Math.round(u) - 4, by - 8, 8, 10);
           g.fillStyle = "#221814"; g.font = "bold 9px monospace"; g.textAlign = "center";
-          g.fillText(qStage === "boss_down" ? "★" : "!", Math.round(u), by);
-        } else if (this.nearNpc(this.w.p, 1.8) === n) {
+          g.fillText(marker, Math.round(u), by);
+        } else if (this.nearNpc(this.w.p, 2.0) === n) {
+          const label = `[E] ${n.name}`;
+          g.font = "bold 8px sans-serif";
+          const tw = Math.ceil(g.measureText(label).width) + 10;
           const by = Math.round(v) - 48 + breathe;
-          g.fillStyle = "#221814"; g.fillRect(Math.round(u) - 5, by - 4, 10, 7);
-          g.fillStyle = "#fff8dc"; g.fillRect(Math.round(u) - 4, by - 3, 8, 5);
-          g.fillStyle = "#6e5a44";
-          g.fillRect(Math.round(u) - 2, by - 1, 1, 1); g.fillRect(Math.round(u), by - 1, 1, 1); g.fillRect(Math.round(u) + 2, by - 1, 1, 1);
+          g.fillStyle = "rgba(24,16,28,0.92)"; g.fillRect(Math.round(u) - Math.floor(tw / 2), by - 6, tw, 11);
+          g.fillStyle = "#ffe89a"; g.textAlign = "center";
+          g.fillText(label, Math.round(u), by + 2);
+        } else if (n.id === "sena" && p1?.senaFollowing) {
+          const label = "同行中";
+          g.font = "bold 7px sans-serif";
+          const tw = Math.ceil(g.measureText(label).width) + 8;
+          const by = Math.round(v) - 46 + breathe;
+          g.fillStyle = "rgba(24,16,28,0.88)"; g.fillRect(Math.round(u) - Math.floor(tw / 2), by - 5, tw, 10);
+          g.fillStyle = "#ff9ea0"; g.textAlign = "center";
+          g.fillText(label, Math.round(u), by + 2);
         }
+      }]);
+    }
+    // Arriving traveler on the wooden jetty once pierLit === true!
+    const p1State = window.__PIXEL_RPG_P1__;
+    if (p1State?.pierLit && this.pierGuestBmp) {
+      const gp = [3.95, -6.70, -0.18];
+      const near = (gp[0] - gp[1]) * Math.SQRT1_2 + 0.05;
+      out.push([near, (g) => {
+        const [u, v] = this.w.px(gp);
+        const X = Math.round(u) - 32, Y = Math.round(v) - 58;
+        const breathe = Math.sin(this.t * 2.2 + 0.7) > 0.45 ? -1 : 0;
+        g.fillStyle = "rgba(24,18,22,0.34)";
+        g.fillRect(Math.round(u) - 7, Math.round(v) - 1, 14, 3);
+        this.sg.clearRect(0, 0, 64, 64);
+        this.sg.drawImage(this.pierGuestBmp, 0, breathe);
+        const im = this.sg.getImageData(0, 0, 64, 64), a = im.data;
+        const [r1, g1, b1] = this.w.shine(u, v - 10, mood);
+        const own = (gp[0] - gp[1]) * S38 + gp[2] * 0.5;
+        for (let y = 0; y < 64; y++) for (let x = 0, k = y * 256; x < 64; x++, k += 4) {
+          if (!a[k + 3]) continue;
+          const q = X + x, r = Y + y;
+          const d = q >= 0 && r >= 0 && q < W && r < H ? this.w.depth[r * W + q] : 0;
+          if (d && d / 100 - 64 > own + (58 - y) * 0.5 / (32 * S34) + 0.14) a[k + 3] = 0;
+          a[k] = Math.min(255, a[k] * r1); a[k + 1] = Math.min(255, a[k + 1] * g1); a[k + 2] = Math.min(255, a[k + 2] * b1);
+        }
+        this.sg.putImageData(im, 0, 0);
+        g.drawImage(this.sc, X, Y);
+        const label = "最初の客";
+        g.font = "bold 7px sans-serif";
+        const tw = Math.ceil(g.measureText(label).width) + 8;
+        const by = Math.round(v) - 48 + breathe;
+        g.fillStyle = "rgba(24,16,28,0.90)"; g.fillRect(Math.round(u) - Math.floor(tw / 2), by - 6, tw, 10);
+        g.fillStyle = "#ffe278"; g.textAlign = "center";
+        g.fillText(label, Math.round(u), by + 2);
       }]);
     }
     return out;

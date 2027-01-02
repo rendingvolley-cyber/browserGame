@@ -70,6 +70,11 @@ export const RELICS = {
 };
 
 import { buildCapeMask, applyPaletteWithMask } from "./character-composer.js";
+import {
+  PRE_P1_BACKUP_KEY, P1_PROPS, P1_SLIME_TARGET_KILLS,
+  createDefaultP1, normalizeP1, addLog, recordSettlement, checkERankPromotion,
+  grantCopper, getRumorSummary, buildNpcDialog,
+} from "./p1-story.js";
 
 const S38 = Math.sqrt(3 / 8);
 const S34 = Math.sqrt(0.75);
@@ -173,6 +178,12 @@ export class PixelCombat {
     this.slashCombo = 0; this.comboTimer = 0; this.victoryT = 0;
     this.paused = false; this.pauseReason = "";
     this.saveFailed = false;
+    this.p1 = createDefaultP1();
+    this.loadedLegacyRaw = null;
+    this.senaRef = null;
+    this.senaAtkCd = 0;
+    this.onDialogOpen = null;
+    this.bellPulseT = 0;
     this.resetExpedition(true);
   }
 
@@ -209,9 +220,11 @@ export class PixelCombat {
     this.cooldowns = { spin: 0, thrust: 0, dodge: 0 };
     this.charging = false; this.chargeT = 0; this.pendingCharge = false;
     this.invuln = 0; this.hurtFlash = 0; this.hitStop = 0; this.shake = 0;
-    this.levelUpFx = 0; this.healTick = 0; this.globalTeleCd = 0.6;
+    this.levelUpFx = 0; this.bannerTitle = null; this.bannerSub = null; this.healTick = 0; this.globalTeleCd = 0.6;
     this.toast = null; this.sparks = []; this.popups = []; this.drops = []; this.projectiles = []; this.echoes = [];
     this.t = 0; this.revision = 0; this.paused = false; this.pauseReason = "";
+    this.p1 = createDefaultP1();
+    this.senaAtkCd = 0; this.bellPulseT = 0;
     const defSpawn = AREAS[this.areaId].spawn;
     const hc = this.w.ground.cell(defSpawn, 0.85);
     if (hc >= 0) { this.w.p = this.w.ground.pos(hc); this.w.dir = 2; }
@@ -228,12 +241,31 @@ export class PixelCombat {
   get cape() { return CAPES[this.capeIdx]; }
   get area() { return AREAS[this.areaId] || AREAS.mossvale_valley; }
   get objectiveText() {
+    const p1 = this.p1;
+    if (p1 && this.areaId === "mossvale_valley") {
+      if (!p1.innLit) return "宿の灯芯を調べて点灯";
+      if (p1.rank === "UNREG") return "広場のイサでF登録";
+      if (p1.markerCleared) {
+        if (p1.pierLit) return `リトナ再訪（${p1.rank}・第1章完）`;
+        return `自由行動（${p1.rank}・鳴り銅${p1.ringCopper}/再生${p1.reclaimedCopper}）`;
+      }
+      if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return "ニイ(売)・ガロ(鈴)・オル(船鐘)";
+      return "鳴り銅を探す（戦/浅瀬/鍋）";
+    }
     if (this.questStage === "intro") return "ミエルと話す";
     if (this.questStage === "carry") return "大苔を倒し水門へ";
     if (this.questStage === "boss_down") return "ミエルへ報告";
     return "配達完了！自由探索";
   }
   get objectiveTarget() {
+    const p1 = this.p1;
+    if (p1 && this.areaId === "mossvale_valley") {
+      if (p1.markerCleared) return null; // Clear guidance markers after first choice!
+      if (!p1.innLit) return { pos: [-0.55, -5.25, 0.03], label: "灯芯" };
+      if (p1.rank === "UNREG") return { pos: [-0.65, -8.55, 0.0], label: "イサ" };
+      if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return { pos: [2.95, -6.85, -0.18], label: "オル・ニイ" };
+      return { pos: [0.85, -6.25, 0.03], label: "セナ・浅瀬・ガロ" };
+    }
     if (this.questStage === "intro" || this.questStage === "boss_down") return { pos: [-1.45, -7.25, 0.03], label: "ミエル" };
     if (this.questStage === "carry") return { pos: [11.0, 11.6, 0.0], label: "大苔・水門" };
     return null;
@@ -319,6 +351,13 @@ export class PixelCombat {
   }
 
   interactNpc(npc) {
+    if (this.p1 && this.areaId === "mossvale_valley") {
+      const dlg = buildNpcDialog(npc.id, this.p1, this);
+      if (dlg && this.onDialogOpen) {
+        this.onDialogOpen(npc.id, dlg);
+        return;
+      }
+    }
     if (npc.id === "miel") {
       if (this.questStage === "intro") {
         this.questStage = "carry";
@@ -350,6 +389,341 @@ export class PixelCombat {
     }
   }
 
+  setPlayerName(rawName, skipped = false) {
+    const clean = String(rawName || "").trim().slice(0, 12) || "旅人";
+    this.p1.playerName = clean;
+    this.p1.named = true;
+    this.p1.introSkipped = Boolean(skipped);
+    addLog(this.p1, {
+      id: "arrived_litona",
+      kind: "intro",
+      actorIds: ["player"],
+      place: "litona",
+      method: skipped ? "skip" : "name",
+      provenance: "0Gの新住民",
+      witnesses: [],
+      result: clean,
+      text: `${clean}として川岸のリトナで目を覚ました（0G・無登録）`,
+    });
+    this.lastSummary = `${clean}としてリトナの宿場に到着`;
+    this.notify(`ようこそ、${clean}。まずは暗い宿の「灯芯」を調べよう`, 3.2);
+    this.saveNow();
+  }
+
+  lightInn(method = "split") {
+    if (this.p1.innLit) { this.notify("宿の窓はすでに灯っている"); return false; }
+    this.p1.innLit = true;
+    this.p1.wickClueSeen = true;
+    this.p1.wickUsed = method;
+    if (!this.p1.skills.includes("灯し火")) this.p1.skills.push("灯し火");
+    const ok = recordSettlement(this.p1, "towa_lamp", "trust", false);
+    if (ok) this.gold += 20;
+    addLog(this.p1, {
+      id: "towa_lamp",
+      kind: "inn_lit",
+      actorIds: ["player", "towa"],
+      place: "litona_inn",
+      method,
+      provenance: method === "spare" ? "軒下の予備灯芯" : (method === "loan" ? "貸与灯芯の鑑定" : "濡れた灯芯を裂いた"),
+      witnesses: ["towa"],
+      result: ok ? "+20G / 灯し火 / 窓点灯" : "灯し火 / 窓点灯",
+      text: `トワの宿の厨房が灯った。トワが初めて「${this.p1.playerName}」と呼んだ（+20G）`,
+    });
+    const [hu, hv] = this.w.px(this.w.p);
+    this.spawnSparks(hu, hv - 14, 16, "#ffe87a");
+    this.sfx.play("quest");
+    this.lastSummary = "宿の窓が点灯し、トワが名前を呼んだ";
+    this.notify(`${this.p1.playerName}、宿に灯りが戻ったよ！（+20G・「灯し火」習得）`, 3.6);
+    this.saveNow();
+    return true;
+  }
+
+  interactP1Prop(propId) {
+    if (propId === "wick") {
+      if (this.p1.innLit) { this.notify("灯芯はもう灯っている"); return; }
+      this.p1.wickClueSeen = true;
+      if (this.onDialogOpen) {
+        this.onDialogOpen("wick", {
+          speaker: "転生者の手帳（部分鑑定）",
+          line: "濡れた灯芯を調べた。表面は水を含んでいるが、**内側だけ乾いている**！ 裂いてランプに使うか、軒下の予備を探せる。",
+          choices: [
+            { id: "wick_split", label: "灯芯を裂いて宿に点灯（+20G・「灯し火」）", preview: "結果: 宿の窓が灯り、トワが名前を呼ぶ / 費用: 0G" },
+            { id: "wick_spare", label: "軒下の予備を使う（+20G・「灯し火」）", preview: "結果: 同じく宿の窓が灯り、「灯し火」習得 / 費用: 0G" },
+            { id: "close", label: "今は閉じとく" },
+          ],
+        });
+      }
+      this.saveNow();
+      return;
+    }
+    if (propId === "spare_wick") {
+      if (this.p1.innLit) { this.notify("予備はもう使った"); return; }
+      this.lightInn("spare");
+      return;
+    }
+    if (propId === "drift_crate") {
+      if (this.p1.settledIds["shallow_crate"]) { this.notify("漂着箱は空だ"); return; }
+      const { granted, promoted } = grantCopper(this.p1, "salvage", [], "shallow_crate", "trust", 0, this);
+      if (granted) {
+        this.sfx.play("quest");
+        this.lastSummary = "浅瀬の漂着箱から鳴り銅を見つけた（目撃者なし）";
+        this.notify(promoted ? "浅瀬から鳴り銅を入手！ → Eランク昇格！" : "浅瀬の漂着箱から「鳴り銅」を入手！（非戦闘・信頼印）", 3.4);
+        this.saveNow();
+      }
+      return;
+    }
+    if (propId === "guild_board") {
+      if (this.onDialogOpen) {
+        this.onDialogOpen("board", {
+          speaker: "ギルド掲示板（受注不要）",
+          line: `登録後、異なる2件を達成するとEランクへ自動昇格します（現在 ${this.p1.postFJobs.length}/2件）。\n・セナと川岸のスライム2体（実力）\n・浅瀬の漂着箱を調べる（信頼）\n・ガロの鍋を直す（生活）\n※渡し場の船鐘復旧はランクと別判定です。`,
+          choices: [{ id: "close", label: "閉じる" }],
+        });
+      }
+    }
+  }
+
+  handleP1Choice(choiceId) {
+    const p1 = this.p1;
+    if (choiceId === "close") return { close: true };
+    if (choiceId === "open_wick") { this.interactP1Prop("wick"); return { close: false }; }
+    if (choiceId === "use_spare" || choiceId === "wick_spare") { this.lightInn("spare"); return { close: true }; }
+    if (choiceId === "wick_split") { this.lightInn("split"); return { close: true }; }
+    if (choiceId === "heal_rest") { this.hp = this.maxHp; this.sfx.play("heal"); this.notify("宿で一息ついた（HP全回復）"); this.saveNow(); return { close: true }; }
+
+    if (choiceId === "register_f") {
+      if (!p1.innLit) this.lightInn("loan");
+      if (p1.rank === "UNREG") {
+        p1.rank = "F";
+        addLog(p1, {
+          id: "register_f",
+          kind: "rank",
+          actorIds: ["player", "isa", "towa"],
+          place: "litona",
+          method: "towa_intro",
+          provenance: "剣士・目利き（P1仮固定）",
+          witnesses: ["isa", "towa"],
+          result: "F",
+          text: "イサの案内でFランク登録（剣士・目利き・貸与武具・共同作業台解放）",
+        });
+        this.sfx.play("quest");
+        this.lastSummary = "Fランク登録完了（剣士・目利き）";
+        const promoted = checkERankPromotion(p1);
+        this.notify(promoted ? "F登録完了！ 事前実績2件が算入され Eランクへ昇格！" : "Fランク登録完了！ 川岸・浅瀬・ガロのどこからでも鳴り銅を探せます", 3.6);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "garo_pot_repair") {
+      const { granted, promoted } = grantCopper(p1, "craft", ["garo"], "garo_pot", "life", 0, this);
+      if (granted) {
+        this.sfx.play("quest");
+        this.lastSummary = "ガロの鍋を直し、鳴り銅と署名見本を得た";
+        this.notify(promoted ? "鍋修理完了！ 鳴り銅+1 → Eランク昇格！" : "鍋修理完了！ 「鳴り銅」を入手（ガロが目撃）", 3.4);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "garo_reclaimed") {
+      if (p1.reclaimedCopper === 0 && !p1.pierLit) {
+        p1.reclaimedCopper = 1;
+        addLog(p1, {
+          id: `reclaimed_${Date.now()}`,
+          kind: "rescue_copper",
+          actorIds: ["player", "garo"],
+          place: "litona_workshop",
+          method: "repeat_repair",
+          provenance: "ガロ支給材の再生銅（転売不可）",
+          witnesses: ["garo"],
+          result: "再生銅+1",
+          text: "反復修理で「再生銅」1片を受け取った（船鐘・鈴専用、転売不可）",
+        });
+        this.sfx.play("quest");
+        this.notify("反復修理完了！「再生銅」1片を受け取った（転売不可）", 3.4);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "sell_copper") {
+      if (p1.ringCopper >= 1) {
+        p1.ringCopper -= 1;
+        this.gold += 40;
+        p1.niiRegular = true;
+        if (!p1.firstCopperUse) p1.firstCopperUse = "sell";
+        p1.markerCleared = true;
+        addLog(p1, {
+          id: `sell_copper_${Object.keys(p1.settledIds).length}_${p1.gold}`,
+          kind: "copper_use",
+          actorIds: ["player", "nii"],
+          place: "litona_market",
+          method: "sell",
+          provenance: p1.firstCopperOrigin || "鳴り銅",
+          witnesses: ["nii"],
+          result: "+40G / 常連注文解放",
+          text: "ニイに鳴り銅を売却（+40G・常連注文解放・買戻し50G）",
+        });
+        this.sfx.play("coin");
+        this.lastSummary = "鳴り銅を売却し、常連注文が開いた";
+        this.notify("鳴り銅を売却！ +40G & 噂が広まった（0Gでも再生銅で船鐘可）", 3.6);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "buyback_copper") {
+      if (this.gold >= 50) {
+        this.gold -= 50;
+        p1.ringCopper += 1;
+        this.sfx.play("coin");
+        this.notify("ニイから鳴り銅を買い戻した（-50G）", 2.8);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "craft_bell" || choiceId === "craft_bell_reclaimed") {
+      const useReclaimed = choiceId === "craft_bell_reclaimed";
+      if ((useReclaimed ? p1.reclaimedCopper : p1.ringCopper) >= 1 && !p1.hasBellRing) {
+        if (useReclaimed) p1.reclaimedCopper -= 1;
+        else p1.ringCopper -= 1;
+        p1.hasBellRing = true;
+        if (!p1.firstCopperUse) p1.firstCopperUse = "bell";
+        p1.markerCleared = true;
+        addLog(p1, {
+          id: "craft_bell",
+          kind: "copper_use",
+          actorIds: ["player", "garo"],
+          place: "litona_workshop",
+          method: useReclaimed ? "bell_reclaimed" : "bell",
+          provenance: useReclaimed ? "再生銅" : (p1.firstCopperOrigin || "鳴り銅"),
+          witnesses: ["garo"],
+          result: "寄せ鈴（[B]集敵）",
+          text: "ガロと「寄せ鈴」を作った（[B]で周囲の敵を引き寄せ）",
+        });
+        this.sfx.play("quest");
+        this.lastSummary = "寄せ鈴を完成させ、集敵できるようになった";
+        this.notify("「寄せ鈴」完成！ [B] で周囲の敵を引き寄せられる", 3.4);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "give_pier_ring" || choiceId === "give_pier_reclaimed") {
+      const useReclaimed = choiceId === "give_pier_reclaimed";
+      if (!p1.pierLit && (useReclaimed ? p1.reclaimedCopper : p1.ringCopper) >= 1) {
+        if (useReclaimed) p1.reclaimedCopper -= 1;
+        else p1.ringCopper -= 1;
+        p1.pierLit = true;
+        p1.chapter1Complete = true;
+        if (!p1.firstCopperUse) p1.firstCopperUse = "pier";
+        p1.markerCleared = true;
+        const promoted = checkERankPromotion(p1);
+        addLog(p1, {
+          id: "oru_pier_bell",
+          kind: "pier_lit",
+          actorIds: ["player", "oru"],
+          place: "litona_pier",
+          method: useReclaimed ? "reclaimed_copper" : "ring_copper",
+          provenance: useReclaimed ? "再生銅" : "鳴り銅",
+          witnesses: ["oru"],
+          result: "桟橋点灯 / 第1章完",
+          text: `オルと船鐘を鳴らし、渡し場に灯りと最初の客が戻った（${useReclaimed ? "再生銅" : "鳴り銅"}使用・Eランクとは別判定）`,
+        });
+        this.bannerTitle = "★ 渡し場に灯った ★";
+        this.bannerSub = "最初の客が到着";
+        this.levelUpFx = 2.0;
+        this.sfx.play("levelup");
+        this.lastSummary = "船鐘が鳴り、渡し場に灯と最初の客が戻った";
+        this.notify(promoted ? "船鐘点灯！最初の客が到着 & Eランク昇格！" : "船鐘が鳴った！渡し場に灯と最初の客が到着（第1章完）", 4.0);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "sena_follow") {
+      p1.senaFollowing = true;
+      this.notify("セナが同行します！ 川岸のスライムを2体倒そう", 2.8);
+      this.saveNow();
+      return { close: true };
+    }
+    if (choiceId === "sena_dismiss") {
+      p1.senaFollowing = false;
+      if (this.senaRef) this.senaRef.p = [...this.senaRef.homeP];
+      this.notify("セナと別れた（いつでも呼び戻せます）", 2.2);
+      this.saveNow();
+      return { close: true };
+    }
+    if (choiceId === "stock_invite") {
+      this.notify("ニイ「次の仕入れ依頼はP2（対岸の河港）で解放予定！ 今は買い戻しもできるよ」", 3.2);
+      return { close: true };
+    }
+    if (choiceId === "oru_hint") {
+      this.notify("オル「川岸のセナ、浅瀬の箱、鍛冶のガロの鍋仕事のどれでも手に入るぞ」", 3.2);
+      return { close: true };
+    }
+    if (choiceId === "oru_next") {
+      this.notify("オル「第2章の対岸の河港は未提供だ。同じセーブでこのまま街を歩けるぞ」", 3.2);
+      return { close: true };
+    }
+    if (choiceId === "show_log") {
+      const btn = document.getElementById("btn-menu");
+      const panel = document.getElementById("menu-panel");
+      if (panel && btn) { panel.classList.add("open"); btn.setAttribute("aria-expanded", "true"); }
+      return { close: true };
+    }
+    return { close: true };
+  }
+
+  useBellRing() {
+    if (this.paused || !this.p1.hasBellRing || this.p1.bellCooldown > 0) return false;
+    this.p1.bellCooldown = 3.2;
+    this.bellPulseT = 0.55;
+    const [hu, hv] = this.w.px(this.w.p);
+    this.spawnSparks(hu, hv - 12, 16, "#9efae6");
+    this.sfx.play("echo");
+    let pulled = 0;
+    for (const e of this.enemies) {
+      if (e.dead || Math.abs(e.z - this.w.p[2]) > 0.75) continue;
+      const dx = this.w.p[0] - e.x, dy = this.w.p[1] - e.y, d = Math.hypot(dx, dy);
+      if (d > 0.9 && d <= 5.5) {
+        const pull = Math.min(2.0, d - 0.85);
+        const np = this.w.ground.step([e.x, e.y, e.z], (dx / d) * pull, (dy / d) * pull);
+        e.x = np[0]; e.y = np[1]; e.z = np[2]; e.flash = 0.12;
+        pulled++;
+      }
+    }
+    this.notify(pulled > 0 ? `寄せ鈴が鳴った！（${pulled}体を引き寄せ）` : "寄せ鈴が澄んで響いた", 1.8);
+    return true;
+  }
+
+  stepSena(dt) {
+    const sena = this.senaRef;
+    if (!sena || !this.p1.senaFollowing || this.areaId !== "mossvale_valley") return;
+    this.senaAtkCd = Math.max(0, this.senaAtkCd - dt);
+    // Find nearest living non-boss enemy within 5.5m of player
+    let target = null, bestD = 5.5;
+    for (const e of this.enemies) {
+      if (e.dead || e.boss || Math.abs(e.z - this.w.p[2]) > 0.75) continue;
+      const d = Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]);
+      if (d < bestD) { bestD = d; target = e; }
+    }
+    const goal = target ? [target.x, target.y, target.z] : [this.w.p[0] - 1.1, this.w.p[1] - 0.6, this.w.p[2]];
+    const dx = goal[0] - sena.p[0], dy = goal[1] - sena.p[1], d = Math.hypot(dx, dy);
+    if (d > (target ? 1.15 : 1.35)) {
+      const spd = target ? 2.5 : 2.9;
+      sena.p = this.w.ground.step(sena.p, (dx / d) * spd * dt, (dy / d) * spd * dt);
+    }
+    if (target && d <= 1.55 && this.senaAtkCd <= 0) {
+      this.senaAtkCd = 1.15;
+      const [su, sv] = this.w.px([target.x, target.y, target.z]);
+      this.spawnSparks(su, sv - 10, 6, "#ffb0a4");
+      this.applySecondaryDamage(target, 14, "#ffb0a4");
+    }
+  }
+
   buildSnapshot() {
     this.revision++;
     return {
@@ -367,14 +741,28 @@ export class PixelCombat {
       projectiles: this.projectiles.map(pr => ({ ...pr })),
       drops: this.drops.map(dr => ({ ...dr })),
       echoes: this.echoes.map(ec => ({ ...ec })),
+      p1: normalizeP1(this.p1),
     };
   }
 
   saveNow() {
     try {
+      // Preserve pre-P1 legacy save whether it originated from SAVE_KEY OR BACKUP_KEY!
+      if (this.loadedLegacyRaw && !localStorage.getItem(PRE_P1_BACKUP_KEY)) {
+        localStorage.setItem(PRE_P1_BACKUP_KEY, this.loadedLegacyRaw);
+      }
       const prev = localStorage.getItem(SAVE_KEY);
-      if (this.parseValidSave(prev)) localStorage.setItem(BACKUP_KEY, prev);
+      if (this.parseValidSave(prev)) {
+        localStorage.setItem(BACKUP_KEY, prev);
+        try {
+          const parsed = JSON.parse(prev);
+          if (!parsed.p1 && !localStorage.getItem(PRE_P1_BACKUP_KEY)) {
+            localStorage.setItem(PRE_P1_BACKUP_KEY, prev);
+          }
+        } catch {}
+      }
       localStorage.setItem(SAVE_KEY, JSON.stringify(this.buildSnapshot()));
+      this.loadedLegacyRaw = null;
       this.saveFailed = false;
       return true;
     } catch { this.saveFailed = true; return false; }
@@ -422,6 +810,29 @@ export class PixelCombat {
     this.weaponIdx = (s.weaponIdx ?? 0) % WEAPONS.length;
     this.capeIdx = (s.capeIdx ?? 0) % CAPES.length;
     this.defeatedIds = new Set(Array.isArray(s.defeatedIds) ? s.defeatedIds : []);
+    this.p1 = s.p1 ? normalizeP1(s.p1) : createDefaultP1();
+    const hasLegacyProgress = !s.p1 && (
+      (s.questStage && s.questStage !== "intro") ||
+      (s.kills || 0) > 0 || (s.gold || 0) > 0 || (s.lv || 1) > 1 ||
+      Boolean(s.upgrades?.reach || s.upgrades?.hp) ||
+      (Array.isArray(s.relics) && s.relics.length > 0) ||
+      (Array.isArray(s.defeatedIds) && s.defeatedIds.length > 0)
+    );
+    if (hasLegacyProgress) {
+      // Existing pre-P1 legacy save: skip newcomer intro popup while keeping full progress & questStage!
+      this.p1.named = true;
+      addLog(this.p1, {
+        id: "legacy_migrated",
+        kind: "migration",
+        actorIds: ["player"],
+        place: "litona",
+        method: "schema_v2_p1",
+        provenance: `questStage=${s.questStage || "intro"}`,
+        witnesses: [],
+        result: "引継ぎ完了",
+        text: `旧セーブを引き継ぎ（Lv.${s.lv ?? 1} / ${s.gold ?? 0}G / 進行: ${s.questStage || "intro"}）`,
+      });
+    }
     this.cooldowns = { spin: s.cooldowns?.spin ?? 0, thrust: s.cooldowns?.thrust ?? 0, dodge: s.cooldowns?.dodge ?? 0 };
     this.projectiles = isLegacyRoom ? [] : (Array.isArray(s.projectiles) ? s.projectiles.map(p => ({ ...p })) : []);
     this.drops = isLegacyRoom ? [] : (Array.isArray(s.drops) ? s.drops.map(d => ({ ...d })) : []);
@@ -440,8 +851,14 @@ export class PixelCombat {
 
   loadSave() {
     try {
-      const s = this.parseValidSave(localStorage.getItem(SAVE_KEY)) || this.parseValidSave(localStorage.getItem(BACKUP_KEY));
+      const primaryRaw = localStorage.getItem(SAVE_KEY);
+      const primaryObj = this.parseValidSave(primaryRaw);
+      const backupRaw = !primaryObj ? localStorage.getItem(BACKUP_KEY) : null;
+      const backupObj = !primaryObj ? this.parseValidSave(backupRaw) : null;
+      const s = primaryObj || backupObj;
       if (!s) return null;
+      const rawUsed = primaryObj ? primaryRaw : backupRaw;
+      if (!s.p1 && rawUsed) this.loadedLegacyRaw = rawUsed;
       return this.applySnapshot(s);
     } catch { return null; }
   }
@@ -602,6 +1019,26 @@ export class PixelCombat {
       this.lastSummary = `大苔を退け、${RELICS[rid].name}を手に入れた`;
       this.notify(`大苔撃破！ +${goldGain}G / +${xpGain}XP ・ 装具「${RELICS[rid].name}」獲得！`, 3.4);
       this.sfx.play("quest");
+    } else if (
+      this.p1 &&
+      this.p1.senaFollowing &&
+      !this.p1.settledIds["sena_battle"] &&
+      this.areaId === "mossvale_valley" &&
+      e.kind === "slime" &&
+      this.senaRef &&
+      Math.hypot(this.senaRef.p[0] - e.x, this.senaRef.p[1] - e.y) <= 6.5
+    ) {
+      this.p1.senaKills++;
+      if (this.p1.senaKills >= P1_SLIME_TARGET_KILLS) {
+        const { granted, promoted } = grantCopper(this.p1, "battle", ["sena"], "sena_battle", "strength", 0, this);
+        if (granted) {
+          this.sfx.play("quest");
+          this.lastSummary = "セナと川岸の群れを退け、鳴り銅を得た";
+          this.notify(promoted ? "セナ共闘完了！鳴り銅+1 → Eランク昇格！" : "セナ共闘完了！鳴り銅+1（目撃: セナ）", 3.4);
+        }
+      } else {
+        this.notify(`+${goldGain}G / +${xpGain}XP（セナ共闘 ${this.p1.senaKills}/${P1_SLIME_TARGET_KILLS}）`, 1.8);
+      }
     } else {
       this.notify(`+${goldGain}G / +${xpGain}XP`, 1.4);
     }
@@ -612,6 +1049,7 @@ export class PixelCombat {
   triggerLevelUp() {
     this.lv++; this.nextXp = Math.round(this.nextXp * 1.4);
     this.maxHp += 20; this.hp = this.maxHp; this.atk += 5;
+    this.bannerTitle = null; this.bannerSub = null;
     this.levelUpFx = 2.2; this.hitStop = 0.055; this.shake = 3.8;
     this.sfx.play("levelup");
     const [hu, hv] = this.w.px(this.w.p);
@@ -683,6 +1121,9 @@ export class PixelCombat {
     this.cooldowns.spin = Math.max(0, this.cooldowns.spin - dt);
     this.cooldowns.thrust = Math.max(0, this.cooldowns.thrust - dt);
     this.cooldowns.dodge = Math.max(0, this.cooldowns.dodge - dt);
+    if (this.p1) this.p1.bellCooldown = Math.max(0, (this.p1.bellCooldown || 0) - dt);
+    this.bellPulseT = Math.max(0, this.bellPulseT - dt);
+    this.stepSena(dt);
     if (this.toast) { this.toast.life -= dt; if (this.toast.life <= 0) this.toast = null; }
     if (this.buffer) { this.buffer.t -= dt; if (this.buffer.t <= 0) this.buffer = null; }
     if (this.hitStop > 0) { this.hitStop -= dt; return; }
@@ -773,6 +1214,7 @@ export class PixelCombat {
     if (this.walkGoal && (!this.w.way.length || this.w.seat)) this.walkGoal = null;
     // Update quest marker global & recompute real A* breadcrumb path periodically
     window.__PIXEL_RPG_QUEST__ = this.questStage;
+    window.__PIXEL_RPG_P1__ = this.p1;
     this.guideTimer -= dt;
     if (this.areaId === "mossvale_valley" && this.guideTimer <= 0) {
       this.guideTimer = 0.45;
@@ -953,6 +1395,15 @@ export class PixelCombat {
     for (const ec of this.echoes) {
       out.push([(ec.x - ec.y) * Math.SQRT1_2 + 0.02, (g) => {
         this.drawGroundCircle(g, ec.x, ec.y, ec.z, 1.55, ec.t < 0.25 ? "#fffef0" : "#ffd25a", true);
+      }]);
+    }
+    // Gathering bell soundwave pulse (寄せ鈴 [B])
+    if (this.bellPulseT > 0) {
+      out.push([this.w.near - 0.01, (g) => {
+        const bp = 1 - this.bellPulseT / 0.55;
+        g.globalAlpha = Math.max(0, 1 - bp);
+        this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.8 + bp * 4.5, "#9efae6", false);
+        g.globalAlpha = 1;
       }]);
     }
 
@@ -1250,13 +1701,17 @@ export class PixelCombat {
       // Float level-up banner well ABOVE hero sprite so job swap (Knight/Courier) stays 100% visible!
       const by = Math.max(28, Math.round(y - 78 - Math.sin(Math.min(1, lp * 2.4) * Math.PI * 0.5) * 6));
       g.globalAlpha = ba;
-      g.fillStyle = "rgba(24, 16, 28, 0.90)"; g.fillRect(x - 52, by - 13, 104, 25);
-      g.fillStyle = "rgba(255, 226, 170, 0.65)"; g.fillRect(x - 52, by - 13, 104, 1); g.fillRect(x - 52, by + 11, 104, 1);
-      g.fillRect(x - 52, by - 13, 1, 25); g.fillRect(x + 51, by - 13, 1, 25);
-      g.fillStyle = "#ffe278"; g.font = "bold 10px monospace"; g.textAlign = "center";
-      g.fillText(this.questStage === "delivered" ? "★ DELIVERED ★" : "★ LEVEL UP ★", x, by - 3);
-      g.fillStyle = "#f6eedc"; g.font = "bold 8px monospace";
-      g.fillText(`Lv.${this.lv}  HP+20  ATK+5`, x, by + 7);
+      const titleTxt = this.bannerTitle || (this.questStage === "delivered" ? "★ DELIVERED ★" : "★ LEVEL UP ★");
+      const subTxt = this.bannerSub || `Lv.${this.lv}  HP+20  ATK+5`;
+      g.font = "bold 9px sans-serif";
+      const bw = Math.max(108, Math.ceil(g.measureText(titleTxt).width) + 20);
+      g.fillStyle = "rgba(24, 16, 28, 0.90)"; g.fillRect(x - Math.floor(bw / 2), by - 13, bw, 25);
+      g.fillStyle = "rgba(255, 226, 170, 0.65)"; g.fillRect(x - Math.floor(bw / 2), by - 13, bw, 1); g.fillRect(x - Math.floor(bw / 2), by + 11, bw, 1);
+      g.fillRect(x - Math.floor(bw / 2), by - 13, 1, 25); g.fillRect(x + Math.ceil(bw / 2) - 1, by - 13, 1, 25);
+      g.fillStyle = "#ffe278"; g.textAlign = "center";
+      g.fillText(titleTxt, x, by - 3);
+      g.fillStyle = "#f6eedc"; g.font = "bold 8px sans-serif";
+      g.fillText(subTxt, x, by + 7);
       g.globalAlpha = 1;
     }
     for (const s of this.sparks) { g.fillStyle = s.color; g.fillRect(Math.round(s.x), Math.round(s.y), 2, 2); }

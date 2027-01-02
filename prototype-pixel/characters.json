@@ -9,30 +9,60 @@
     "palette": "crimson"
   },
   {
-    "id": "miel",
-    "name": "ミエル",
-    "role": "named_npc",
+    "id": "towa",
+    "name": "トワ",
+    "role": "innkeeper",
     "poseSet": "studio64_idle",
     "sheet": "./chars/miel.png",
     "spawn": [ -1.45, -7.25, 0.03 ],
-    "line": "水門へ手紙を届けてね。疲れたらベンチで休んでいって！"
+    "line": "宿の灯りが消えて困ってるんだ。"
   },
   {
-    "id": "mill-worker",
-    "name": "工房員トマ",
-    "role": "workshop_npc",
+    "id": "garo",
+    "name": "ガロ",
+    "role": "blacksmith",
     "poseSet": "studio64_idle",
     "sheet": "./chars/mill_worker.png",
     "spawn": [ -4.25, -6.95, 0.0 ],
-    "line": "水車の回り、今日も順調だ。"
+    "line": "あと一打で割れる。そこで止めたのがいい。"
   },
   {
-    "id": "parcel-clerk",
-    "name": "荷札係リナ",
-    "role": "workshop_npc",
+    "id": "nii",
+    "name": "ニイ",
+    "role": "merchant",
     "poseSet": "studio64_idle",
     "sheet": "./chars/parcel_clerk.png",
-    "spawn": [ -2.75, -6.55, 0.0 ],
-    "line": "右の木橋の先に水門と大苔がいるよ。気をつけて！"
+    "spawn": [ -2.75, -6.55, 0.03 ],
+    "line": "その銅、売る？ それとも次の客を連れてくる？"
+  },
+  {
+    "id": "isa",
+    "name": "イサ",
+    "role": "guild_clerk",
+    "poseSet": "studio64_idle",
+    "sheet": "./chars/parcel_clerk.png",
+    "tint": [ 0.72, 0.85, 1.15 ],
+    "spawn": [ -0.65, -8.55, 0.0 ],
+    "line": "記録は事実だけ書きます。"
+  },
+  {
+    "id": "oru",
+    "name": "オル",
+    "role": "ferryman",
+    "poseSet": "studio64_idle",
+    "sheet": "./chars/mill_worker.png",
+    "tint": [ 0.68, 0.84, 1.10 ],
+    "spawn": [ 2.95, -6.85, -0.18 ],
+    "line": "船鐘が鳴れば、対岸にも届く。"
+  },
+  {
+    "id": "sena",
+    "name": "セナ",
+    "role": "companion",
+    "poseSet": "studio64_idle",
+    "sheet": "./chars/miel.png",
+    "tint": [ 1.18, 0.80, 0.78 ],
+    "spawn": [ 0.85, -6.25, 0.03 ],
+    "line": "前に出るよ。後ろの草むら、気をつけて。"
   }
 ]
