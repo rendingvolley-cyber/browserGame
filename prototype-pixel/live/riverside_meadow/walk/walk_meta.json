@@ -1,0 +1,108 @@
+{
+ "version": "1.0",
+ "id": "riverside_meadow",
+ "name": "Riverside Meadow",
+ "width": 1600,
+ "height": 720,
+ "orthoPxPerM": 32.0,
+ "master": "../still_morning.webp",
+ "spawn": {
+  "x": -9.9,
+  "y": -13.0,
+  "z": 0.03,
+  "u": 281.83,
+  "v": 394.35,
+  "floor": 0,
+  "dirIdx": 2
+ },
+ "camera": {
+  "type": "ORTHO_2_1_ISOMETRIC",
+  "unit_m_per_px": 0.03125,
+  "ortho_px_per_m": 32.0,
+  "target": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "cam_pos": [
+   33.6805,
+   -33.6805,
+   27.5
+  ],
+  "sx": [
+   0.7071067811865476,
+   0.7071067811865476,
+   0.0
+  ],
+  "up": [
+   -0.3535533905932738,
+   0.3535533905932738,
+   0.8660254037844386
+  ],
+  "actorDBias": 0.14
+ },
+ "nav": {
+  "file": "nav.bin",
+  "compression": "zlib",
+  "dtype": "uint16_le",
+  "layout": "planar_layers_y_x",
+  "gw": 530,
+  "gh": 479,
+  "layers": 1,
+  "cellM": 0.1,
+  "xMin": -28.0,
+  "yMin": -23.8,
+  "blockedValue": 0,
+  "zOffsetM": 40.0,
+  "zScale": 100.0,
+  "maxStepDeltaM": 0.36
+ },
+ "depth": {
+  "file": "depth.bin",
+  "compression": "zlib",
+  "width": 1600,
+  "height": 720,
+  "layout": "planar_uint16le_depth_then_uint8_type",
+  "depthByteOffset": 0,
+  "typeByteOffset": 2304000,
+  "depthOffset": 64.0,
+  "depthScale": 100.0
+ },
+ "sitAnchors": [],
+ "interacts": [],
+ "places": {
+  "solo": [
+   -4.45,
+   -7.57,
+   0.0
+  ],
+  "shallows": [
+   4.24,
+   -6.36,
+   0.0
+  ],
+  "pack": [
+   5.73,
+   3.46,
+   0.0
+  ],
+  "forest_entry": [
+   16.12,
+   13.29,
+   0.0
+  ]
+ },
+ "links": [],
+ "light": {
+  "file": "light.bin",
+  "compression": "zlib",
+  "cell": 16,
+  "w": 100,
+  "h": 45,
+  "moods": [
+   "morning",
+   "sunset",
+   "night"
+  ]
+ }
+}

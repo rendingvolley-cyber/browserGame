@@ -11,6 +11,21 @@ export const BACKUP_KEY = "mossvale.pixel.slice.save.backup";
 export const SAVE_SCHEMA = 2;
 
 export const AREAS = {
+  litna_town: {
+    id: "litna_town", name: "リトナ宿場", mood: "morning", seamless: true,
+    spawn: [-8.344, -11.738, 0.0], portalEast: [17.324, 14.496, 0.0], portalWest: null,
+    enemies: [],
+  },
+  riverside_meadow: {
+    id: "riverside_meadow", name: "川縁の草原", mood: "morning", seamless: true,
+    spawn: [-9.899, -13.011, 0.0], portalWest: [-13.435, -16.263, 0.0], portalEast: [16.122, 13.294, 0.0],
+    enemies: [
+      { id: "rm_slime_solo", kind: "slime", x: -4.455, y: -7.566, z: 0.0, hp: 35, def: 0, atk: 8, name: "苔スライム" },
+      { id: "rm_slime_p1", kind: "slime", x: 5.728, y: 3.465, z: 0.0, hp: 43, def: 2, atk: 10, name: "苔スライム" },
+      { id: "rm_slime_p2", kind: "slime", x: 8.627, y: 4.101, z: 0.0, hp: 43, def: 2, atk: 10, name: "苔スライム" },
+      { id: "rm_shooter_p3", kind: "shooter", x: 7.778, y: 6.647, z: 0.0, hp: 48, def: 2, atk: 10, name: "莢射ち虫" },
+    ],
+  },
   mossvale_valley: {
     id: "mossvale_valley", name: "モスヴェール谷", mood: "morning", seamless: true,
     spawn: [1.45, -7.25, 0.03], portalEast: [6.0, 5.0, 0.03], portalWest: null,
@@ -254,7 +269,7 @@ export class PixelCombat {
   }
 
   resetExpedition(tryLoad = false) {
-    this.areaId = "mossvale_valley";
+    this.areaId = "litna_town";
     this.questStage = "intro"; // intro -> carry -> boss_down -> delivered
     this.route = "canal"; // canal (渡り鈴) | ridge (留め金)
     this.relics = [];
@@ -294,7 +309,7 @@ export class PixelCombat {
 
   get weapon() { return WEAPONS[this.weaponIdx]; }
   get cape() { return CAPES[this.capeIdx]; }
-  get area() { return AREAS[this.areaId] || AREAS.mossvale_valley; }
+  get area() { return AREAS[this.areaId] || AREAS.litna_town; }
   get objectiveText() {
     const imode = (typeof window !== "undefined" && window.__PIXEL_RPG_INPUT_MODE__) || "keyboard";
     const keyTag = imode === "gamepad" ? "[A]" : (imode === "touch" ? "タップ" : "[E]");
@@ -302,12 +317,16 @@ export class PixelCombat {
       const bossAlive = this.enemies.some(e => e.boss && !e.dead);
       return bossAlive ? "旧鉱山（鐘喰いの鐘は溜め突きで妨害可）" : "旧鉱山制圧！（[K]で再遠征可）";
     }
+    if (this.areaId === "riverside_meadow") {
+      const alive = this.enemies.filter(e => !e.dead).length;
+      return alive > 0 ? `川縁の草原（単体→群れ・残${alive}体）` : "川縁の草原制圧！（東の石門から霧杉の森へ）";
+    }
     if (this.areaId === "mist_forest") {
       const alive = this.enemies.filter(e => !e.dead).length;
       return alive > 0 ? `霧杉の森（集団戦・残${alive}体）` : "霧杉の森制圧！（[K]で再配置可）";
     }
     const p1 = this.p1;
-    if (p1 && this.areaId === "mossvale_valley") {
+    if (p1 && (this.areaId === "litna_town" || this.areaId === "mossvale_valley")) {
       if (!p1.innLit) return "宿の灯芯を調べて点灯";
       if (p1.rank === "UNREG") return `${keyTag} イサと話す（Fランク登録）`;
       if (p1.markerCleared) {
@@ -323,9 +342,19 @@ export class PixelCombat {
     return "配達完了！自由探索";
   }
   get objectiveTarget() {
+    if (this.areaId === "riverside_meadow") {
+      const first = this.enemies.find(e => !e.dead);
+      return first ? { pos: [first.x, first.y, first.z], label: first.name } : { pos: [16.122, 13.294, 0.0], label: "霧杉の森" };
+    }
     const p1 = this.p1;
-    if (p1 && this.areaId === "mossvale_valley") {
+    if (p1 && (this.areaId === "litna_town" || this.areaId === "mossvale_valley")) {
       if (p1.markerCleared) return null; // Clear guidance markers after first choice!
+      if (this.areaId === "litna_town") {
+        if (!p1.innLit) return { pos: [-8.415, -9.546, 0.0], label: "灯芯" };
+        if (p1.rank === "UNREG") return { pos: [3.606, 5.303, 0.0], label: "イサ" };
+        if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return { pos: [12.940, 0.495, 0.0], label: "オル・ニイ" };
+        return { pos: [14.849, 6.364, 0.0], label: "セナ・橋" };
+      }
       if (!p1.innLit) return { pos: [-0.55, -5.25, 0.03], label: "灯芯" };
       if (p1.rank === "UNREG") return { pos: [-0.65, -8.55, 0.0], label: "イサ" };
       if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return { pos: [2.95, -6.85, -0.18], label: "オル・ニイ" };
@@ -416,7 +445,7 @@ export class PixelCombat {
   }
 
   interactNpc(npc) {
-    if (this.p1 && this.areaId === "mossvale_valley") {
+    if (this.p1 && (this.areaId === "litna_town" || this.areaId === "mossvale_valley")) {
       const dlg = buildNpcDialog(npc.id, this.p1, this);
       if (dlg && this.onDialogOpen) {
         this.onDialogOpen(npc.id, dlg);
@@ -832,7 +861,7 @@ export class PixelCombat {
 
   stepSena(dt) {
     const sena = this.senaRef;
-    if (!sena || !this.p1.senaFollowing || this.areaId !== "mossvale_valley") return;
+    if (!sena || !this.p1.senaFollowing || (this.areaId !== "litna_town" && this.areaId !== "mossvale_valley")) return;
     this.senaAtkCd = Math.max(0, this.senaAtkCd - dt);
     this.senaPathTimer -= dt;
     // Find nearest living non-boss enemy within 5.5m of player
@@ -876,7 +905,7 @@ export class PixelCombat {
   buildSnapshot() {
     this.revision++;
     const core = {
-      schemaVersion: SAVE_SCHEMA, mapRev: 3, revision: this.revision,
+      schemaVersion: SAVE_SCHEMA, mapRev: 4, revision: this.revision,
       savedAt: new Date().toISOString(),
       avatarId: this.avatarId || null,
       areaId: this.areaId, questStage: this.questStage, route: this.route,
@@ -954,10 +983,10 @@ export class PixelCombat {
   }
 
   applySnapshot(s) {
-    // Seamless v1 -> v2 migration + auto-migrate old single-screen saves into seamless mossvale_valley
+    // Seamless v1 -> v2 migration + auto-migrate old maps (incl. mossvale_valley) safely into new canonical litna_town!
     this.revision = s.revision || 0;
-    const isLegacyRoom = s.areaId === "heron_mill" || s.areaId === "canal_ridge" || s.areaId === "sluice_gate" || s.mapRev !== 3;
-    this.areaId = AREAS[s.areaId] && !isLegacyRoom ? s.areaId : "mossvale_valley";
+    const isLegacyRoom = s.areaId === "heron_mill" || s.areaId === "canal_ridge" || s.areaId === "sluice_gate" || s.areaId === "mossvale_valley" || s.mapRev !== 4;
+    this.areaId = AREAS[s.areaId] && !isLegacyRoom ? s.areaId : "litna_town";
     this.questStage = s.questStage || "intro";
     this.route = s.route === "ridge" ? "ridge" : "canal";
     this.relics = Array.isArray(s.relics) ? s.relics : [];
@@ -1012,7 +1041,7 @@ export class PixelCombat {
       const c = this.w.ground.cell(s.p, 0.85);
       if (c >= 0) this.w.p = this.w.ground.pos(c);
     } else {
-      const c = this.w.ground.cell(AREAS.mossvale_valley.spawn, 0.85);
+      const c = this.w.ground.cell(AREAS.litna_town.spawn, 0.85);
       if (c >= 0) this.w.p = this.w.ground.pos(c);
     }
     if (typeof s.dir === "number") this.w.dir = s.dir;
@@ -1200,7 +1229,7 @@ export class PixelCombat {
   }
 
   unlockSpellbladeTrial() {
-    if (this.areaId !== "mossvale_valley") {
+    if (this.areaId !== "litna_town" && this.areaId !== "mossvale_valley") {
       this.notify("リトナのガロの元でのみ試練に挑戦できます");
       return false;
     }
@@ -1514,7 +1543,7 @@ export class PixelCombat {
       this.p1 &&
       this.p1.senaFollowing &&
       !this.p1.settledIds["sena_battle"] &&
-      this.areaId === "mossvale_valley" &&
+      (this.areaId === "litna_town" || this.areaId === "riverside_meadow" || this.areaId === "mossvale_valley") &&
       e.kind === "slime" &&
       this.senaRef &&
       Math.hypot(this.senaRef.p[0] - e.x, this.senaRef.p[1] - e.y) <= 6.5
@@ -1832,7 +1861,7 @@ export class PixelCombat {
     window.__PIXEL_RPG_QUEST__ = this.questStage;
     window.__PIXEL_RPG_P1__ = this.p1;
     this.guideTimer -= dt;
-    if (this.areaId === "mossvale_valley" && this.guideTimer <= 0) {
+    if ((this.areaId === "litna_town" || this.areaId === "mossvale_valley") && this.guideTimer <= 0) {
       this.guideTimer = 0.45;
       const tObj = this.objectiveTarget;
       this.guidePath = tObj ? (this.w.ground.path(this.w.p, tObj.pos, 1.2) || []) : [];
@@ -1987,7 +2016,7 @@ export class PixelCombat {
       }
       this.w.way = []; this.w.seat = null;
       this.invuln = 1.6;
-      if (this.areaId !== "mossvale_valley" && this.onDefeatToTown) {
+      if (this.areaId !== "litna_town" && this.areaId !== "mossvale_valley" && this.onDefeatToTown) {
         this.onDefeatToTown();
       } else {
         const sp = AREAS[this.areaId].spawn;
@@ -2023,7 +2052,7 @@ export class PixelCombat {
   betweenEntries(mood) {
     const out = [];
     // Area portal ground beacons with floating [E] tag when hero approaches
-    if (this.areaId === "heron_mill" || this.areaId === "mossvale_valley") {
+    if (this.areaId === "heron_mill" || this.areaId === "litna_town" || this.areaId === "mossvale_valley") {
       // Hero silhouette crisp contact shadow boost so protagonist never blends into busy grass/flowers
     }
     const drawPortal = (pos, col, dirMark) => {
@@ -2239,11 +2268,15 @@ export class PixelCombat {
     for (const dr of this.drops) {
       out.push([(dr.x - dr.y) * Math.SQRT1_2 + 0.04, (g) => {
         const [u, v] = this.w.px([dr.x, dr.y, dr.z]);
-        const bob = Math.round(Math.sin(this.t * 6 + dr.x) * 1.5);
-        g.fillStyle = "rgba(24,18,22,0.34)"; g.fillRect(Math.round(u) - 3, Math.round(v), 6, 2);
-        g.fillStyle = "#2b2016"; g.fillRect(Math.round(u) - 3, Math.round(v) - 6 + bob, 6, 6);
-        g.fillStyle = "#ffd85a"; g.fillRect(Math.round(u) - 2, Math.round(v) - 5 + bob, 4, 4);
-        g.fillStyle = "#fffbe0"; g.fillRect(Math.round(u) - 1, Math.round(v) - 4 + bob, 2, 2);
+        const cx = Math.round(u), cy = Math.round(v - 4 + Math.sin(this.t * 6 + dr.x) * 1.5);
+        g.fillStyle = "rgba(24,18,22,0.30)";
+        g.beginPath(); g.ellipse(cx, Math.round(v), 4, 2, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#5c3b10";
+        g.beginPath(); g.arc(cx, cy, 4, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#ffd95a";
+        g.beginPath(); g.arc(cx, cy, 3, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#fffce0";
+        g.fillRect(cx - 1, cy - 2, 2, 2);
       }]);
     }
     for (const tr of this.traps) {
@@ -2345,28 +2378,36 @@ export class PixelCombat {
         }
       }]);
     }
-    // Dynamic A* breadcrumb diamonds pointing from player straight to current objective (Miel / Sluice Boss)!
-    if (this.areaId === "mossvale_valley" && this.guidePath && this.guidePath.length >= 2) {
+    // Soft glowing directional breadcrumb sparkles (never blocky black-bordered squares!)
+    if ((this.areaId === "litna_town" || this.areaId === "mossvale_valley") && this.guidePath && this.guidePath.length >= 2) {
       out.push([990, (g) => {
         const pts = [];
         for (let i = 0; i < this.guidePath.length - 1; i++) {
           const a = this.guidePath[i], b = this.guidePath[i + 1];
           const segD = Math.hypot(b[0] - a[0], b[1] - a[1]);
-          const n = Math.max(1, Math.floor(segD / 1.15));
+          const n = Math.max(1, Math.floor(segD / 1.35));
           for (let k = 1; k <= n; k++) {
             const t = k / n;
             pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
           }
         }
-        const limit = Math.min(pts.length, 9);
-        const col = this.questStage === "carry" ? "#ffe078" : "#9ffce8";
+        const limit = Math.min(pts.length, 6);
+        const col = this.questStage === "carry" ? "#ffe484" : "#b8fff0";
         for (let i = 0; i < limit; i++) {
           const [du, dv] = this.w.px(pts[i]);
           const rx = Math.round(du), ry = Math.round(dv - 2);
-          const pulse = 0.55 + 0.35 * Math.sin(this.t * 5 - i * 0.65);
-          g.globalAlpha = pulse * (1 - i / (limit + 2) * 0.35);
-          g.fillStyle = "#22161c"; g.fillRect(rx - 3, ry - 2, 7, 5);
-          g.fillStyle = col; g.fillRect(rx - 2, ry - 1, 5, 3);
+          const pulse = 0.35 + 0.40 * Math.sin(this.t * 4.5 - i * 0.7);
+          g.globalAlpha = pulse * (1 - i / (limit + 2) * 0.5);
+          g.fillStyle = col;
+          g.beginPath();
+          g.moveTo(rx, ry - 3);
+          g.lineTo(rx + 4, ry);
+          g.lineTo(rx, ry + 3);
+          g.lineTo(rx - 4, ry);
+          g.closePath();
+          g.fill();
+          g.fillStyle = "#fffef2";
+          g.beginPath(); g.arc(rx, ry, 1.2, 0, Math.PI * 2); g.fill();
         }
         g.globalAlpha = 1;
       }]);

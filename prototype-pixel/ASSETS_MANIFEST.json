@@ -28,6 +28,14 @@
       "submissionAllowed": false
     },
     {
+      "assetId": "litna_residents_and_props_v1",
+      "paths": ["chars/npc_towa.png", "chars/npc_garo.png", "chars/npc_nii.png", "chars/npc_isa.png", "chars/npc_oru.png", "chars/npc_sena.png", "chars/npc_first_guest.png", "props/prop_wick_wet.png", "props/prop_wick_spare.png", "props/prop_drift_crate.png", "props/prop_guild_board.png"],
+      "generator": "Muse (mossvale_litna_residents_and_props_v1.zip, Drive 1whvBw-lQH7DOs9oK_lDS84WnruwIRlYO, SHA256 2bf296cd...)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
       "assetId": "fox_ice_swordsman",
       "paths": ["chars/fox_*.png"],
       "generator": "Muse (mossvale_fox_hero_v1.zip / mossvale_fox_motion_pack_v2.zip)",

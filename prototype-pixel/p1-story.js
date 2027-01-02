@@ -5,14 +5,14 @@
 export const PRE_P1_BACKUP_KEY = "mossvale.pixel.slice.save.pre_p1_backup";
 
 export const P1_PROPS = [
-  { id: "wick", name: "濡れた灯芯", pos: [-0.55, -5.25, 0.03] },
-  { id: "spare_wick", name: "軒下の予備", pos: [-2.45, -5.45, 0.0] },
-  { id: "drift_crate", name: "浅瀬の漂着箱", pos: [-0.40, -11.80, 0.0] },
-  { id: "guild_board", name: "ギルド掲示板", pos: [-0.15, -8.85, 0.0] },
+  { id: "wick", name: "濡れた灯芯", pos: [-8.415, -9.546, 0.0] },
+  { id: "spare_wick", name: "軒下の予備", pos: [-13.647, -12.374, 0.0] },
+  { id: "drift_crate", name: "浅瀬の漂着箱", pos: [14.60, 3.80, 0.0] },
+  { id: "guild_board", name: "ギルド掲示板", pos: [2.121, 3.253, 0.0] },
 ];
 
-export const P1_PIER_BELL_POS = [4.60, -6.70, -0.18];
-export const P1_PIER_GUEST_POS = [3.95, -6.70, -0.18];
+export const P1_PIER_BELL_POS = [15.061, 0.071, 0.0];
+export const P1_PIER_GUEST_POS = [13.294, -1.131, 0.0];
 
 export const P1_SLIME_TARGET_KILLS = 2;
 
@@ -455,7 +455,22 @@ export function buildNpcDialog(npcId, p1, combat) {
   return null;
 }
 
-// Crisp diegetic pixel props (wet wick, spare wick, drifted crate, guild board)
+const P1_PROP_SPRITES = {};
+const P1_PROP_FILES = {
+  wick: "./props/prop_wick_wet.png",
+  spare_wick: "./props/prop_wick_spare.png",
+  drift_crate: "./props/prop_drift_crate.png",
+  guild_board: "./props/prop_guild_board.png",
+};
+if (typeof Image !== "undefined") {
+  for (const [id, url] of Object.entries(P1_PROP_FILES)) {
+    const img = new Image();
+    img.src = url;
+    P1_PROP_SPRITES[id] = img;
+  }
+}
+
+// Real Muse pixel-art props (wet wick dish, spare wick tray, mossy drift crate, guild bulletin board)
 export function getP1PropEntries(w, t, p1, mood) {
   const out = [];
   const nearProp = (pos, maxD = 1.65) =>
@@ -464,7 +479,7 @@ export function getP1PropEntries(w, t, p1, mood) {
   const drawTag = (g, u, v, txt, col = "#ffe89a") => {
     g.font = "bold 8px sans-serif";
     const tw = Math.ceil(g.measureText(txt).width) + 10;
-    const bx = Math.round(u), by = Math.round(v - 20 + Math.sin(t * 4.5) * 1.2);
+    const bx = Math.round(u), by = Math.round(v - 28 + Math.sin(t * 4.5) * 1.2);
     g.fillStyle = "rgba(24,16,28,0.92)";
     g.fillRect(bx - Math.floor(tw / 2), by - 9, tw, 12);
     g.fillStyle = col;
@@ -475,6 +490,13 @@ export function getP1PropEntries(w, t, p1, mood) {
     g.fillText(txt, bx, by);
   };
 
+  const propDrawSize = {
+    wick: 22,
+    spare_wick: 26,
+    drift_crate: 30,
+    guild_board: 38,
+  };
+
   for (const pr of P1_PROPS) {
     if ((pr.id === "wick" || pr.id === "spare_wick") && p1.innLit) continue;
     if (pr.id === "drift_crate" && p1.settledIds["shallow_crate"]) continue;
@@ -483,31 +505,35 @@ export function getP1PropEntries(w, t, p1, mood) {
       const [u, v] = w.px(pr.pos);
       const x = Math.round(u), y = Math.round(v);
       const pulse = Math.sin(t * 4 + pr.pos[0]) > 0.2;
-      if (pr.id === "wick") {
-        g.fillStyle = "rgba(20,16,26,0.35)"; g.fillRect(x - 5, y - 1, 10, 3);
-        g.fillStyle = "#2d241c"; g.fillRect(x - 4, y - 5, 8, 5);
-        g.fillStyle = "#c8e0f0"; g.fillRect(x - 3, y - 4, 6, 3);
-        g.fillStyle = pulse ? "#fff6c2" : "#78d8ff"; g.fillRect(x - 1, y - 6, 2, 2);
-      } else if (pr.id === "spare_wick") {
-        g.fillStyle = "rgba(20,16,26,0.35)"; g.fillRect(x - 5, y - 1, 10, 3);
-        g.fillStyle = "#3a2818"; g.fillRect(x - 4, y - 6, 8, 6);
-        g.fillStyle = "#e6b868"; g.fillRect(x - 3, y - 5, 6, 4);
-        g.fillStyle = pulse ? "#fffbe0" : "#ffd25a"; g.fillRect(x - 1, y - 4, 2, 2);
-      } else if (pr.id === "drift_crate") {
-        const bob = Math.round(Math.sin(t * 2.8) * 1);
-        g.fillStyle = "rgba(20,40,60,0.38)"; g.fillRect(x - 8, y - 1, 16, 4);
-        g.fillStyle = "#2c1d12"; g.fillRect(x - 7, y - 10 + bob, 14, 10);
-        g.fillStyle = "#9c6c3c"; g.fillRect(x - 6, y - 9 + bob, 12, 8);
-        g.fillStyle = "#5c3d22"; g.fillRect(x - 6, y - 5 + bob, 12, 1);
-        g.fillStyle = pulse ? "#b8f6ff" : "#58dcff"; g.fillRect(x - 1, y - 12 + bob, 3, 2);
-      } else if (pr.id === "guild_board") {
-        g.fillStyle = "rgba(20,16,26,0.32)"; g.fillRect(x - 8, y - 1, 16, 3);
-        g.fillStyle = "#3b2618"; g.fillRect(x - 7, y - 16, 2, 16); g.fillRect(x + 5, y - 16, 2, 16);
-        g.fillStyle = "#5a3c24"; g.fillRect(x - 8, y - 20, 16, 12);
-        g.fillStyle = "#f2e8cc"; g.fillRect(x - 6, y - 18, 5, 6); g.fillRect(x + 1, y - 17, 5, 5);
-        g.fillStyle = "#e06444"; g.fillRect(x - 4, y - 18, 2, 1);
+      const spr = P1_PROP_SPRITES[pr.id];
+      const sz = propDrawSize[pr.id] || 28;
+      const bob = pr.id === "drift_crate" ? Math.round(Math.sin(t * 2.6) * 1) : 0;
+
+      // Soft contact shadow ellipse matching prop footprint
+      g.fillStyle = pr.id === "drift_crate" ? "rgba(18,38,56,0.34)" : "rgba(20,16,26,0.30)";
+      g.beginPath();
+      g.ellipse(x, y, Math.round(sz * 0.42), Math.max(3, Math.round(sz * 0.14)), 0, 0, Math.PI * 2);
+      g.fill();
+
+      if (spr && spr.complete && spr.naturalWidth > 0) {
+        g.save();
+        g.imageSmoothingEnabled = false;
+        // Anchor bottom of 64px cell (y≈60) straight onto world ground point
+        g.drawImage(spr, Math.round(x - sz / 2), Math.round(y - sz * 0.92 + bob), sz, sz);
+        // Subtle gentle glint on interactive story pickups (never a blocky square!)
+        if (pr.id !== "guild_board") {
+          const ga = pulse ? 0.85 : 0.40;
+          g.fillStyle = pr.id === "drift_crate"
+            ? `rgba(145, 250, 232, ${ga})`
+            : `rgba(255, 236, 152, ${ga})`;
+          const gx = x + (pr.id === "wick" ? 0 : 2);
+          const gy = y - Math.round(sz * 0.56) + bob;
+          g.fillRect(gx, gy - 2, 1, 5);
+          g.fillRect(gx - 2, gy, 5, 1);
+        }
+        g.restore();
       }
-      if (nearProp(pr.pos, 1.8)) {
+      if (nearProp(pr.pos, 1.85)) {
         const im = (typeof window !== "undefined" && window.__PIXEL_RPG_INPUT_MODE__) || "keyboard";
         const kTag = im === "gamepad" ? "[A]" : (im === "touch" ? "タップ" : "[E]");
         drawTag(g, u, v, `${kTag} ${pr.name}`, pr.id === "drift_crate" ? "#9efae6" : "#ffe89a");
@@ -532,17 +558,18 @@ export function paintInnAndPierOverlay(g, w, t, p1, mood) {
     g.fill();
   };
 
-  // Exact mill facade + side-wall window polygons measured from mill_grid.png & side_win_grid.png (1280x720)
+  // Exact litna_town Inn facade + side-wall window polygons measured from litna_inn_grid.png (1600x720)
   const windows = [
-    [[371, 250], [387, 258], [387, 286], [371, 278]], // front upper-left
-    [[421, 275], [437, 283], [437, 311], [421, 303]], // front upper-right
-    [[431, 344], [446, 352], [446, 376], [431, 368]], // front lower-right kitchen
-    [[480, 293], [496, 285], [496, 303], [480, 311]], // side upper-left
-    [[538, 260], [555, 260], [555, 274], [538, 281]], // side upper-right
-    [[549, 312], [566, 304], [566, 330], [549, 338]], // side lower-right
+    [[252, 160], [271, 169], [271, 198], [252, 189]], // front upper-left
+    [[306, 187], [325, 196], [325, 224], [306, 215]], // front upper-right
+    [[318, 254], [337, 263], [337, 290], [318, 281]], // front lower-right kitchen
+    [[366, 206], [386, 197], [386, 222], [366, 231]], // side upper-left
+    [[406, 188], [425, 179], [425, 202], [406, 211]], // side upper-right
+    [[369, 255], [388, 246], [388, 276], [369, 285]], // side lower-left
+    [[406, 236], [426, 227], [426, 258], [406, 267]], // side lower-right
   ];
-  const attic = [404, 244, 5, 10];
-  const wallLamp = [371, 331];
+  const doorGlass = [[273, 218], [297, 229], [297, 272], [273, 261]];
+  const wallLamp = [271, 248];
 
   g.save();
   if (!p1.innLit) {
@@ -554,23 +581,21 @@ export function paintInnAndPierOverlay(g, w, t, p1, mood) {
       g.lineWidth = 1;
       g.stroke();
     }
-    g.fillStyle = paneCol;
-    g.beginPath(); g.ellipse(attic[0], attic[1], attic[2], attic[3], 0, 0, Math.PI * 2); g.fill();
-    // Unlit door lantern + subtle doorway cue so door stays readable even in the dark
+    fillQuad(doorGlass, paneCol);
+    // Unlit door lantern + subtle doorway edge cue
     g.fillStyle = "rgba(28, 32, 42, 0.9)";
     g.fillRect(wallLamp[0] - 3, wallLamp[1] - 4, 6, 7);
     g.fillStyle = "rgba(180, 210, 230, 0.25)";
-    g.fillRect(390, 324, 2, 42);
+    g.fillRect(284, 228, 2, 40);
   } else {
-    // Lit warm golden inn windows + daytime glint + water reflection!
+    // Lit warm golden inn windows + daytime glint!
     const glowAlpha = isDark ? 0.92 * pulse : (isSunset ? 0.78 * pulse : 0.56 * pulse);
     for (const q of windows) {
       fillQuad(q, `rgba(255, 214, 104, ${glowAlpha})`);
       g.fillStyle = `rgba(255, 246, 200, ${glowAlpha * 0.65})`;
       g.fillRect(q[0][0] + 4, q[0][1] + 7, 5, 8);
     }
-    g.fillStyle = `rgba(255, 214, 104, ${glowAlpha})`;
-    g.beginPath(); g.ellipse(attic[0], attic[1], attic[2], attic[3], 0, 0, Math.PI * 2); g.fill();
+    fillQuad(doorGlass, `rgba(255, 208, 96, ${glowAlpha * 0.9})`);
 
     // Glowing wall lantern + soft radial halo
     const rad = g.createRadialGradient(wallLamp[0], wallLamp[1], 1, wallLamp[0], wallLamp[1], isDark ? 44 : 26);
@@ -580,14 +605,6 @@ export function paintInnAndPierOverlay(g, w, t, p1, mood) {
     g.beginPath(); g.arc(wallLamp[0], wallLamp[1], isDark ? 44 : 26, 0, Math.PI * 2); g.fill();
     g.fillStyle = "#fff8d6";
     g.fillRect(wallLamp[0] - 2, wallLamp[1] - 3, 4, 6);
-
-    // Warm shimmer reflection on the canal directly below the inn!
-    for (let i = 0; i < 6; i++) {
-      const rx = 435 + i * 7 + Math.round(Math.sin(t * 2.5 + i) * 3);
-      const ry = 482 + i * 4;
-      g.fillStyle = `rgba(255, 224, 128, ${isDark ? 0.42 : 0.24})`;
-      g.fillRect(rx, ry, 10 - (i % 3) * 2, 2);
-    }
   }
 
   // Pier ship bell post & lantern (at outer wooden jetty!)

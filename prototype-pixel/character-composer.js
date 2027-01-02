@@ -90,25 +90,11 @@ export class CharacterRoster {
         bmp: finalBmp, homeP: [...p], p: [...p], phase: roster.npcs.length * 1.9,
       });
     }
-    // Optional arriving traveler/guest sprite shown on the jetty once pierLit === true
+    // Unique arriving traveler/guest sprite (npc_first_guest.png — NO recolor!) shown on the jetty once pierLit === true
     try {
-      const gr = await fetch("./chars/parcel_clerk.png");
+      const gr = await fetch("./chars/npc_first_guest.png");
       if (gr.ok) {
-        const gbmp = await createImageBitmap(await gr.blob());
-        const gc = new OffscreenCanvas(gbmp.width, gbmp.height);
-        const gg = gc.getContext("2d");
-        gg.drawImage(gbmp, 0, 0);
-        const gim = gg.getImageData(0, 0, gc.width, gc.height), gd = gim.data;
-        for (let i = 0; i < gd.length; i += 4) {
-          if (gd[i + 3] < 64) continue;
-          const lum = gd[i] * 0.3 + gd[i + 1] * 0.59 + gd[i + 2] * 0.11;
-          if (lum < 48) continue;
-          gd[i] = Math.min(255, Math.round(gd[i] * 1.12));
-          gd[i + 1] = Math.min(255, Math.round(gd[i + 1] * 1.05));
-          gd[i + 2] = Math.min(255, Math.round(gd[i + 2] * 0.72));
-        }
-        gg.putImageData(gim, 0, 0);
-        roster.pierGuestBmp = gc;
+        roster.pierGuestBmp = await createImageBitmap(await gr.blob());
       }
     } catch {}
     return roster;
@@ -125,7 +111,7 @@ export class CharacterRoster {
     return best;
   }
 
-  // Returns scene.draw({ between }) entries for all living NPCs (depth.bin + light.bin single-pass + 1px idle breath!)
+  // Returns scene.draw({ between }) entries for all living NPCs (depth.bin + light.bin + native 2-frame idle!)
   betweenEntries(mood) {
     const out = [];
     const { width: W, height: H } = this.w.meta;
@@ -138,10 +124,14 @@ export class CharacterRoster {
         g.fillStyle = "rgba(24,18,22,0.34)";
         g.fillRect(Math.round(u) - 7, Math.round(v) - 1, 14, 3);
         g.fillRect(Math.round(u) - 5, Math.round(v) - 2, 10, 5);
-        // Zero-extra-image living 1px breathing (upper body only, feet locked at y=58!)
-        const breathe = Math.sin(this.t * 2.1 + n.phase) > 0.45 ? -1 : 0;
+        // Native 2-frame breathing idle strip (128x64 -> frame 0 / frame 1) with fallback for 64x64 legacy sheets
+        const has2 = n.bmp.width >= 128;
+        const frameIdx = has2 && Math.sin(this.t * 2.1 + n.phase) > 0.35 ? 1 : 0;
+        const breathe = !has2 && Math.sin(this.t * 2.1 + n.phase) > 0.45 ? -1 : 0;
         this.sg.clearRect(0, 0, 64, 64);
-        if (breathe) {
+        if (has2) {
+          this.sg.drawImage(n.bmp, frameIdx * 64, 0, 64, 64, 0, 0, 64, 64);
+        } else if (breathe) {
           this.sg.drawImage(n.bmp, 0, 0, 64, 44, 0, -1, 64, 44);
           this.sg.drawImage(n.bmp, 0, 44, 64, 20, 0, 44, 64, 20);
         } else {
@@ -199,7 +189,7 @@ export class CharacterRoster {
     // Arriving traveler on the wooden jetty once pierLit === true!
     const p1State = window.__PIXEL_RPG_P1__;
     if (p1State?.pierLit && this.pierGuestBmp) {
-      const gp = [3.95, -6.70, -0.18];
+      const gp = [13.294, -1.131, 0.0];
       const near = (gp[0] - gp[1]) * Math.SQRT1_2 + 0.05;
       out.push([near, (g) => {
         const [u, v] = this.w.px(gp);
@@ -208,7 +198,10 @@ export class CharacterRoster {
         g.fillStyle = "rgba(24,18,22,0.34)";
         g.fillRect(Math.round(u) - 7, Math.round(v) - 1, 14, 3);
         this.sg.clearRect(0, 0, 64, 64);
-        this.sg.drawImage(this.pierGuestBmp, 0, breathe);
+        const hasG2 = this.pierGuestBmp.width >= 128;
+        const gIdx = hasG2 && Math.sin(this.t * 2.0 + 0.7) > 0.35 ? 1 : 0;
+        if (hasG2) this.sg.drawImage(this.pierGuestBmp, gIdx * 64, 0, 64, 64, 0, 0, 64, 64);
+        else this.sg.drawImage(this.pierGuestBmp, 0, breathe);
         const im = this.sg.getImageData(0, 0, 64, 64), a = im.data;
         const [r1, g1, b1] = this.w.shine(u, v - 10, mood);
         const own = (gp[0] - gp[1]) * S38 + gp[2] * 0.5;
