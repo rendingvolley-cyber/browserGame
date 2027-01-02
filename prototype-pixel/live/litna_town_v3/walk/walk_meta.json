@@ -47,7 +47,7 @@
   "dtype": "uint16_le",
   "layout": "planar_layers_y_x",
   "gw": 481,
-  "gh": 292,
+  "gh": 285,
   "layers": 1,
   "cellM": 0.1,
   "xMin": -20.0,

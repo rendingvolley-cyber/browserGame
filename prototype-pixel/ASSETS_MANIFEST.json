@@ -76,6 +76,22 @@
       "submissionAllowed": false
     },
     {
+      "assetId": "ch01_blender_dioramas_v2",
+      "paths": ["live/litna_town_v3/", "live/riverside_meadow_v2/", "live/mist_forest_v2/", "live/old_mine_v2/", "litna_town_v3/*.py", "riverside_meadow_v2/*.py", "mist_forest_v2/*.py", "old_mine_v2/*.py"],
+      "generator": "Blender 5.3.1 + _kit/pixelize.py (original MOSSVALE Astra blueprints, using MIT/CC0 _kit library sprites)",
+      "license": "Original project assets (uses MIT/CC0 _kit components; see LICENSE_nb3_pixel_craft)",
+      "distributionAllowed": true,
+      "submissionAllowed": true
+    },
+    {
+      "assetId": "world_map_v2_blender",
+      "paths": ["world_map/v2/morning.webp", "world_map/v2/sunset.webp", "world_map/v2/night.webp", "world_map/v2/map.json", "world_map_v2/*.py"],
+      "generator": "Blender 5.3.1 + _kit/pixelize.py (original MOSSVALE WORLD_MAP_V2_ASTRA.md blueprint; replaces AI watercolor wm_ch01_atlas_v1)",
+      "license": "Original project assets (uses MIT/CC0 _kit components; see LICENSE_nb3_pixel_craft)",
+      "distributionAllowed": true,
+      "submissionAllowed": true
+    },
+    {
       "assetId": "fox_ice_swordsman",
       "paths": ["chars/fox_*.png"],
       "generator": "Muse (mossvale_fox_hero_v1.zip / mossvale_fox_motion_pack_v2.zip)",

@@ -39,22 +39,22 @@ def plank(b, c, along, across, thick, m):
         b.face([p[i] for i in q], m)
 
 
-# 1. River / Main Canal Plane (WATER_Z = -1.25)
+# 1. River / Main Canal Plane (WATER_Z = -1.25) — bounded cleanly to the diorama!
 b = MB('Water', 'Water')
-b.face([(-60, -60, WATER_Z), (60, -60, WATER_Z), (60, 60, WATER_Z), (-60, 60, WATER_Z)], P['water'])
+b.face([(-22.0, -15.5, WATER_Z), (30.5, -15.5, WATER_Z), (30.5, 15.8, WATER_Z), (-22.0, 15.8, WATER_Z)], P['water'])
 b.done()
 
-# 2. Tiered Land Masses (strict X/Y axes! Extended far back so NO floating-island ocean cut-off!)
-#    Main West & Central land (notched cleanly for the N-S Mill Race Canal X=-4..-1, Y=0..50!)
+# 2. Clean Cutaway Isometric 3-Tier Town Diorama (ZERO infinite ±52m dead grass!)
+#    Main West & Central land (notched cleanly for the N-S Mill Race Canal X=-4..-1, Y=0..15.2!)
 MAIN_LAND = [
-    (-52, -7), (17, -7), (17, 50), (-1, 50), (-1, 0), (-4, 0), (-4, 50), (-52, 50),
+    (-21.2, -7), (17, -7), (17, 15.2), (-1, 15.2), (-1, 0), (-4, 0), (-4, 15.2), (-21.2, 15.2),
 ]
 land('TownYard', MAIN_LAND, WATER_Z - 1.5, YARD, P['grass'], P['earth'])
-#    East Bank (Riverside Meadow entry across wooden bridge — extends far north & east!)
-land('EastBank', [(22, -10), (56, -10), (56, 50), (22, 50)], WATER_Z - 1.5, YARD, P['grass'], P['earth'])
+#    East Bank (compact Riverside Meadow landing right past the east bridge!)
+land('EastBank', [(22, -7.5), (30.4, -7.5), (30.4, 15.2), (22, 15.2)], WATER_Z - 1.5, YARD, P['grass'], P['earth'])
 #    Low Waterfront Quay Promenade (Z = -0.9, wet stone edge!)
 b = MB('QuayPromenade', 'Ground')
-b.box(-52, -10, WATER_Z - 1.5, 17, -7, LOW, P['wet_stone'], P['earth'])
+b.box(-21.2, -10, WATER_Z - 1.5, 17, -7, LOW, P['wet_stone'], P['earth'])
 b.done()
 #    South Pier Jetty projecting straight into river with true plank top & sturdy pilings!
 pj = MB('Jetty', 'Ground')

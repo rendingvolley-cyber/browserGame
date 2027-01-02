@@ -46,59 +46,58 @@ P['void'] = flat('om_void', '#12101a', rough=1.0, spec=0.0, vary=0.0)
 P['lamp_glow'] = litglass('om_lamp_glow', '#b85621', '#ffaa43', '#ffe6a0', s=2.6, scale=1.6, cam=1.0)
 P['rune_glow'] = litglass('om_rune_glow', '#35666d', '#65b7b4', '#b5f1de', s=1.8, scale=2.2, cam=1.0)
 
-# 1. Subterranean Seepage Water Pool (WATER_Z = -1.65)
+# 1. Subterranean Seepage Water Pool (WATER_Z = -1.65) — bounded strictly inside the cutaway quarry!
 wb = MB('Water', 'Water')
-wb.face([(-56, -56, WATER_Z), (56, -56, WATER_Z), (56, 56, WATER_Z), (-56, 56, WATER_Z)], P['water'])
+wb.face([(-15.0, -9.0, WATER_Z), (-8.5, -9.0, WATER_Z), (-8.5, -3.0, WATER_Z), (-15.0, -3.0, WATER_Z)], P['water'])
 wb.done()
 
-# 2. Multi-tier Quarry Terrain (extended beyond viewport edges — ZERO floating slab!)
-#    Lower Yard surrounding the seepage pool (X=-52..-7, Y=-48..50, notched for POOL!)
-LOWER_POLY = [
-    (-52, -48), (-7.0, -48), (-7.0, 50), (-52, 50),
-]
-# Notch pool directly out of Lower Yard south-west!
+# 2. Clean Cutaway Isometric Diorama (ZERO infinite ±52m dead slabs — field ends where gameplay ends!)
+SLAB_BOT = WATER_Z - 1.4
+
+#    Lower Yard surrounding the seepage pool (X=-15..-7, Y=-9..10, notched cleanly for POOL!)
 lb = MB('LowerYard', 'Ground')
-lb.box(-52, -3.5, WATER_Z - 1.5, -7.0, 50, LOWER_YARD, P['slate_mid'], P['slate_dk'])
-lb.box(-9.0, -48, WATER_Z - 1.5, -7.0, -3.5, LOWER_YARD, P['slate_mid'], P['slate_dk'])
-lb.box(-52, -48, WATER_Z - 1.5, -14.5, -3.5, LOWER_YARD, P['slate_mid'], P['slate_dk'])
-lb.box(-14.5, -48, WATER_Z - 1.5, -9.0, -8.5, LOWER_YARD, P['slate_mid'], P['slate_dk'])
+lb.box(-15.2, -3.5, SLAB_BOT, -7.0, 10.6, LOWER_YARD, P['slate_mid'], P['slate_dk'])
+lb.box(-9.0, -8.9, SLAB_BOT, -7.0, -3.5, LOWER_YARD, P['slate_mid'], P['slate_dk'])
+lb.box(-15.2, -8.9, SLAB_BOT, -14.3, -3.5, LOWER_YARD, P['slate_mid'], P['slate_dk'])
+lb.box(-15.2, -9.3, SLAB_BOT, -8.6, -8.5, LOWER_YARD, P['slate_mid'], P['slate_dk'])
 lb.done()
 
-#    Main Octagonal Boss Arena Floor + Entry Landing + North Bell Terrace (Z = BOSS_ARENA = 0.0)
+#    Main Octagonal Boss Arena Floor + South Entry Jetty + North Bell Dais (strictly playable footprint!)
 ab = MB('BossArena', 'Ground')
-# Solid under-block extending cleanly below lower yard!
-ab.box(-7.0, -48, WATER_Z - 1.5, 52, 52, BOSS_ARENA, P['floor'], P['slate_mid'])
-# Entry Landing slab (Z = 0.03 slightly proud stone slabs)
-ab.box(ENTRY[0], ENTRY[1], BOSS_ARENA - 0.1, ENTRY[2], ENTRY[3], ENTRY_Z, P['slate_hi'], P['slate_dk'])
+# Playable center core (X=-7..8, Y=-6.6..12.2) + cutaway rock base
+ab.box(-7.0, -6.6, SLAB_BOT, 8.0, 12.2, BOSS_ARENA, P['floor'], P['slate_mid'])
+# Entry landing projecting cleanly OUT to the front diorama edge (portalWest sits RIGHT at the edge!)
+ab.box(ENTRY[0], -8.6, SLAB_BOT, ENTRY[2], -6.4, ENTRY_Z, P['slate_hi'], P['slate_dk'])
+# Beveled subtle side aprons wrapping octagonal feel
+ab.box(-6.8, -6.6, BOSS_ARENA - 0.1, 7.8, 8.2, BOSS_ARENA + 0.01, P['floor'], P['slate_mid'])
 ab.done()
 
-#    Raised East Loading Deck (X=8..52, Y=-3..52, Z = LOADING_DECK = 1.20)
+#    Raised East Loading Deck (X=8..14.6, Y=-3..8.8, Z = LOADING_DECK = 1.20)
 db = MB('LoadingDeck', 'Ground')
-db.box(DECK[0], DECK[1], BOSS_ARENA - 0.15, 52.0, 52.0, LOADING_DECK, P['floor_deck'], P['terra'])
+db.box(DECK[0], DECK[1], SLAB_BOT, 14.6, 8.8, LOADING_DECK, P['floor_deck'], P['terra'])
 db.done()
 
-# 3. Layered Stratified Cliff Walls framing North, West & East (NO low-poly soccer-ball rocks!)
+# 3. Layered Stratified Cliff Backing Wall framing ONLY North & West edges (crisp diorama cross-section!)
 cb = MB('QuarryCliffs', 'Ground')
-# North dramatic tiered cliff wall behind the Ancient Bell Frame (terracotta strata!)
-for zi, (z0, z1, y0, mat) in enumerate((
-    (BOSS_ARENA, 1.8, 12.2, P['slate_dk']),
-    (1.8, 2.5, 12.7, P['terra']),
-    (2.5, 4.4, 13.3, P['slate_mid']),
-    (4.4, 5.2, 13.9, P['terra']),
-    (5.2, 8.2, 14.5, P['slate_dk']),
-)):
-    cb.box(-26, y0, z0, 28, 30, z1, mat)
-# West quarry wall behind Timber Mine Portal
-for z0, z1, x1, mat in (
-    (LOWER_YARD, 1.2, -15.2, P['slate_dk']),
-    (1.2, 2.1, -15.8, P['terra']),
-    (2.1, 4.2, -16.4, P['slate_mid']),
-    (4.2, 6.6, -17.0, P['slate_dk']),
+for z0, z1, y0, mat in (
+    (BOSS_ARENA, 1.8, 11.4, P['slate_dk']),
+    (1.8, 2.5, 11.8, P['terra']),
+    (2.5, 4.4, 12.2, P['slate_mid']),
+    (4.4, 5.2, 12.6, P['terra']),
+    (5.2, 7.2, 13.0, P['slate_dk']),
 ):
-    cb.box(-34, -18, z0, x1, 30, z1, mat)
-# East rock wall flanking behind Loading Deck
-cb.box(14.5, -18, LOADING_DECK, 34, 30, LOADING_DECK + 2.4, P['slate_mid'])
-cb.box(15.2, -12, LOADING_DECK + 2.4, 34, 30, LOADING_DECK + 3.1, P['terra'])
+    cb.box(-15.8, y0, z0, 14.6, 14.8, z1, mat)
+# West quarry rock backing behind Timber Mine Portal
+for z0, z1, x1, mat in (
+    (LOWER_YARD, 1.2, -14.8, P['slate_dk']),
+    (1.2, 2.1, -15.2, P['terra']),
+    (2.1, 4.2, -15.6, P['slate_mid']),
+    (4.2, 5.8, -16.0, P['slate_dk']),
+):
+    cb.box(-17.4, -3.6, z0, x1, 14.8, z1, mat)
+# Subtle east back corner outcrop behind loading deck winch
+cb.box(13.8, 4.6, LOADING_DECK, 15.6, 11.6, LOADING_DECK + 2.2, P['slate_mid'])
+cb.box(14.0, 5.2, LOADING_DECK + 2.2, 15.6, 11.6, LOADING_DECK + 2.9, P['terra'])
 cb.done()
 
 # 4. Two Smooth Stone Staircases connecting Lower Yard <-> Boss Arena <-> Loading Deck!

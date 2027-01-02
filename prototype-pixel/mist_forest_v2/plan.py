@@ -14,8 +14,8 @@ HIGH_CEDAR = 1.0
 SEED = 270103
 STEPS = 6
 
-SPAWN = [-1.8, -6.5, 0.0]
-PORTAL_WEST = [-1.8, -8.5, 0.0]
+SPAWN = [-1.8, -9.0, 0.0]
+PORTAL_WEST = [-1.8, -11.0, 0.0]
 PORTAL_EAST = [17.0, 5.5, 0.44]
 FERRY_LANDING = [8.5, -6.8, -0.55]
 

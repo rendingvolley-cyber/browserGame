@@ -8,10 +8,10 @@
  "master": "../still_morning.webp",
  "spawn": {
   "x": -1.8,
-  "y": -6.5,
+  "y": -9.0,
   "z": 0.02,
-  "u": 520.88,
-  "v": 463.17,
+  "u": 464.31,
+  "v": 491.45,
   "floor": 0,
   "dirIdx": 3
  },
@@ -46,12 +46,12 @@
   "compression": "zlib",
   "dtype": "uint16_le",
   "layout": "planar_layers_y_x",
-  "gw": 342,
-  "gh": 231,
+  "gw": 329,
+  "gh": 228,
   "layers": 1,
   "cellM": 0.1,
-  "xMin": -16.0,
-  "yMin": -12.0,
+  "xMin": -14.3,
+  "yMin": -11.7,
   "blockedValue": 0,
   "zOffsetM": 40.0,
   "zScale": 100.0,
@@ -73,7 +73,7 @@
  "places": {
   "west": [
    -1.8,
-   -8.5,
+   -11.0,
    0.0
   ],
   "east": [

@@ -601,7 +601,7 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v4';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v5';
 import { CharacterRoster } from './character-composer.js?v=cute2';
 import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=cute2';
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=v3litna';
@@ -1008,7 +1008,10 @@ async function ensureWorldMapMeta() {
         }
       }
       return wmMeta;
-    }).catch(() => null);
+    }).catch((err) => {
+      console.warn('[world_map_v2] map.json load failed; using static fallback anchors:', err);
+      return null;
+    });
   }
   return wmMetaPromise;
 }
@@ -1046,6 +1049,7 @@ function getAdjacentAreaIds(curId) {
 }
 function getTravelDir(fromId, toId) {
   const f = normalizeMapAreaId(fromId);
+  if (f === 'litna_town' && toId === 'mist_forest' && isFerryUnlocked()) return 'ferry';
   if (toId === 'litna_town') return 'east';
   if (f === 'old_mine' && toId === 'mist_forest') return 'west';
   return 'west';
@@ -1307,6 +1311,7 @@ async function travelWorldMap(targetId) {
     combat?.notify('隣接するエリアのみ移動できます', 2.0);
     return false;
   }
+  if (combat) combat.toast = null;
   const fromDir = getTravelDir(curId, targetId);
   if (targetId === 'mist_forest' && combat?.p2) combat.p2.visitedForest = true;
   closeWorldMap();

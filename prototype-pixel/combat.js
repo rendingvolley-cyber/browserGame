@@ -45,7 +45,7 @@ export const AREAS = {
   mist_forest: {
     id: "mist_forest", name: "霧杉の森（渓流道）", mood: "morning", seamless: false,
     sceneId: "mist_forest_v2",
-    spawn: [-1.8, -6.5, 0.0], portalWest: [-1.8, -8.5, 0.0], portalEast: [17.0, 5.5, 0.44],
+    spawn: [-1.8, -9.0, 0.0], portalWest: [-1.8, -11.0, 0.0], portalEast: [17.0, 5.5, 0.44],
     ferryLanding: [8.5, -6.8, -0.55],
     enemies: [
       { id: "mf_wolf_1", kind: "slime", x: -0.8, y: 1.2, z: 0.0, hp: 59, def: 6, atk: 12, name: "霧狼" },
@@ -59,7 +59,7 @@ export const AREAS = {
   old_mine: {
     id: "old_mine", name: "旧鉱山（荷捌き場）", mood: "night", seamless: false,
     sceneId: "old_mine_v2",
-    spawn: [-1.4, -4.5, 0.03], portalWest: [-1.4, -5.8, 0.03], portalEast: null,
+    spawn: [-1.4, -6.6, 0.03], portalWest: [-1.4, -8.2, 0.03], portalEast: null,
     enemies: [
       { id: "om_iron_bud", kind: "shield", x: -2.0, y: 0.8, z: 0.0, hp: 140, def: 12, atk: 16, elite: "iron_bud", name: "精鋭・鉄蕾" },
       { id: "om_soot_lamp", kind: "shooter", x: 2.4, y: -1.8, z: 0.0, hp: 72, def: 8, atk: 16, name: "煤灯" },
@@ -437,13 +437,15 @@ export class PixelCombat {
     if (!next) return;
     this.areaId = targetId;
     this.projectiles = []; this.drops = []; this.echoes = [];
-    const pos = fromDir === "east" ? (next.portalEast || next.spawn) : next.spawn;
+    const pos = fromDir === "ferry"
+      ? (next.ferryLanding || next.spawn)
+      : (fromDir === "east" ? (next.portalEast || next.spawn) : next.spawn);
     const c = this.w.ground.cell(pos, 1.4);
     if (c >= 0) this.w.p = this.w.ground.pos(c);
     this.w.way = []; this.w.seat = null;
     this.spawnAreaEnemies();
-    this.lastSummary = `${next.name} に入った`;
-    this.notify(next.name, 2.0);
+    this.lastSummary = fromDir === "ferry" ? `${next.name} に渡し船で到着` : `${next.name} に入った`;
+    this.notify(fromDir === "ferry" ? `渡し船で${next.name}に着いた` : next.name, 2.0);
     if (this.onAreaChange) this.onAreaChange(next.mood, true);
     this.saveNow();
   }
@@ -2007,6 +2009,8 @@ export class PixelCombat {
       }
     }
     this.hp = Math.max(0, this.hp - d); this.hurtFlash = 0.22; this.invuln = 0.65; this.shake = 2.8;
+    // Persist reduced HP immediately on every non-lethal hit (no throttle window for reload-heal!)
+    if (this.hp > 0) this.saveNow();
     this.sfx.play("hurt"); const [hu, hv] = this.w.px(this.w.p);
     this.popup(hu, hv - 38, d > 0 ? `-${d}` : "盾吸収", d > 0 ? "#ff7a66" : "#ffe680", true);
     if (this.hp <= 0) {
@@ -2555,6 +2559,32 @@ export class PixelCombat {
         g.restore();
       }]);
     }
+    // Subtle high-depth X-ray silhouette markers drawn on top of trees/buildings so hero & enemies never vanish!
+    out.push([99999, (g) => {
+      g.save();
+      const [hu, hv] = this.w.px(this.w.p);
+      g.globalAlpha = 0.30;
+      g.strokeStyle = "#9efaff";
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.ellipse(Math.round(hu), Math.round(hv - 2), 8, 4, 0, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = "rgba(158, 250, 255, 0.22)";
+      g.beginPath();
+      g.ellipse(Math.round(hu), Math.round(hv - 16), 5, 11, 0, 0, Math.PI * 2);
+      g.fill();
+      for (const e of this.enemies) {
+        if (e.dead) continue;
+        const [eu, ev] = this.w.px([e.x, e.y, e.z]);
+        g.globalAlpha = 0.34;
+        g.strokeStyle = e.boss ? "#ffcb57" : "#ff867c";
+        g.lineWidth = e.boss ? 2 : 1.25;
+        g.beginPath();
+        g.ellipse(Math.round(eu), Math.round(ev - 2), e.boss ? 13 : 7, e.boss ? 6 : 3.5, 0, 0, Math.PI * 2);
+        g.stroke();
+      }
+      g.restore();
+    }]);
     return out;
   }
 

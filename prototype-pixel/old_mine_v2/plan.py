@@ -44,9 +44,9 @@ BELL_RIGHT = (3.6, 10.5, BOSS_ARENA)
 MINECART = (11.0, 2.0, LOADING_DECK)
 WINCH = (9.2, 6.1, LOADING_DECK)
 
-# Exact combat.js coordinates!
-SPAWN = [-1.4, -4.5, 0.03]
-PORTAL_WEST = [-1.4, -5.8, 0.03]
+# Exact combat.js coordinates (portalWest right on the outer edge of the entry slab!)
+SPAWN = [-1.4, -6.6, 0.03]
+PORTAL_WEST = [-1.4, -8.2, 0.03]
 PORTAL_EAST = None
 
 ENEMIES = {

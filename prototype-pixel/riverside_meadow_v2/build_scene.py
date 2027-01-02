@@ -40,14 +40,14 @@ P['cedar_dk'] = flat('cedar_dk', '#274f48', vary=.06)
 P['picnic_cloth'] = flat('picnic_cloth', '#dce8ee', vary=.05)
 P['step_stone'] = flat('step_stone', '#c9c6b4', vary=.06)
 
-# 1. Winding turquoise river plane (WATER_Z = -1.25)
+# 1. Winding turquoise river plane (WATER_Z = -1.25) — trimmed cleanly to diorama!
 b = MB('Water', 'Water')
-b.face([(-60, -60, WATER_Z), (60, -60, WATER_Z), (60, 60, WATER_Z), (-60, 60, WATER_Z)], P['water'])
+b.face([(-23.6, -15.8, WATER_Z), (20.6, -15.8, WATER_Z), (20.6, 15.4, WATER_Z), (-23.6, 15.4, WATER_Z)], P['water'])
 b.done()
 
-# 2. Multi-tier natural meadow terrain (extended far past viewport edges — ZERO floating island!)
-#    West Litna Bank across wooden bridge
-land('WestBank', [(-56, -24), (-20, -24), (-20, 48), (-56, 48)], WATER_Z - 1.5, MAIN_MEADOW, P['grass'], P['earth'])
+# 2. Clean Cutaway Isometric Meadow Diorama (ZERO infinite ±52m dead grass!)
+#    West Litna Bridge Landing (compact landing dock right at portalWest!)
+land('WestBank', [(-23.2, -2.2), (-20.0, -2.2), (-20.0, 4.8), (-23.2, 4.8)], WATER_Z - 1.5, MAIN_MEADOW, P['grass'], P['earth'])
 
 # Natural organic sandy islet & curved shore bank
 land('SouthBar', [
@@ -63,19 +63,19 @@ SHORE_POLY = [
 ]
 land('ShoreShelf', SHORE_POLY, WATER_Z - 1.3, SHORE, P['shore_gravel'], P['earth'])
 
-#    Main Sunlit Meadow (Z = MAIN_MEADOW = 0.0)
+#    Main Sunlit Meadow (Z = MAIN_MEADOW = 0.0) — strictly playable meadow footprint!
 MAIN_POLY = [
     (-15.0, -2.0), (-13.5, -4.4), (-10.0, -5.6), (-5.8, -6.0),
-    (4.8, -6.0), (9.4, -6.8), (15.0, -7.0), (22.0, -4.0),
-    (48.0, -4.0), (48.0, 46.0), (-15.0, 46.0),
+    (4.8, -6.0), (9.4, -6.8), (15.0, -7.0), (20.2, -4.0),
+    (20.2, 14.8), (-15.0, 14.8),
 ]
 land('MainMeadow', MAIN_POLY, WATER_Z - 1.5, MAIN_MEADOW, P['grass'], P['earth'])
 
-#    Upper Oak & Wayshrine Ridge (Z = UPPER_RIDGE = +1.0)
+#    Upper Oak & Wayshrine Ridge (Z = UPPER_RIDGE = +1.0) — trimmed right past East Cedar Gate!
 RIDGE_POLY = [
     (-6.0, 7.0), (0.2, 7.0), (0.2, 4.5), (5.0, 4.5),
-    (5.0, 3.0), (14.6, 3.0), (14.6, 6.0), (48.0, 6.0),
-    (48.0, 46.0), (-6.0, 46.0),
+    (5.0, 3.0), (14.6, 3.0), (14.6, 6.0), (20.2, 6.0),
+    (20.2, 14.8), (-6.0, 14.8),
 ]
 land('UpperRidge', RIDGE_POLY, MAIN_MEADOW - 0.15, UPPER_RIDGE, P['grass_hi'], P['earth'])
 

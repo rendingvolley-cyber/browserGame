@@ -49,32 +49,22 @@ P.prop('rock_a', WOLF_STONE[0] + 0.85, WOLF_STONE[1] - 0.45, CEDAR_LEDGE)
 P.prop('pot_flowers', -3.6, -7.4, FOREST_FLOOR)
 P.prop('pot_flowers', 0.2, -7.6, FOREST_FLOOR)
 
-# 3. Framing tall emerald-teal cedar groves (outer gorge perimeter — ZERO trees hiding bridges or spawn!)
+# 3. Framing tall emerald-teal cedar groves (strictly INSIDE the cutaway diorama footprint!)
 CEDARS = [
-    # Far west waterfall cliff backdrop
-    (-14.2, -2.0, HIGH_CEDAR), (-14.8, 0.8, HIGH_CEDAR), (-12.8, 1.8, HIGH_CEDAR),
-    (-13.6, 3.6, FOREST_FLOOR), (-12.0, 4.8, FOREST_FLOOR), (-10.8, 6.2, FOREST_FLOOR),
-    (-18.0, 2.2, HIGH_CEDAR), (-19.2, -1.6, HIGH_CEDAR), (-16.8, 5.4, FOREST_FLOOR),
+    # West waterfall cliff backdrop
+    (-13.4, -2.0, HIGH_CEDAR), (-13.6, 0.8, HIGH_CEDAR), (-12.8, 1.8, HIGH_CEDAR),
+    (-13.4, 3.6, FOREST_FLOOR), (-12.0, 4.8, FOREST_FLOOR), (-10.8, 6.2, FOREST_FLOOR),
     # North canyon wall framing Hero Cedar & Wolf Plaza!
     (-9.2, 7.6, FOREST_FLOOR), (-7.5, 8.2, FOREST_FLOOR), (-5.8, 8.8, FOREST_FLOOR),
     (-4.0, 9.6, FOREST_FLOOR), (-2.2, 10.2, FOREST_FLOOR), (-0.4, 10.0, FOREST_FLOOR),
-    (1.4, 10.4, FOREST_FLOOR), (3.4, 10.8, CEDAR_LEDGE), (5.6, 10.6, CEDAR_LEDGE),
-    (7.8, 10.4, CEDAR_LEDGE), (9.8, 10.2, CEDAR_LEDGE), (12.0, 9.8, CEDAR_LEDGE),
-    # Deep far-north ridge closing upper-right sky horizon!
-    (-6.4, 12.2, FOREST_FLOOR), (-2.6, 13.0, FOREST_FLOOR), (1.8, 13.6, FOREST_FLOOR),
-    (5.8, 13.8, CEDAR_LEDGE), (9.6, 13.4, CEDAR_LEDGE), (13.4, 12.2, CEDAR_LEDGE),
-    (16.6, 10.6, CEDAR_LEDGE), (19.2, 9.0, CEDAR_LEDGE),
-    # East Old Mine gate framing conifers + rich far-right gorge bank!
-    (14.0, 8.4, CEDAR_LEDGE), (16.2, 8.0, CEDAR_LEDGE), (18.4, 7.6, CEDAR_LEDGE),
-    (14.6, 3.2, CEDAR_LEDGE), (16.8, 2.8, CEDAR_LEDGE), (18.8, 3.2, CEDAR_LEDGE),
-    (13.2, -0.4, FOREST_FLOOR), (15.8, -1.8, FOREST_FLOOR), (18.4, -0.6, FOREST_FLOOR),
-    (20.6, 2.4, FOREST_FLOOR), (19.6, -2.6, FOREST_FLOOR), (22.0, 1.0, FOREST_FLOOR),
-    # Lush bottom-left & south-edge cedar framing (keeps SPAWN + ALL 3 BRIDGES 100% clear!)
-    (-13.8, -8.4, FOREST_FLOOR), (-11.6, -9.8, FOREST_FLOOR), (-9.6, -12.8, FOREST_FLOOR),
-    (-14.6, -11.2, FOREST_FLOOR), (-17.6, -9.6, FOREST_FLOOR), (-16.2, -13.4, FOREST_FLOOR),
-    (-12.2, -14.8, FOREST_FLOOR), (-7.8, -14.2, FOREST_FLOOR), (-4.2, -15.6, FOREST_FLOOR),
-    (-0.6, -15.2, FOREST_FLOOR), (2.8, -14.6, FOREST_FLOOR), (5.8, -13.2, FOREST_FLOOR),
-    (8.6, -12.2, FOREST_FLOOR),
+    (1.4, 10.2, FOREST_FLOOR), (3.4, 10.4, CEDAR_LEDGE), (5.6, 10.4, CEDAR_LEDGE),
+    (7.8, 10.2, CEDAR_LEDGE), (9.6, 10.0, CEDAR_LEDGE),
+    # East Old Mine gate framing conifers (strictly on EastLedge!)
+    (13.8, 7.5, CEDAR_LEDGE), (16.0, 7.5, CEDAR_LEDGE), (17.6, 7.5, CEDAR_LEDGE),
+    (14.4, 3.4, CEDAR_LEDGE), (16.4, 3.4, CEDAR_LEDGE),
+    # South bank framing edges (keeps south entrance path [-1.8, -11.0] & bridges 100% clear!)
+    (-13.2, -8.4, FOREST_FLOOR), (-11.6, -9.8, FOREST_FLOOR), (-8.6, -10.4, FOREST_FLOOR),
+    (-13.0, -10.8, FOREST_FLOOR), (2.2, -10.6, FOREST_FLOOR), (5.2, -10.4, FOREST_FLOOR),
 ]
 for idx, (x, y, z) in enumerate(CEDARS):
     nm = 'tree_round' if idx % 6 == 2 else 'tree_tall'
@@ -90,10 +80,6 @@ for name, x, y, z in (
     ('bush_blue', 12.2, 3.6, CEDAR_LEDGE), ('bush', 10.6, -2.4, CEDAR_LEDGE),
     ('bush', -10.8, -7.8, FOREST_FLOOR), ('bush_blue', -7.2, -9.0, FOREST_FLOOR),
     ('bush', 2.6, -8.6, FOREST_FLOOR), ('bush_blue', 5.2, -9.6, FOREST_FLOOR),
-    ('bush', -6.8, -12.6, FOREST_FLOOR), ('bush_blue', -2.4, -12.4, FOREST_FLOOR),
-    ('bush', 1.4, -12.0, FOREST_FLOOR), ('rock_a', -4.2, -13.2, FOREST_FLOOR),
-    ('rock_b', -0.2, -13.0, FOREST_FLOOR), ('rock_a', 15.2, 0.2, FOREST_FLOOR),
-    ('bush_blue', 16.4, 1.4, FOREST_FLOOR), ('bush', 17.6, -2.0, FOREST_FLOOR),
     ('rock_a', -12.6, -3.6, HIGH_CEDAR), ('rock_b', -12.2, -5.8, WATER_Z),
     ('rock_a', -10.4, -5.9, WATER_Z), ('rock_b', -5.8, -4.6, WATER_Z),
     ('rock_a', -4.6, -5.2, WATER_Z), ('rock_b', 1.2, -4.6, WATER_Z),

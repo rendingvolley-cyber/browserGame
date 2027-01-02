@@ -44,16 +44,16 @@ P['cedar_roof'] = flat('mf_cedar_roof', '#205348', vary=.07)
 P['boat_teal'] = flat('mf_boat_teal', '#2c686e', vary=.05)
 P['lantern_glow'] = litglass('mf_lantern_glow', '#a55728', '#ed9d43', '#ffde91', s=2.2, scale=1.6, cam=1.0)
 
-# 1. Winding cool emerald-teal stream plane (WATER_Z = -1.25)
+# 1. Winding cool emerald-teal stream plane (WATER_Z = -1.25) — bounded cleanly to the diorama!
 wb = MB('Water', 'Water')
-wb.face([(-60, -60, WATER_Z), (60, -60, WATER_Z), (60, 60, WATER_Z), (-60, 60, WATER_Z)], P['water'])
+wb.face([(-14.6, -11.6, WATER_Z), (16.4, -11.6, WATER_Z), (16.4, -2.8, WATER_Z), (-14.6, -2.8, WATER_Z)], P['water'])
 wb.done()
 
-# 2. Multi-tier mossy canyon land masses (extended far past viewport edges — ZERO floating island!)
+# 2. Clean Cutaway Isometric Cedar Gorge Diorama (ZERO infinite ±52m dead grass!)
 #    South Bank notched cleanly for Ferry Pool (7.0..16.0, -10.0..-4.0) AND Ferry Stairs (4.0..6.0, -8.0..-6.0)!
 SOUTH_POLY = [
-    (-52, -48), (18, -48), (18, -10.0), (7.0, -10.0), (7.0, -8.0),
-    (4.0, -8.0), (4.0, -6.0), (7.0, -6.0), (7.0, -5.6), (-52, -5.6),
+    (-14.2, -11.6), (7.0, -11.6), (7.0, -8.0),
+    (4.0, -8.0), (4.0, -6.0), (7.0, -6.0), (7.0, -5.6), (-14.2, -5.6),
 ]
 land('SouthBank', SOUTH_POLY, WATER_Z - 1.5, FOREST_FLOOR, P['moss'], P['wet_rock'])
 
@@ -72,21 +72,21 @@ fb.done()
 # Moored ferry rowboat gently floating east of dock!
 rowboat('FerryBoat', P, FERRY_BOAT[0], FERRY_BOAT[1], WATER_Z - 0.02, rot=2, hull='teal', trim='cream', oars=True)
 
-#    Main Mossy Forest Bank (Y=-4.0..50)
+#    Main Mossy Forest Bank (trimmed strictly to playable cedar gorge!)
 MAIN_POLY = [
-    (-52, -4.0), (56, -4.0), (56, 52), (-52, 52),
+    (-14.2, -4.0), (10.5, -4.0), (10.5, 11.4), (-14.2, 11.4),
 ]
 land('MainForest', MAIN_POLY, WATER_Z - 1.5, FOREST_FLOOR, P['moss'], P['wet_rock'])
 
 #    West High Cedar Ledge (bee combat plateau & waterfall source! Z = HIGH_CEDAR = 1.0)
 WEST_POLY = [
-    (-52, -4.0), (-4.5, -4.0), (-4.5, 2.0), (-11.5, 2.0), (-11.5, 4.0), (-52, 4.0),
+    (-14.2, -4.0), (-4.5, -4.0), (-4.5, 2.0), (-11.5, 2.0), (-11.5, 4.0), (-14.2, 4.0),
 ]
 land('WestHigh', WEST_POLY, FOREST_FLOOR - 0.15, HIGH_CEDAR, P['moss_lt'], P['wet_rock'])
 
-#    East Cedar Ledge + Mine Path extending cleanly past portalEast (Z = CEDAR_LEDGE = 0.44)
+#    East Cedar Ledge + Mine Path sticking cleanly out to portalEast edge (Z = CEDAR_LEDGE = 0.44)
 EAST_POLY = [
-    (2.0, -4.0), (10.5, -4.0), (10.5, 3.0), (56.0, 3.0), (56.0, 52.0), (2.0, 52.0),
+    (2.0, -4.0), (10.5, -4.0), (10.5, 3.0), (18.4, 3.0), (18.4, 8.2), (10.5, 8.2), (10.5, 11.4), (2.0, 11.4),
 ]
 land('EastLedge', EAST_POLY, FOREST_FLOOR - 0.15, CEDAR_LEDGE, P['moss_dk'], P['wet_rock'])
 
@@ -118,7 +118,7 @@ def pad(name, pts, z, mat):
     pb.face([(x, y, z) for x, y in pts], mat)
     pb.done()
 
-pad('TrailSouth', [(-3.1, -9.2), (-0.8, -9.4), (-0.2, -7.4), (-0.6, -5.7), (-3.2, -5.7), (-3.4, -7.6)], FOREST_FLOOR + 0.024, P['moss_worn'])
+pad('TrailSouth', [(-3.1, -11.3), (-0.6, -11.3), (-0.3, -8.2), (-0.6, -5.7), (-3.2, -5.7), (-3.3, -8.4)], FOREST_FLOOR + 0.024, P['moss_worn'])
 pad('TrailCenter', [(-3.2, -3.7), (-0.5, -3.9), (1.5, -2.8), (1.8, 1.8), (1.2, 4.8), (-1.8, 5.0), (-3.4, 3.2), (-3.5, -1.2)], FOREST_FLOOR + 0.022, P['moss_worn'])
 pad('TrailEast', [(3.2, -3.1), (6.8, -3.3), (9.6, -1.4), (10.0, 4.6), (8.6, 7.1), (4.2, 7.2), (2.4, 5.2), (2.4, -1.2)], CEDAR_LEDGE + 0.022, P['moss_worn'])
 pad('TrailMine', [(9.6, 4.4), (18.2, 4.4), (18.2, 6.7), (9.6, 6.7)], CEDAR_LEDGE + 0.026, P['trail_soil'])

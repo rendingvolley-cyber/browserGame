@@ -54,10 +54,9 @@ P.prop('barrel', -13.6, 4.4, MAIN_MEADOW)
 
 # 4. Rich framing tree clusters (west Litna edge, north ridge forest wall, east cedar trailhead!)
 for name, x, y, z in (
-    # Far west bank peek back toward Litna town
-    ('tree_pink', -22.5, 4.5, MAIN_MEADOW),
-    ('tree_round', -23.8, -1.5, MAIN_MEADOW),
-    ('tree_tall', -22.0, 9.5, MAIN_MEADOW),
+    # Far west bank peek back toward Litna town (strictly on trimmed WestBank!)
+    ('tree_pink', -22.2, 3.6, MAIN_MEADOW),
+    ('tree_round', -22.4, -1.2, MAIN_MEADOW),
     # North meadow & ridge backdrop (varied heights, ZERO uniform row!)
     ('tree_round', -13.0, 9.5, MAIN_MEADOW),
     ('tree_tall', -10.2, 11.8, MAIN_MEADOW),
@@ -91,17 +90,10 @@ for name, x, y, z in (
     ('bush_pink', 1.8, 9.8, UPPER_RIDGE),
     ('tree_round', 7.4, -7.8, SHORE),
     ('bush_blue', 8.8, -7.2, SHORE),
-    # Upper-right scenic forest backdrop (eliminates bare flat corner!)
-    ('tree_round', 5.5, 18.5, UPPER_RIDGE),
-    ('tree_tall', 9.2, 19.8, UPPER_RIDGE),
-    ('tree_pink', 13.5, 18.2, UPPER_RIDGE),
-    ('tree_round', 16.8, 17.5, UPPER_RIDGE),
-    ('tree_tall', 20.4, 15.6, UPPER_RIDGE),
-    ('tree_round', 2.2, 17.2, UPPER_RIDGE),
-    ('tree_tall', 12.2, 22.0, UPPER_RIDGE),
-    ('bush', 7.2, 16.4, UPPER_RIDGE),
-    ('bush_pink', 11.2, 16.0, UPPER_RIDGE),
-    ('bush_blue', 14.8, 15.8, UPPER_RIDGE),
+    # Clean cutaway diorama north rim — remove background-only trees past Y=14.8!
+    ('bush', 7.2, 13.8, UPPER_RIDGE),
+    ('bush_pink', 11.2, 13.8, UPPER_RIDGE),
+    ('bush_blue', 14.8, 13.6, UPPER_RIDGE),
     # South islet cozy mini-camp flora (turns concrete raft into storybook river islet!)
     ('bush_pink', -1.8, -13.0, SHORE),
     ('bush_blue', 1.2, -13.8, SHORE),

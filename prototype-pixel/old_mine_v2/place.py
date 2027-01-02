@@ -21,8 +21,8 @@ for name, x, y, z in (
     ('barrel', 12.6, -1.4, LOADING_DECK),
     ('sacks',  12.8,  5.6, LOADING_DECK),
     ('crates', 13.0,  3.8, LOADING_DECK),
-    ('signpost', -3.6, -5.8, ENTRY_Z),
-    ('barrel',  2.2, -5.6, BOSS_ARENA),
+    ('signpost', -3.1, -7.4, ENTRY_Z),
+    ('barrel',  2.2, -5.8, BOSS_ARENA),
     # Outer slate/terracotta quarry boulders framing walls & seepage pool (ZERO foreground pillar clutter!)
     ('rock_a', -14.2, -2.6, LOWER_YARD),
     ('rock_b', -12.8, -8.8, WATER_Z),
@@ -36,12 +36,12 @@ for name, x, y, z in (
     ('rock_b', 14.8,   4.2, LOADING_DECK),
     ('rock_a', 14.2,  -2.2, LOADING_DECK),
     ('rock_b',  8.4,   8.8, BOSS_ARENA),
-    ('rock_a', -16.0,  9.2, BOSS_ARENA),
-    ('rock_b',  12.4,  9.2, LOADING_DECK),
+    ('rock_a', -14.2,  9.2, LOWER_YARD),
+    ('rock_b',  12.4,  8.6, LOADING_DECK),
     # Subtle dried cliffside shrubs framing far upper rim
-    ('bush', -15.4, 10.6, BOSS_ARENA),
-    ('bush', 14.8, 8.4, LOADING_DECK),
-    ('bush_blue', -8.2, 10.8, BOSS_ARENA),
+    ('bush', -14.6, 10.2, LOWER_YARD),
+    ('bush', 13.8, 8.2, LOADING_DECK),
+    ('bush_blue', -8.2, 10.4, BOSS_ARENA),
 ):
     P.prop(name, x, y, z)
 
