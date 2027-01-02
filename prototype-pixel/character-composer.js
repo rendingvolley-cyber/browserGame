@@ -146,23 +146,41 @@ export class CharacterRoster {
       out.push([near, (g) => {
         const [u, v] = this.w.px(n.p);
         const X = Math.round(u) - 32, Y = Math.round(v) - 58;
-        // Ground contact shadow
+        const moving = Boolean(n.moving);
+        const walkT = n.walkT || 0;
+        const hopY = moving ? -Math.round(Math.abs(Math.sin(walkT)) * 1.8) : 0;
+        const shW = hopY <= -2 ? 12 : 14;
+        // Ground contact shadow (shrinks slightly at mid-stride hop)
         g.fillStyle = "rgba(24,18,22,0.34)";
-        g.fillRect(Math.round(u) - 7, Math.round(v) - 1, 14, 3);
-        g.fillRect(Math.round(u) - 5, Math.round(v) - 2, 10, 5);
-        // Native 2-frame breathing idle strip (128x64 -> frame 0 / frame 1) with fallback for 64x64 legacy sheets
+        g.fillRect(Math.round(u) - Math.floor(shW / 2), Math.round(v) - 1, shW, 3);
+        g.fillRect(Math.round(u) - Math.floor((shW - 4) / 2), Math.round(v) - 2, shW - 4, 5);
+        // Native 2-frame breathing idle strip (128x64 -> frame 0 / frame 1) + procedural walk stride & facing flip
         const has2 = n.bmp.width >= 128;
-        const frameIdx = has2 && Math.sin(this.t * 2.1 + n.phase) > 0.35 ? 1 : 0;
-        const breathe = !has2 && Math.sin(this.t * 2.1 + n.phase) > 0.45 ? -1 : 0;
+        const frameIdx = !moving && has2 && Math.sin(this.t * 2.1 + n.phase) > 0.35 ? 1 : 0;
+        const breathe = !moving && !has2 && Math.sin(this.t * 2.1 + n.phase) > 0.45 ? -1 : 0;
         this.sg.clearRect(0, 0, 64, 64);
-        if (has2) {
-          this.sg.drawImage(n.bmp, frameIdx * 64, 0, 64, 64, 0, 0, 64, 64);
+        this.sg.save();
+        if (n.facingRight) {
+          this.sg.translate(64, 0);
+          this.sg.scale(-1, 1);
+        }
+        const sx = has2 ? frameIdx * 64 : 0;
+        if (moving) {
+          // Crisp, artifact-free pixel stride: solid body hop + alternating 1px boot tuck (dx=0, zero gaps/doubling!)
+          const leftUp = Math.sin(walkT) > 0.25 ? -1 : 0;
+          const rightUp = Math.sin(walkT) < -0.25 ? -1 : 0;
+          this.sg.drawImage(n.bmp, sx, 0, 64, 53, 0, hopY, 64, 53);
+          this.sg.drawImage(n.bmp, sx, 53, 31, 11, 0, 53 + hopY + leftUp, 31, 11);
+          this.sg.drawImage(n.bmp, sx + 31, 53, 33, 11, 31, 53 + hopY + rightUp, 33, 11);
+        } else if (has2) {
+          this.sg.drawImage(n.bmp, sx, 0, 64, 64, 0, 0, 64, 64);
         } else if (breathe) {
           this.sg.drawImage(n.bmp, 0, 0, 64, 44, 0, -1, 64, 44);
           this.sg.drawImage(n.bmp, 0, 44, 64, 20, 0, 44, 64, 20);
         } else {
           this.sg.drawImage(n.bmp, 0, 0);
         }
+        this.sg.restore();
         const im = this.sg.getImageData(0, 0, 64, 64), a = im.data;
         const [r1, g1, b1] = this.w.shine(u, v - 10, mood);
         const own = (n.p[0] - n.p[1]) * S38 + n.p[2] * 0.5;
