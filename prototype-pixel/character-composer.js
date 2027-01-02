@@ -115,8 +115,10 @@ export class CharacterRoster {
   step(dt) { this.t += dt; }
 
   nearNpc(worldP, maxD = 1.6) {
+    const relocated = (typeof window !== "undefined" && window.__USE_INTERIORS__) ? new Set(["towa", "isa", "garo", "nii"]) : null;
     let best = null, bd = maxD;
     for (const n of this.npcs) {
+      if (relocated && relocated.has(n.id)) continue;
       const d = Math.hypot(worldP[0] - n.p[0], worldP[1] - n.p[1]);
       if (d < bd && Math.abs(worldP[2] - n.p[2]) < 1.15) { bd = d; best = n; }
     }
@@ -127,7 +129,10 @@ export class CharacterRoster {
   betweenEntries(mood) {
     const out = [];
     const { width: W, height: H } = this.w.meta;
+    const relocated = (typeof window !== "undefined" && window.__USE_INTERIORS__) ? new Set(["towa", "isa", "garo", "nii"]) : null;
     for (const n of this.npcs) {
+      // Relocated shop/inn/guild/smith NPCs live inside their walkable interiors!
+      if (relocated && relocated.has(n.id)) continue;
       // Astra v3 rule: show ONLY Towa until the player lights the Inn / starts exploring!
       const p1Init = window.__PIXEL_RPG_P1__;
       if (p1Init && !p1Init.innLit && !p1Init.named && n.id !== "towa") continue;

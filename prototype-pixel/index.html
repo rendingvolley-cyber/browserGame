@@ -779,6 +779,7 @@
     </div>
   </div>
 </div>
+<canvas id="interior-canvas" width="960" height="540" style="display:none; position:fixed; inset:0; width:100vw; height:100vh; object-fit:contain; background:#140e0b; z-index:18; image-rendering:pixelated; pointer-events:none;"></canvas>
 <div class="p2-panel" id="p2-panel"></div>
 <div class="menu-panel" id="menu-panel">
   <div class="menu-row"><span>場所</span><strong id="area-txt">モスヴェール谷</strong></div>
@@ -825,7 +826,7 @@
   <div class="p1-log" id="p1-log"></div>
   <details class="dev-details">
     <summary>開発・保存データ ▸</summary>
-    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v33</strong></div>
+    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v34</strong></div>
     <div class="menu-row"><span>データ</span>
       <div>
         <button id="btn-export">JSON</button>
@@ -961,9 +962,11 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js?v=bg2';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v33';
-import { CharacterRoster } from './character-composer.js?v=ch1v33';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary, SENPAI_NOTES } from './p1-story.js?v=ch1v33';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v34';
+import { CharacterRoster } from './character-composer.js?v=ch1v34';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary, SENPAI_NOTES } from './p1-story.js?v=ch1v34';
+import { INTERIOR_DOORS, INTERIOR_DEFS, InteriorScene } from './interiors.js?v=ch1v34';
+window.__USE_INTERIORS__ = true;
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=ch1v22';
 import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=v3litna';
 
@@ -977,6 +980,48 @@ const keys = new Set();
 const areaCache = new Map();
 let switchingArea = false;
 let scene = null, walker = null, combat = null, roster = null, canvas = null, g = null, second = null, last = 0;
+const interiorCanvas = document.getElementById('interior-canvas');
+const interiorScene = new InteriorScene(interiorCanvas, {
+  onTalkNpc: (npcId) => {
+    const npc = roster?.npcs?.find(n => n.id === npcId);
+    if (npc && combat) { combat.interactNpc(npc); syncMenuLabels(); }
+  },
+  onRest: () => {
+    if (!combat) return;
+    combat.hp = combat.maxHp;
+    combat.sfx?.play?.('heal');
+    combat.saveNow?.();
+    openDialog('towa', {
+      speaker: 'トワ',
+      portrait: 'towa',
+      lines: ['ゆっくり休めた？ 靴、ちゃんと乾いてるからね。', '（HP が全回復した）'],
+      choices: [{ label: 'ありがとう', onSelect: () => closeDialog() }],
+    });
+  },
+  onShop: () => { openShopModal('gear'); },
+  onGuildBoard: () => { if (combat) { combat.interactP1Prop('guild_board'); syncMenuLabels(); } },
+  onProp: (title, lines) => {
+    openDialog('hero', {
+      speaker: title,
+      portrait: 'hero',
+      lines,
+      choices: [{ label: '閉じる', onSelect: () => closeDialog() }],
+    });
+  },
+  onExit: (_leftId, retPos) => {
+    if (retPos && walker) {
+      const c = walker.ground.cell(retPos, 1.0);
+      if (c >= 0) walker.p = walker.ground.pos(c);
+    }
+    portalCooldown = 0.5;
+    combat?.saveNow?.();
+  },
+});
+interiorCanvas.addEventListener('pointerdown', (e) => {
+  if (!interiorScene.isOpen || activeDialogOpen || shopOpen || jobSelectOpen || ledgerOpen || p2Panel.classList.contains('open')) return;
+  interiorScene.clickAt(e.clientX, e.clientY);
+});
+window.__interior = interiorScene;
 let padPrev = { a: false, b: false, x: false, y: false, lb: false, rb: false, lt: false, rt: false, start: false, select: false, up: false, down: false, left: false, right: false };
 let inputMode = (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) ? 'touch' : 'keyboard';
 window.__PIXEL_RPG_INPUT_MODE__ = inputMode;
@@ -1190,6 +1235,7 @@ async function setJob(idx) {
   const { w, s, actBmps, seqBmps } = jobCache.get(jb.id);
   combat.swapBaseSheets(w, s);
   combat.avatarId = jb.id;
+  window.__HERO_SHEET__ = jb.walk;
   syncHeroPortraits(w, jb.id);
   if (!isTitleOverlayOpen()) {
     combat.notify(`姿: ${jb.name}（${jb.attackLabel || '斬'}）`, 2.0);
@@ -1985,9 +2031,18 @@ function getNearestInteractTarget() {
   // Portal ALWAYS takes highest priority when player steps right onto the bridge exit (beats following Sena!)
   if (pe && Math.hypot(walker.p[0] - pe[0], walker.p[1] - pe[1]) < 1.85) return { kind: 'portalEast', pos: pe };
   if (pw && Math.hypot(walker.p[0] - pw[0], walker.p[1] - pw[1]) < 1.85) return { kind: 'portalWest', pos: pw };
+  if (window.__USE_INTERIORS__ && combat.areaId === 'litna_town') {
+    let bestDoor = null, bestDD = 2.4;
+    for (const dr of INTERIOR_DOORS) {
+      const d = Math.hypot(walker.p[0] - dr.pos[0], walker.p[1] - dr.pos[1]);
+      if (d < bestDD && Math.abs(walker.p[2] - dr.pos[2]) < 1.15) { bestDD = d; bestDoor = dr; }
+    }
+    if (bestDoor) return { kind: 'door', door: bestDoor };
+  }
   let bestProp = null, bestPD = 1.75;
   if (isTownArea(combat.areaId)) {
     for (const pr of P1_PROPS) {
+      if (window.__USE_INTERIORS__ && combat.areaId === 'litna_town' && pr.id === 'guild_board') continue;
       if ((pr.id === 'wick' || pr.id === 'spare_wick') && combat.p1.innLit) continue;
       if (pr.id === 'drift_crate' && combat.p1.settledIds['shallow_crate']) continue;
       const d = Math.hypot(walker.p[0] - pr.pos[0], walker.p[1] - pr.pos[1]);
@@ -2015,8 +2070,10 @@ function isTitleOverlayOpen() {
 function tryInteract() {
   if (!combat || combat.paused || switchingArea) return;
   if (isTitleOverlayOpen() || prologueActive || ledgerOpen || jobSelectOpen) return;
+  if (interiorScene.isOpen) { interiorScene.interact(); syncMenuLabels(); return; }
   const t = getNearestInteractTarget();
   if (!t) return;
+  if (t.kind === 'door') { interiorScene.enter(t.door.id, walker.p); return; }
   if (t.kind === 'chest') { combat.openChest(t.chest.id); syncMenuLabels(); return; }
   if (t.kind === 'prop') { combat.interactP1Prop(t.prop.id); syncMenuLabels(); return; }
   if (t.kind === 'npc') { combat.interactNpc(t.npc); syncMenuLabels(); return; }
@@ -2998,12 +3055,16 @@ function pollPad() {
   }
 
   // [A]: context-sensitive — Talk/Investigate when near NPC/prop/portal, otherwise basic attack!
-  if (aEdge) { if (hasNearbyInteract()) tryInteract(); else combat.queueAction('slash'); }
+  if (aEdge) {
+    if (interiorScene.isOpen) { interiorScene.interact(); syncMenuLabels(); }
+    else if (hasNearbyInteract()) tryInteract();
+    else combat.queueAction('slash');
+  }
   // [X]: always basic attack (斬/射/弾/打)
-  if (btnX && !padPrev.x) combat.queueAction('slash');
+  if (btnX && !padPrev.x && !interiorScene.isOpen) combat.queueAction('slash');
   padPrev.x = btnX;
-  // [B]: dodge
-  if (bEdge) combat.queueAction('dodge');
+  // [B]: exit interior or dodge
+  if (bEdge) { if (interiorScene.isOpen) interiorScene.exit(); else combat.queueAction('dodge'); }
   // [Y]: gathering bell
   if (btnY && !padPrev.y) combat.useBellRing();
   padPrev.y = btnY;
@@ -3212,6 +3273,35 @@ function paintTownSignboards(ctx, camX, camY, z, dpr) {
     ctx.fillStyle = '#fff5dc';
     ctx.fillText(sb.label, sx, sy + Math.round(0.5 * dpr));
   }
+  // Subtle golden door arrows & contextual enter hints when interiors are enabled
+  if (window.__USE_INTERIORS__ && combat?.areaId === 'litna_town') {
+    const pulse = Math.sin(S.T * 4.0) * Math.round(2.5 * dpr);
+    for (const dr of INTERIOR_DOORS) {
+      const [du, dv] = walker.px(dr.pos);
+      const sx = (du - camX) * z, sy = (dv - camY) * z;
+      if (sx < -60 || sy < -60 || sx > view.width + 60 || sy > view.height + 60) continue;
+      const dist = Math.hypot(walker.p[0] - dr.pos[0], walker.p[1] - dr.pos[1]);
+      // Soft glowing gold down-arrow at door spot
+      ctx.fillStyle = dist < 2.4 ? '#ffe86b' : dr.col;
+      ctx.beginPath();
+      const ay = sy - Math.round(14 * dpr) + pulse;
+      ctx.moveTo(sx, ay + Math.round(7 * dpr));
+      ctx.lineTo(sx - Math.round(5.5 * dpr), ay - Math.round(2 * dpr));
+      ctx.lineTo(sx + Math.round(5.5 * dpr), ay - Math.round(2 * dpr));
+      ctx.closePath(); ctx.fill();
+      if (dist < 2.4) {
+        const hint = `[E] ${dr.label}に入る`;
+        ctx.font = `800 ${Math.round(11.5 * dpr)}px ${fontFam}`;
+        const hw = Math.ceil(ctx.measureText(hint).width) + Math.round(14 * dpr);
+        const hh = Math.round(19 * dpr);
+        ctx.fillStyle = 'rgba(24,16,12,0.92)';
+        ctx.beginPath(); ctx.roundRect(sx - hw / 2, ay - hh - Math.round(6 * dpr), hw, hh, Math.round(5 * dpr)); ctx.fill();
+        ctx.strokeStyle = dr.col; ctx.lineWidth = Math.max(1, 1.3 * dpr); ctx.stroke();
+        ctx.fillStyle = '#fff9eb';
+        ctx.fillText(hint, sx, ay - hh / 2 - Math.round(5.5 * dpr));
+      }
+    }
+  }
   ctx.restore();
 }
 function paintCrispScreenLabels(ctx, camX, camY, z) {
@@ -3413,9 +3503,16 @@ function tick(now) {
     const uiBlocking = worldMapOpen || activeDialogOpen || p2Panel.classList.contains('open') || isTitleOverlayOpen() || prologueActive || ledgerOpen || jobSelectOpen || shopOpen;
     if (!combat.paused && !uiBlocking) {
       S.T += dt;
-      if (portalCooldown > 0) portalCooldown = Math.max(0, portalCooldown - dt);
       const kx = touchVec[0] || px || ((keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0));
       const ky = touchVec[1] || py || ((keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0));
+      if (interiorScene.isOpen) {
+        interiorScene.step(dt, kx, -ky);
+        interiorScene.render();
+        updateHud();
+        requestAnimationFrame(tick);
+        return;
+      }
+      if (portalCooldown > 0) portalCooldown = Math.max(0, portalCooldown - dt);
       combat.step(dt, [kx, ky]);
       if (roster && (combat.areaId === 'heron_mill' || isTownArea(combat.areaId))) roster.step(dt);
       const [u, v] = walker.px(walker.p);
@@ -3432,6 +3529,8 @@ function tick(now) {
       }
     }
     updateHud(); paint(); put();
+  } else if (interiorScene.isOpen) {
+    interiorScene.render();
   }
   requestAnimationFrame(tick);
 }
@@ -3554,7 +3653,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'Escape' && p2Panel.classList.contains('open')) { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); return; }
-  if (e.code === 'KeyM' && combat && !combat.paused && !activeDialogOpen && !isTitleOverlayOpen()) { openWorldMap(); return; }
+  if (e.code === 'KeyM' && combat && !combat.paused && !activeDialogOpen && !isTitleOverlayOpen() && !interiorScene.isOpen) { openWorldMap(); return; }
   if (e.code === 'KeyK' && combat && !combat.paused && !activeDialogOpen && !isTitleOverlayOpen()) { buildBtn.click(); return; }
   if (e.code === 'Escape' && activeDialogOpen) { closeDialog(); return; }
   if (activeDialogOpen) {
@@ -3564,6 +3663,12 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (p2Panel.classList.contains('open') || isTitleOverlayOpen() || ledgerOpen || jobSelectOpen) return;
+  if (interiorScene.isOpen) {
+    if (e.code === 'Escape') { interiorScene.exit(); return; }
+    keys.add(e.code);
+    if (e.code === 'KeyE' && !e.repeat) { interiorScene.interact(); syncMenuLabels(); return; }
+    return;
+  }
   if (e.code === 'KeyP' || e.code === 'Escape') { triggerPause(!combat?.paused, '手動一時停止'); return; }
   if (!combat || combat.paused) return;
   keys.add(e.code);
@@ -3578,7 +3683,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyB') combat.useBellRing();
   if (e.code === 'KeyH') { combat.usePotion(); syncMenuLabels(); }
   if (e.code === 'Space') combat.queueAction('dodge');
-  if (e.code === 'KeyE') tryInteract();
+  if (e.code === 'KeyE' && !e.repeat) tryInteract();
   if (e.code === 'KeyG') {
     combat.showWalkGrid = !combat.showWalkGrid;
     document.getElementById('btn-walkgrid').setAttribute('aria-pressed', combat.showWalkGrid);
