@@ -116,6 +116,14 @@
       "submissionAllowed": false
     },
     {
+      "assetId": "markers_v2",
+      "paths": ["assets/ui/markers_v2/mk_main_quest.png", "assets/ui/markers_v2/mk_sub_quest.png", "assets/ui/markers_v2/mk_turn_in.png", "assets/ui/markers_v2/mk_in_progress.png", "assets/ui/markers_v2/mk_shop.png", "assets/ui/markers_v2/mk_smith.png", "assets/ui/markers_v2/mk_armor.png", "assets/ui/markers_v2/mk_inn.png", "assets/ui/markers_v2/mk_ferry.png", "assets/ui/markers_v2/mk_guild.png"],
+      "generator": "Muse (mossvale_markers_v2.zip, Drive 1deOGZRBWgv32xBwaRXfoUE0Ca65hEt0S, ZIP SHA256 85efe0990bbe71df3f135f583c79e8b8ab5c8fda2f4e3aac1c3ce0db146ff50c; 10 classic RPG 64x64 RGBA icons: sculpted !/? quests + potion/sword-hammer/shield/lantern/anchor/crest)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
       "assetId": "portraits_v1",
       "paths": ["portraits/portrait_towa.png", "portraits/portrait_garo.png", "portraits/portrait_nii.png", "portraits/portrait_isa.png", "portraits/portrait_oru.png", "portraits/portrait_sena.png", "portraits/portrait_hero.png"],
       "generator": "Muse (mossvale_portraits_v1.zip, Drive 1NnJ4_5DZ6N5NQNXAsg9h8Tzutu9d0QoR, ZIP SHA256 031f70110f49b614a162195980ebd73bb50b5c546ae49a8a70237bacc504f31e; 7 original 512x512 RGBA transparent bust-up portraits)",
