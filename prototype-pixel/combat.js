@@ -2059,25 +2059,117 @@ export class PixelCombat {
     if (this.areaId === "heron_mill" || this.areaId === "litna_town" || this.areaId === "mossvale_valley") {
       // Hero silhouette crisp contact shadow boost so protagonist never blends into busy grass/flowers
     }
-    const drawPortal = (pos, col, dirMark) => {
+    const PORTAL_DEST = {
+      litna_town: { east: "川縁の草原", west: null },
+      riverside_meadow: { east: "霧杉の森", west: "リトナ宿場町" },
+      mist_forest: { east: "旧鉱山", west: "川縁の草原" },
+      old_mine: { east: null, west: "霧杉の森" },
+    };
+    const drawPortal = (pos, col, isEast) => {
+      const destMap = PORTAL_DEST[this.areaId] || {};
+      const destName = isEast ? (destMap.east || "次の地") : (destMap.west || "前の地");
       out.push([(pos[0] - pos[1]) * Math.SQRT1_2 + 0.02, (g) => {
-        this.drawGroundCircle(g, pos[0], pos[1], pos[2], 0.75 + Math.sin(this.t * 4) * 0.08, col, true);
-        const near = Math.hypot(this.w.p[0] - pos[0], this.w.p[1] - pos[1]) < 3.2;
-        if (near) {
-          const [pu, pv] = this.w.px(pos);
-          const bx = Math.round(pu), by = Math.round(pv - 22 + Math.sin(this.t * 5) * 1.5);
-          g.fillStyle = "rgba(24,16,28,0.92)"; g.fillRect(bx - 21, by - 9, 42, 12);
-          g.fillStyle = col; g.fillRect(bx - 21, by - 9, 42, 1); g.fillRect(bx - 21, by + 2, 42, 1);
-          g.font = "bold 8px sans-serif"; g.textAlign = "center"; g.fillStyle = "#fff8dc";
-          g.fillText(dirMark, bx, by);
+        const pulse = Math.sin(this.t * 3.0);
+        const [pu, pv] = this.w.px(pos);
+        const dist = Math.hypot(this.w.p[0] - pos[0], this.w.p[1] - pos[1]);
+        const near = dist < 3.6;
+        const showSign = dist < 10.5;
+        // 1. Warm compass ground ring (double ring + soft ambient glow + 4-way ticks)
+        g.save();
+        g.globalAlpha = 0.20 + (pulse * 0.06);
+        this.drawGroundCircle(g, pos[0], pos[1], pos[2], 1.12 + pulse * 0.06, col, false);
+        g.globalAlpha = near ? 0.92 : 0.72;
+        this.drawGroundCircle(g, pos[0], pos[1], pos[2], 0.80 + pulse * 0.04, col, true);
+        this.drawGroundCircle(g, pos[0], pos[1], pos[2], 0.44, "#fff4d2", false);
+        // Subtle rising golden motes so the exit breathes like a living waystone
+        for (let i = 0; i < 4; i++) {
+          const ph = (this.t * 0.65 + i * 0.25) % 1;
+          const mx = Math.round(pu + Math.sin(this.t * 1.9 + i * 2.1) * 10);
+          const my = Math.round(pv - 2 - ph * 22);
+          g.globalAlpha = Math.sin(ph * Math.PI) * (near ? 0.95 : 0.65);
+          g.fillStyle = i % 2 === 0 ? "#fff6d6" : col;
+          g.fillRect(mx - 1, my - 1, 2, 2);
+        }
+        g.restore();
+
+        // 2. Cozy Atlas parchment destination signpost (never covers hero's head!)
+        if (showSign) {
+          g.save();
+          const ox = isEast ? 12 : -18;
+          const bx = Math.round(pu + ox);
+          const by = Math.round(pv - (near ? 34 : 28) + Math.sin(this.t * 2.6) * 1.4);
+          const label = destName;
+          const sub = near ? "地図が開く" : "";
+          g.font = "bold 9px sans-serif";
+          const tw = Math.ceil(g.measureText(label).width);
+          const pw = Math.max(64, tw + 34);
+          const ph = sub ? 21 : 14;
+          const lx = Math.round(bx - pw / 2);
+          const ly = Math.round(by - ph / 2);
+
+          // Drop shadow
+          g.fillStyle = "rgba(28, 18, 10, 0.40)";
+          g.fillRect(lx + 1, ly + 2, pw, ph);
+          // Walnut outer border (pixel-clean chamfered look!)
+          g.fillStyle = "#5c4228";
+          g.fillRect(lx + 1, ly, pw - 2, ph);
+          g.fillRect(lx, ly + 1, pw, ph - 2);
+          // Cream parchment body
+          g.fillStyle = near ? "#fff9e8" : "#f6e7c4";
+          g.fillRect(lx + 1, ly + 1, pw - 2, ph - 2);
+          // Brass accent trim when hero approaches
+          if (near) {
+            g.fillStyle = "#d99f30";
+            g.fillRect(lx + 2, ly + 1, pw - 4, 1);
+            g.fillRect(lx + 2, ly + ph - 2, pw - 4, 1);
+          }
+          // Tiny compass diamond emblem on left
+          const cy = Math.round(ly + (sub ? 7 : ph / 2));
+          const dx = lx + 8;
+          g.fillStyle = isEast ? "#23766b" : "#b86b24";
+          g.fillRect(dx, cy - 3, 1, 7);
+          g.fillRect(dx - 3, cy, 7, 1);
+          g.fillRect(dx - 1, cy - 1, 3, 3);
+          g.fillStyle = "#fff8dc";
+          g.fillRect(dx, cy, 1, 1);
+
+          // Crisp pixel-drawn directional chevron arrow (clean gap from compass diamond!)
+          const ax = isEast ? (lx + pw - 9) : (lx + 18);
+          const ad = isEast ? 1 : -1;
+          g.fillStyle = isEast ? "#1d6e62" : "#8f5420";
+          g.fillRect(ax, cy - 3, 1, 7);
+          g.fillRect(ax + ad, cy - 2, 1, 5);
+          g.fillRect(ax + ad * 2, cy - 1, 1, 3);
+          g.fillRect(ax + ad * 3, cy, 1, 1);
+
+          // Crisp pointer tail pointing down toward the ground compass ring
+          const tx = Math.round(Math.max(lx + 6, Math.min(lx + pw - 6, pu)));
+          g.fillStyle = "#5c4228";
+          g.fillRect(tx - 2, ly + ph, 5, 1);
+          g.fillRect(tx - 1, ly + ph + 1, 3, 1);
+          g.fillStyle = near ? "#fff9e8" : "#f6e7c4";
+          g.fillRect(tx - 1, ly + ph - 1, 3, 2);
+
+          // Label text
+          g.textAlign = "left";
+          g.textBaseline = "middle";
+          g.fillStyle = "#382a1e";
+          g.fillText(label, isEast ? (lx + 16) : (lx + 22), Math.round(cy + 0.5));
+          if (sub) {
+            g.font = "bold 7px sans-serif";
+            g.textAlign = "center";
+            g.fillStyle = isEast ? "#1d6e62" : "#8f5420";
+            g.fillText(sub, Math.round(lx + pw / 2 + 2), Math.round(ly + 15.5));
+          }
+          g.restore();
         }
       }]);
     };
     if (this.area.portalEast) {
-      drawPortal(this.area.portalEast, "#9ffce8", "地図 >>");
+      drawPortal(this.area.portalEast, "#7fe6d2", true);
     }
     if (this.area.portalWest) {
-      drawPortal(this.area.portalWest, "#ffe27a", "<< 地図");
+      drawPortal(this.area.portalWest, "#f5cc6c", false);
     }
     // Echo ring (Relic: 留め金)
     for (const ec of this.echoes) {
