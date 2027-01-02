@@ -284,6 +284,7 @@ export class PixelCombat {
     this.hp = 100; this.maxHp = 100; this.xp = 0; this.nextXp = 80; this.lv = 1; this.atk = 24; this.gold = 0;
     this.kills = 0; this.weaponIdx = 0; this.capeIdx = 0;
     this.defeatedIds = new Set();
+    this.visitedAreas = new Set(["litna_town", this.areaId]);
     this.action = null; this.buffer = null;
     this.cooldowns = { spin: 0, thrust: 0, dodge: 0 };
     this.charging = false; this.chargeT = 0; this.pendingCharge = false;
@@ -921,6 +922,7 @@ export class PixelCombat {
       lv: this.lv, atk: this.atk, hp: this.hp, maxHp: this.maxHp, xp: this.xp, nextXp: this.nextXp,
       gold: this.gold, kills: this.kills, weaponIdx: this.weaponIdx, capeIdx: this.capeIdx,
       defeatedIds: [...this.defeatedIds],
+      visitedAreas: [...(this.visitedAreas || new Set(["litna_town", this.areaId]))],
       p: [Number(this.w.p[0].toFixed(2)), Number(this.w.p[1].toFixed(2)), Number(this.w.p[2].toFixed(2))],
       dir: this.w.dir,
       cooldowns: { ...this.cooldowns },
@@ -1008,6 +1010,12 @@ export class PixelCombat {
     this.weaponIdx = (s.weaponIdx ?? 0) % WEAPONS.length;
     this.capeIdx = (s.capeIdx ?? 0) % CAPES.length;
     this.defeatedIds = new Set(Array.isArray(s.defeatedIds) ? s.defeatedIds : []);
+    this.visitedAreas = new Set(Array.isArray(s.visitedAreas) ? s.visitedAreas : []);
+    this.visitedAreas.add("litna_town");
+    this.visitedAreas.add(this.areaId);
+    if (s.p2?.visitedForest) this.visitedAreas.add("mist_forest");
+    if (s.p1?.pierLit) this.visitedAreas.add("mist_forest");
+    if (s.p3?.bossKillCount > 0 || s.p3?.bossFirstDefeat) this.visitedAreas.add("old_mine");
     this.p1 = s.p1 ? normalizeP1(s.p1) : createDefaultP1();
     this.p2 = s.p2 ? normalizeP2(s.p2) : createDefaultP2();
     this.p3 = s.p3 ? normalizeP3(s.p3) : createDefaultP3();
@@ -2074,97 +2082,149 @@ export class PixelCombat {
       const destMap = PORTAL_DEST[this.areaId] || {};
       const destName = isEast ? (destMap.east || "次の地") : (destMap.west || "前の地");
       out.push([(pos[0] - pos[1]) * Math.SQRT1_2 + 0.02, (g) => {
-        const pulse = Math.sin(this.t * 3.0);
+        const pulse = Math.sin(this.t * 3.2);
         const [pu, pv] = this.w.px(pos);
         const dist = Math.hypot(this.w.p[0] - pos[0], this.w.p[1] - pos[1]);
         const near = dist < 3.6;
-        const showSign = dist < 10.5;
-        // 1. Warm compass ground ring (double ring + soft ambient glow + 4-way ticks)
+        const showSign = dist < 11.5;
+        const accent = isEast ? "#238b7d" : "#c77d24";
+        const bright = isEast ? "#8df2dc" : "#ffe084";
+
+        // 1. Isometric ground directional chevron arrows (2 flowing chevrons pointing straight out the exit!)
         g.save();
-        g.globalAlpha = 0.20 + (pulse * 0.06);
-        this.drawGroundCircle(g, pos[0], pos[1], pos[2], 1.12 + pulse * 0.06, col, false);
-        g.globalAlpha = near ? 0.92 : 0.72;
-        this.drawGroundCircle(g, pos[0], pos[1], pos[2], 0.80 + pulse * 0.04, col, true);
-        this.drawGroundCircle(g, pos[0], pos[1], pos[2], 0.44, "#fff4d2", false);
-        // Subtle rising golden motes so the exit breathes like a living waystone
-        for (let i = 0; i < 4; i++) {
-          const ph = (this.t * 0.65 + i * 0.25) % 1;
-          const mx = Math.round(pu + Math.sin(this.t * 1.9 + i * 2.1) * 10);
-          const my = Math.round(pv - 2 - ph * 22);
+        // Outward direction vector on the ground plane
+        const dirX = isEast ? 1 : -1;
+        const dirY = 0;
+        const perpX = 0, perpY = 1;
+        const drawIsoChevron = (offset, alpha, fillCol, strokeCol) => {
+          const tip = this.w.px([pos[0] + dirX * (offset + 0.42), pos[1] + dirY * (offset + 0.42), pos[2] + 0.03]);
+          const lWing = this.w.px([pos[0] + dirX * (offset - 0.12) + perpX * 0.62, pos[1] + dirY * (offset - 0.12) + perpY * 0.62, pos[2] + 0.03]);
+          const rWing = this.w.px([pos[0] + dirX * (offset - 0.12) - perpX * 0.62, pos[1] + dirY * (offset - 0.12) - perpY * 0.62, pos[2] + 0.03]);
+          const notch = this.w.px([pos[0] + dirX * (offset + 0.08), pos[1] + dirY * (offset + 0.08), pos[2] + 0.03]);
+          const lBack = this.w.px([pos[0] + dirX * (offset - 0.36) + perpX * 0.46, pos[1] + dirY * (offset - 0.36) + perpY * 0.46, pos[2] + 0.03]);
+          const rBack = this.w.px([pos[0] + dirX * (offset - 0.36) - perpX * 0.46, pos[1] + dirY * (offset - 0.36) - perpY * 0.46, pos[2] + 0.03]);
+          g.globalAlpha = alpha;
+          g.beginPath();
+          g.moveTo(tip[0], tip[1]);
+          g.lineTo(lWing[0], lWing[1]);
+          g.lineTo(lBack[0], lBack[1]);
+          g.lineTo(notch[0], notch[1]);
+          g.lineTo(rBack[0], rBack[1]);
+          g.lineTo(rWing[0], rWing[1]);
+          g.closePath();
+          g.fillStyle = fillCol;
+          g.fill();
+          g.lineWidth = 1.5;
+          g.strokeStyle = strokeCol;
+          g.stroke();
+        };
+        const shift = ((this.t * 0.9) % 1) * 0.55;
+        // Soft outer glow under arrows
+        drawIsoChevron(-0.22 + shift, (near ? 0.30 : 0.20), col, accent);
+        // Two crisp sequential chevron arrows pointing outward
+        drawIsoChevron(-0.34, (near ? 0.92 : 0.72) * (0.65 + 0.35 * Math.sin(this.t * 4.0)), bright, "#3d2914");
+        drawIsoChevron(0.24, (near ? 0.96 : 0.78) * (0.65 + 0.35 * Math.sin(this.t * 4.0 - 1.3)), "#fff6d8", "#3d2914");
+        // Subtle rising motes
+        for (let i = 0; i < 3; i++) {
+          const ph = (this.t * 0.75 + i * 0.33) % 1;
+          const mx = Math.round(pu + dirX * (ph * 10) + Math.sin(this.t * 2.1 + i * 2.0) * 4);
+          const my = Math.round(pv - 4 - ph * 18);
           g.globalAlpha = Math.sin(ph * Math.PI) * (near ? 0.95 : 0.65);
-          g.fillStyle = i % 2 === 0 ? "#fff6d6" : col;
+          g.fillStyle = i % 2 === 0 ? "#fff8de" : bright;
           g.fillRect(mx - 1, my - 1, 2, 2);
         }
         g.restore();
+      }]);
 
-        // 2. Cozy Atlas parchment destination signpost (never covers hero's head!)
-        if (showSign) {
+      // 2. Arrow-shaped Cozy Atlas trail signpost rendered ABOVE arches/trees so it's never clipped!
+      out.push([99998, (g) => {
+        const [pu, pv] = this.w.px(pos);
+        const dist = Math.hypot(this.w.p[0] - pos[0], this.w.p[1] - pos[1]);
+        const near = dist < 3.6;
+        const showSign = dist < 11.5;
+        if (!showSign) return;
+        const accent = isEast ? "#238b7d" : "#c77d24";
+        const bright = isEast ? "#8df2dc" : "#ffe084";
+        {
           g.save();
-          const ox = isEast ? 12 : -18;
-          const bx = Math.round(pu + ox);
-          const by = Math.round(pv - (near ? 34 : 28) + Math.sin(this.t * 2.6) * 1.4);
+          const bob = Math.sin(this.t * 2.8) * 1.6;
+          const nudge = Math.sin(this.t * 3.8) * 1.8 * (isEast ? 1 : -1);
+          const ox = isEast ? 16 : -20;
+          const bx = Math.round(pu + ox + nudge);
+          const by = Math.round(pv - (near ? 44 : 36) + bob);
           const label = destName;
           const sub = near ? "地図が開く" : "";
           g.font = "bold 9px sans-serif";
           const tw = Math.ceil(g.measureText(label).width);
-          const pw = Math.max(64, tw + 34);
-          const ph = sub ? 24 : 14;
-          const lx = Math.round(bx - pw / 2);
-          const ly = Math.round(by - ph / 2);
+          const tipW = 10;
+          const bodyW = Math.max(54, tw + 18);
+          const ph = sub ? 24 : 16;
+          const halfH = ph / 2;
+          const totalW = bodyW + tipW;
+          const lx = Math.round(bx - totalW / 2);
+          const ty = Math.round(by - halfH);
 
-          // Drop shadow
-          g.fillStyle = "rgba(28, 18, 10, 0.40)";
-          g.fillRect(lx + 1, ly + 2, pw, ph);
-          // Walnut outer border (pixel-clean chamfered look!)
-          g.fillStyle = "#5c4228";
-          g.fillRect(lx + 1, ly, pw - 2, ph);
-          g.fillRect(lx, ly + 1, pw, ph - 2);
-          // Cream parchment body
+          // Helper to trace classic pointed arrow board polygon
+          const traceArrow = (dx, dy) => {
+            g.beginPath();
+            if (isEast) {
+              // Flat notched tail on left -> crisp pointed arrow tip on right
+              g.moveTo(lx + dx, ty + dy);
+              g.lineTo(lx + bodyW + dx, ty + dy);
+              g.lineTo(lx + totalW + dx, ty + halfH + dy);
+              g.lineTo(lx + bodyW + dx, ty + ph + dy);
+              g.lineTo(lx + dx, ty + ph + dy);
+              g.lineTo(lx + 4 + dx, ty + halfH + dy);
+            } else {
+              // Crisp pointed arrow tip on left -> flat notched tail on right
+              g.moveTo(lx + tipW + dx, ty + dy);
+              g.lineTo(lx + totalW + dx, ty + dy);
+              g.lineTo(lx + totalW - 4 + dx, ty + halfH + dy);
+              g.lineTo(lx + totalW + dx, ty + ph + dy);
+              g.lineTo(lx + tipW + dx, ty + ph + dy);
+              g.lineTo(lx + dx, ty + halfH + dy);
+            }
+            g.closePath();
+          };
+
+          // Soft shadow
+          traceArrow(1, 2);
+          g.fillStyle = "rgba(28, 18, 10, 0.42)";
+          g.fill();
+
+          // Cream parchment arrow body with crisp walnut outline
+          traceArrow(0, 0);
           g.fillStyle = near ? "#fff9e8" : "#f6e7c4";
-          g.fillRect(lx + 1, ly + 1, pw - 2, ph - 2);
-          // Brass accent trim when hero approaches
-          if (near) {
-            g.fillStyle = "#d99f30";
-            g.fillRect(lx + 2, ly + 1, pw - 4, 1);
-            g.fillRect(lx + 2, ly + ph - 2, pw - 4, 1);
+          g.fill();
+          g.lineWidth = 2;
+          g.strokeStyle = "#5c4228";
+          g.stroke();
+
+          // Inner colored arrowhead tip accent so direction reads at a glance
+          g.beginPath();
+          if (isEast) {
+            g.moveTo(lx + bodyW - 1, ty + 3);
+            g.lineTo(lx + totalW - 3, ty + halfH);
+            g.lineTo(lx + bodyW - 1, ty + ph - 3);
+          } else {
+            g.moveTo(lx + tipW + 1, ty + 3);
+            g.lineTo(lx + 3, ty + halfH);
+            g.lineTo(lx + tipW + 1, ty + ph - 3);
           }
-          // Tiny compass diamond emblem on left
-          const cy = Math.round(ly + (sub ? 8 : ph / 2));
-          const dx = lx + 8;
-          g.fillStyle = isEast ? "#23766b" : "#b86b24";
-          g.fillRect(dx, cy - 3, 1, 7);
-          g.fillRect(dx - 3, cy, 7, 1);
-          g.fillRect(dx - 1, cy - 1, 3, 3);
-          g.fillStyle = "#fff8dc";
-          g.fillRect(dx, cy, 1, 1);
+          g.closePath();
+          g.fillStyle = near ? bright : col;
+          g.fill();
 
-          // Crisp pixel-drawn directional chevron arrow (clean gap from compass diamond!)
-          const ax = isEast ? (lx + pw - 9) : (lx + 18);
-          const ad = isEast ? 1 : -1;
-          g.fillStyle = isEast ? "#1d6e62" : "#8f5420";
-          g.fillRect(ax, cy - 3, 1, 7);
-          g.fillRect(ax + ad, cy - 2, 1, 5);
-          g.fillRect(ax + ad * 2, cy - 1, 1, 3);
-          g.fillRect(ax + ad * 3, cy, 1, 1);
-
-          // Crisp pointer tail pointing down toward the ground compass ring
-          const tx = Math.round(Math.max(lx + 6, Math.min(lx + pw - 6, pu)));
-          g.fillStyle = "#5c4228";
-          g.fillRect(tx - 2, ly + ph, 5, 1);
-          g.fillRect(tx - 1, ly + ph + 1, 3, 1);
-          g.fillStyle = near ? "#fff9e8" : "#f6e7c4";
-          g.fillRect(tx - 1, ly + ph - 1, 3, 2);
-
-          // Label text
-          g.textAlign = "left";
+          // Label text centered inside the flat body section
+          const textCx = Math.round(isEast ? (lx + 5 + (bodyW - 4) / 2) : (lx + tipW + (bodyW - 4) / 2));
+          g.textAlign = "center";
           g.textBaseline = "middle";
           g.fillStyle = "#382a1e";
-          g.fillText(label, isEast ? (lx + 16) : (lx + 22), Math.round(cy + 0.5));
+          g.fillText(label, textCx, Math.round(ty + (sub ? 8.5 : halfH + 0.5)));
           if (sub) {
             g.font = "bold 7px sans-serif";
-            g.textAlign = "center";
-            g.fillStyle = isEast ? "#1d6e62" : "#8f5420";
-            g.fillText(sub, Math.round(lx + pw / 2 + 2), Math.round(ly + 17));
+            g.fillStyle = accent;
+            g.fillText(sub, textCx, Math.round(ty + 17.5));
           }
           g.restore();
         }

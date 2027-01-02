@@ -473,7 +473,7 @@
     <img class="wm-compass" src="./world_map/wm_compass.webp" alt="" draggable="false" />
     <div class="wm-hdr-bar">
       <span class="wm-title">旅人の地図 — 第1章・リトナ流域</span>
-      <span class="wm-mode-pill" id="wm-mode-pill">隣接移動</span>
+      <span class="wm-mode-pill" id="wm-mode-pill">街道・訪問済移動</span>
     </div>
     <div class="wm-info-panel">
       <div class="wm-info-left">
@@ -601,7 +601,7 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v6';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v8';
 import { CharacterRoster } from './character-composer.js?v=ch1v6';
 import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v6';
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=v3litna';
@@ -1037,6 +1037,23 @@ function normalizeMapAreaId(id) {
   return id;
 }
 function isFerryUnlocked() { return Boolean(combat?.p1?.pierLit); }
+function isAreaVisited(id) {
+  const n = normalizeMapAreaId(id);
+  if (n === 'litna_town') return true;
+  if (combat?.visitedAreas?.has(n)) return true;
+  if (n === 'mist_forest' && (combat?.p2?.visitedForest || combat?.p1?.pierLit)) return true;
+  if (n === 'old_mine' && (combat?.p3?.bossKillCount > 0 || combat?.p3?.bossFirstDefeat)) return true;
+  return false;
+}
+function getTravelableAreaIds(curId) {
+  const c = normalizeMapAreaId(curId);
+  const out = new Set(getAdjacentAreaIds(c));
+  for (const n of WORLD_NODES) {
+    if (n.locked || n.id === c) continue;
+    if (isAreaVisited(n.id)) out.add(n.id);
+  }
+  return [...out];
+}
 function getAdjacentAreaIds(curId) {
   const c = normalizeMapAreaId(curId);
   const out = [];
@@ -1049,10 +1066,12 @@ function getAdjacentAreaIds(curId) {
   return out;
 }
 function getTravelDir(fromId, toId) {
+  const order = ['litna_town', 'riverside_meadow', 'mist_forest', 'old_mine'];
   const f = normalizeMapAreaId(fromId);
   if (f === 'litna_town' && toId === 'mist_forest' && isFerryUnlocked()) return 'ferry';
+  const fi = order.indexOf(f), ti = order.indexOf(toId);
   if (toId === 'litna_town') return 'east';
-  if (f === 'old_mine' && toId === 'mist_forest') return 'west';
+  if (fi >= 0 && ti >= 0 && ti < fi) return 'east';
   return 'west';
 }
 function getRouteHint(curId, targetId) {
@@ -1166,10 +1185,14 @@ function syncWorldMapInfo() {
     stEl.textContent = isFerry ? '◎ 渡し船で直行できます' : '◎ 街道で移動可能';
     stEl.className = 'wm-info-state';
     goBtn.disabled = false; goBtn.textContent = isFerry ? '渡し船に乗る' : `${node.name}へ`;
+  } else if (isAreaVisited(node.id)) {
+    stEl.textContent = '◎ 訪問済み（直接移動できます）';
+    stEl.className = 'wm-info-state';
+    goBtn.disabled = false; goBtn.textContent = `${node.name}へ`;
   } else {
     stEl.textContent = getRouteHint(curId, node.id);
     stEl.className = 'wm-info-state warn';
-    goBtn.disabled = true; goBtn.textContent = '隣接していません';
+    goBtn.disabled = true; goBtn.textContent = '未訪問（隣接から進む）';
   }
 }
 function renderWorldMap() {
@@ -1212,12 +1235,14 @@ function renderWorldMap() {
   for (const n of WORLD_NODES) {
     const isCur = n.id === curId;
     const isAdj = adj.includes(n.id);
+    const isVis = isAreaVisited(n.id);
+    const canTravel = !n.locked && !isCur && (isAdj || isVis);
     const isFoc = n.id === worldMapFocusId;
     const selectNode = (e) => {
       e.stopPropagation();
       const wasClickConfirmed = (worldMapClickConfirmedId === n.id);
       worldMapFocusId = n.id;
-      if (isAdj && !n.locked) {
+      if (canTravel) {
         // Strict 2-step click: 1st click previews (even on initially focused node!), 2nd click (or 出発 / Enter) travels!
         if (wasClickConfirmed) travelWorldMap(n.id);
         else { worldMapClickConfirmedId = n.id; syncWorldMapFocusStyles(); }
@@ -1225,12 +1250,12 @@ function renderWorldMap() {
         worldMapClickConfirmedId = null;
         syncWorldMapFocusStyles();
         if (n.locked) combat?.notify('第2章「対岸の河港」は未開放です', 2.2);
-        else if (!isCur) combat?.notify('隣接するエリアのみ移動できます', 2.0);
+        else if (!isCur) combat?.notify('一度訪れたエリアか、隣接エリアのみ移動できます', 2.2);
       }
     };
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = ['wm-lm', isCur ? 'is-current' : (n.locked ? 'is-locked' : (isAdj ? 'is-adjacent' : 'is-far')), isFoc ? 'is-focused' : ''].filter(Boolean).join(' ');
+    btn.className = ['wm-lm', isCur ? 'is-current' : (n.locked ? 'is-locked' : (canTravel ? 'is-adjacent' : 'is-far')), isFoc ? 'is-focused' : ''].filter(Boolean).join(' ');
     btn.setAttribute('data-node-id', n.id);
     btn.setAttribute('aria-label', `${n.name} ${n.lv}`);
     btn.style.left = `${(n.x / WM_W) * 100}%`;
@@ -1249,8 +1274,8 @@ function renderWorldMap() {
       wmLandmarks.appendChild(pin);
     }
 
-    const metaTxt = isCur ? '現在地' : (n.locked ? '第2章' : (isAdj ? '移動可' : n.lv));
-    const metaCls = isCur ? 'cur' : (isAdj ? 'adj' : '');
+    const metaTxt = isCur ? '現在地' : (n.locked ? '第2章' : (isAdj ? '移動可' : (isVis ? '訪問済' : n.lv)));
+    const metaCls = isCur ? 'cur' : (canTravel ? 'adj' : '');
     const badge = isCur ? '<span class="wm-badge cur">★</span>' : (n.locked ? '<span class="wm-badge lock">🔒</span>' : (n.id === 'riverside_meadow' && curId === 'litna_town' && !combat?.p1?.markerCleared ? '<span class="wm-badge obj">!</span>' : ''));
     const lbl = document.createElement('button');
     lbl.type = 'button';
@@ -1312,28 +1337,36 @@ function closeWorldMap() {
 }
 function moveWorldMapFocus(delta) {
   const curId = normalizeMapAreaId(combat?.areaId || 'litna_town');
-  const adj = getAdjacentAreaIds(curId);
-  const list = adj.length ? adj : [curId];
+  const travelable = getTravelableAreaIds(curId);
+  const list = travelable.length ? travelable : [curId];
   const idx = list.indexOf(worldMapFocusId);
   const next = idx < 0 ? 0 : (idx + delta + list.length) % list.length;
   worldMapFocusId = list[next];
+  worldMapClickConfirmedId = null;
   syncWorldMapFocusStyles();
 }
 async function travelWorldMap(targetId) {
   const curId = normalizeMapAreaId(combat?.areaId || 'litna_town');
   const adj = getAdjacentAreaIds(curId);
+  const canFast = isAreaVisited(targetId);
   if (targetId === curId) { closeWorldMap(); return false; }
-  if (!adj.includes(targetId)) {
-    combat?.notify('隣接するエリアのみ移動できます', 2.0);
+  if (!adj.includes(targetId) && !canFast) {
+    combat?.notify('一度訪れたエリアか、隣接エリアのみ移動できます', 2.2);
     return false;
   }
+  const isFastJump = !adj.includes(targetId) && canFast;
   if (combat) combat.toast = null;
   const fromDir = getTravelDir(curId, targetId);
+  if (combat?.visitedAreas) combat.visitedAreas.add(normalizeMapAreaId(targetId));
   if (targetId === 'mist_forest' && combat?.p2) combat.p2.visitedForest = true;
   closeWorldMap();
   portalMustLeave = true;
   portalCooldown = 2.0;
   await switchArea(targetId, fromDir);
+  if (combat) {
+    if (isFastJump) combat.notify(`訪問済みの${WORLD_NODE_MAP[targetId]?.name || targetId}へ移動した`, 2.4);
+    combat.saveNow();
+  }
   return true;
 }
 wmBtn.onclick = () => { if (worldMapOpen) closeWorldMap(); else openWorldMap(); };
@@ -1654,6 +1687,7 @@ async function boot() {
         p1: combat.p1 ? JSON.parse(JSON.stringify(combat.p1)) : null,
         p2: combat.p2 ? JSON.parse(JSON.stringify(combat.p2)) : null,
         p3: combat.p3 ? JSON.parse(JSON.stringify(combat.p3)) : null,
+        visitedAreas: combat.visitedAreas ? [...combat.visitedAreas] : [],
         rumor: combat.p1 ? getRumorSummary(combat.p1) : null,
         dialogOpen: activeDialogOpen,
         props: P1_PROPS.map(pr => ({ id: pr.id, name: pr.name, pos: pr.pos, px: walker.px(pr.pos) })),
