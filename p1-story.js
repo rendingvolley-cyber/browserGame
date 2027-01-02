@@ -260,9 +260,9 @@ export function buildNpcDialog(npcId, p1, combat) {
         speaker: "イサ（ギルド書記）",
         lines: [
           "ギルドの記録は、目撃された事実だけを記載します。異なる仕事を2件済ませればEランクへ昇格です。",
-          `${doneText}。なお、渡し場の船鐘復旧はランクと別判定になります。`,
+          `${doneText}。なお、渡し場の船鐘が戻るかどうかは、ランク昇格とは別の記録です。`,
         ],
-        line: `記録は事実だけ記載します。異なる仕事を2件済ませればEランクです。${doneText}。なお、渡し場の船鐘復旧はランクと別判定です。`,
+        line: `記録は事実だけ記載します。異なる仕事を2件済ませればEランクです。${doneText}。なお、渡し場の船鐘が戻るかどうかは別の記録です。`,
         choices: [
           { id: "show_log", label: "手帳の記録を見る" },
           { id: "close", label: "閉じる" },
@@ -302,8 +302,8 @@ export function buildNpcDialog(npcId, p1, combat) {
         line: "鍋底に三ミリの穴があるね。あと一打で割れちゃうよ。支給材で直してくれるなら、お礼に鳴り銅を一片あげるね！ 受注？ いらないよ、今ここで直しちゃおう。",
         choices: [
           { id: "open_gear_shop", label: "武器・防具を買う（剣／弓／外套／靴）", preview: `所持金: ${combat.gold}G / 購入して即装備` },
-          { id: "garo_pot_repair", label: "支給材で鍋を直す（鳴り銅+1・生活印）", preview: "結果: 鳴り銅1片＋署名見本＋生活印 / 費用: 0G（支給材） / 戦わずに取得可能" },
-          ...(canReflector ? [{ id: "craft_reflector", label: "避難路用の反射板を共同製作（非戦闘で坑道解決）", preview: "結果: イサ「止まった坑道」達成（討伐放送なし）・加工証+1・称号「坑道の案内人」" }] : []),
+          { id: "garo_pot_repair", label: "鍋の修理を手伝う（鳴り銅をもらう）", preview: "費用なし・戦わずに鳴り銅を1片受け取れます" },
+          ...(canReflector ? [{ id: "craft_reflector", label: "避難路用の反射板を作る（坑道の案内）", preview: "戦わずに坑道のお仕事を解決し、称号「坑道の案内人」を得ます" }] : []),
           { id: "close", label: "今はやめとく" },
         ],
       };
@@ -317,7 +317,7 @@ export function buildNpcDialog(npcId, p1, combat) {
         ],
         line: "手持ちの鳴り銅が切れちゃった？ 大丈夫、お金がなくても詰まないよ。支給材の反復修理をやれば「再生銅」を一片出せるよ。船鐘か鈴用で、店には売れないからね。",
         choices: [
-          { id: "garo_reclaimed", label: "反復修理をする（再生銅+1・転売不可）", preview: "結果: 再生銅1片（最大1所持・売却/換金不可） / 用途: オルの船鐘・寄せ鈴" },
+          { id: "garo_reclaimed", label: "修理をもう一件手伝う（再生銅をもらう）", preview: "船鐘や寄せ鈴に使える再生銅が1片もらえます（お店では売れません）" },
           { id: "close", label: "あとで来る" },
         ],
       };
@@ -334,15 +334,15 @@ export function buildNpcDialog(npcId, p1, combat) {
     } else if (bellRescueReady) {
       choices.push({
         id: "craft_bell_reclaimed",
-        label: "再生銅で「寄せ鈴」を作る（[B]集敵・非換金）",
-        preview: "消費: 再生銅1片 / 効果: [B]で周囲の敵を引き寄せ / 換金不可",
+        label: "再生銅で「寄せ鈴」を作る（[B]集敵）",
+        preview: "再生銅を1片使い、周囲の敵を引き寄せる鈴を作ります",
       });
     }
     if (canReflector) {
       choices.push({
         id: "craft_reflector",
-        label: "避難路用の反射板を共同製作（非戦闘で坑道解決）",
-        preview: "結果: イサ「止まった坑道」達成（討伐放送なし）・加工証+1・称号「坑道の案内人」",
+        label: "避難路用の反射板を作る（坑道の案内）",
+        preview: "戦わずに坑道のお仕事を解決し、称号「坑道の案内人」を得ます",
       });
     }
     choices.push({ id: "open_gear_shop", label: "武器・防具を買う（剣／弓／外套／靴）", preview: `所持金: ${combat.gold}G / 購入して即装備` });
@@ -369,16 +369,16 @@ export function buildNpcDialog(npcId, p1, combat) {
     if (p1.ringCopper >= 1) {
       choices.push({
         id: "sell_copper",
-        label: "鳴り銅を売る（+40G・常連注文解放）",
-        preview: "結果: +40G & ニイの常連仕入れ解放 / 買戻し: 50G / 0Gでもガロ修理の再生銅で船鐘可",
+        label: "鳴り銅を買い取ってもらう（+40G）",
+        preview: "旅費40Gと、ニイの特別な仕入れ話が聞けるようになります",
       });
     }
     if (p1.reclaimedCopper >= 1 && p1.ringCopper === 0) {
       choices.push({
         id: "sell_reclaimed_denied",
-        label: "再生銅を売ろうとする（転売不可）",
+        label: "再生銅を見せてみる",
         disabled: true,
-        preview: "再生銅は船鐘・鈴専用の支給材です。売却・換金はできません。",
+        preview: "これは船鐘や鈴のための銅。お店では買い取ってもらえません。",
       });
     }
     if (p1.niiRegular && combat.gold >= 50) {
@@ -395,7 +395,7 @@ export function buildNpcDialog(npcId, p1, combat) {
       choices.push({
         id: "nii_shelf_apothecary",
         label: "「空いた棚」湿った薬草束を薬棚へ置く",
-        preview: "鑑定手掛かり: 根の香りは生きている / 報酬: +30G・加工証+1・常連注文",
+        preview: "根の香りがまだ生きている。謝礼に30Gと信頼が得られるはず",
       });
       choices.push({
         id: "nii_shelf_smith",
@@ -437,15 +437,15 @@ export function buildNpcDialog(npcId, p1, combat) {
     if (!p1.pierLit && p1.ringCopper >= 1) {
       choices.push({
         id: "give_pier_ring",
-        label: "鳴り銅を船鐘に渡す（桟橋点灯・章末）",
-        preview: "消費: 鳴り銅1片 / 変化: 桟橋に灯と客足が戻り第1章完了（Eランク・戦闘とは別判定）",
+        label: "鳴り銅を船鐘に渡す（桟橋に灯りを戻す）",
+        preview: "渡し場に灯りと船便が戻り、第1章の節目を迎えます",
       });
     }
     if (!p1.pierLit && p1.reclaimedCopper >= 1) {
       choices.push({
         id: "give_pier_reclaimed",
-        label: "再生銅を船鐘に渡す（桟橋点灯・章末）",
-        preview: "消費: 再生銅1片 / 変化: 桟橋に灯と客足が戻り第1章完了（0G売却後でも復旧可！）",
+        label: "再生銅を船鐘に渡す（桟橋に灯りを戻す）",
+        preview: "渡し場に灯りと船便が戻り、第1章の節目を迎えます",
       });
     }
     if (!p1.pierLit && !hasAnyCopper) {

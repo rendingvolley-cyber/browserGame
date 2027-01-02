@@ -167,10 +167,10 @@
    "floor": 0,
    "look": 270,
    "dirIdx": 7,
-   "approach_x": 4.7,
-   "approach_y": -9.4,
-   "approach_u": 602.34,
-   "approach_v": 595.11
+   "approach_x": 5.0,
+   "approach_y": -9.6,
+   "approach_u": 604.6,
+   "approach_v": 600.76
   }
  ],
  "interacts": [],
