@@ -12,7 +12,7 @@ export const INTERIOR_DOORS = [
   { id: 'litna_inn', label: '宿屋', fullName: '旅人の宿', npcId: 'towa', npcLabel: '受付：トワ', pos: [-6.2, -1.6, 0.0], signPos: [-7.0, -0.2, 1.8], col: '#f5cc6c' },
   { id: 'litna_guild', label: 'ギルド', fullName: 'リトナ冒険者ギルド', npcId: 'isa', npcLabel: '受付：イサ', pos: [3.4, 1.8, 1.0], signPos: [3.4, 3.0, 2.7], col: '#8cd8ff' },
   { id: 'litna_smith', label: '鍛冶屋', fullName: 'ガロの鍛冶場', npcId: 'garo', npcLabel: '鍛冶師：ガロ', pos: [13.8, 1.8, 0.0], signPos: [14.2, 3.2, 1.9], col: '#ffad7d' },
-  { id: 'litna_shop', label: '道具屋', fullName: 'ニイの道具屋', npcId: 'nii', npcLabel: '店主：ニイ', pos: [10.8, -2.4, 0.0], signPos: [10.8, -0.8, 1.7], col: '#9ef2a6' },
+  { id: 'litna_shop', label: '道具屋', fullName: 'ニイの道具屋', npcId: 'nii', npcLabel: '店主：ニイ', pos: [7.8, -4.5, 0.0], signPos: [7.8, -3.3, 2.3], col: '#9ef2a6' },
 ];
 
 export const INTERIOR_DEFS = {
