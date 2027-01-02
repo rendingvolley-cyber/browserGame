@@ -168,7 +168,7 @@ export class CharacterRoster {
         const p1 = window.__PIXEL_RPG_P1__;
         let emblemKey = null, pulse = false, roleLabel = null, roleCol = "#f6e7c4";
         if (n.id === "towa") {
-          if (p1 && !p1.innLit) { emblemKey = "main_quest"; pulse = true; }
+          if (p1 && (!p1.innLit || !p1.named)) { emblemKey = "main_quest"; pulse = true; }
           else { emblemKey = "inn"; roleLabel = "宿屋"; roleCol = "#f5cc6c"; }
         } else if (n.id === "isa") {
           if (p1 && p1.innLit && p1.rank === "UNREG") { emblemKey = "main_quest"; pulse = true; }
@@ -184,14 +184,14 @@ export class CharacterRoster {
         } else if (n.id === "nii") {
           emblemKey = "shop"; roleLabel = "道具屋"; roleCol = "#9ef2a6";
         } else if (n.id === "sena") {
-          if (p1?.senaFollowing) { emblemKey = "in_progress"; roleLabel = "同行中"; roleCol = "#d4dce8"; }
+          if (p1?.senaFollowing) { emblemKey = null; roleLabel = "同行中"; roleCol = "#d4dce8"; }
           else if (p1 && !p1.settledIds?.["sena_battle"] && p1.innLit) { emblemKey = "sub_quest"; pulse = true; }
         }
         const isNear = this.nearNpc(this.w.p, 2.65) === n;
-        const bob = pulse ? Math.sin(this.t * 2.6 + n.phase) * 2.0 : 0;
+        const bob = pulse ? Math.sin(this.t * 2.8 + n.phase) * 1.6 : 0;
         if (emblemKey && typeof window !== "undefined") {
           window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
-          window.__OVERLAY_LABELS__.push({ kind: "emblem", key: emblemKey, u, v: v - (isNear ? 76 : 60) + bob, pulse });
+          window.__OVERLAY_LABELS__.push({ kind: "emblem", key: emblemKey, u, v: v - (isNear ? 66 : 52) + bob, pulse });
         }
         if (isNear && typeof window !== "undefined") {
           const im = (typeof window !== "undefined" && window.__PIXEL_RPG_INPUT_MODE__) || "keyboard";
