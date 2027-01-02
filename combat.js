@@ -621,6 +621,9 @@ export class PixelCombat {
     this.spawnSparks(hu, hv - 14, 16, "#ffe87a");
     this.sfx.play("quest");
     this.lastSummary = "宿の窓が点灯し、トワが名前を呼んだ";
+    this.levelUpFx = 2.1;
+    this.bannerTitle = "宿に灯りが戻った！";
+    this.bannerSub = `${this.p1.playerName}、ようこそリトナへ（+20G・「灯し火」）`;
     this.notify(`${this.p1.playerName}、あんたの分もよそったよ！（+20G・「灯し火」習得）`, 3.8);
     if (wasNight && this.onDawnShift) this.onDawnShift();
     this.saveNow();
@@ -752,6 +755,7 @@ export class PixelCombat {
     if (choiceId === "open_gear_shop") {
       const p2 = this.p2;
       const stock = [
+        { id: "buy_coat_patch", itemId: "coat_patch", slot: "coat", label: "補強の旅外套（DEF+2 / HP+8）", cost: 16 },
         { id: "buy_sword_good", itemId: "sword_good", slot: "sword", label: "良質の鋼剣（ATK+4）", cost: 90 },
         { id: "buy_bow_good", itemId: "bow_good", slot: "bow", label: "良質の狩弓（ATK+4）", cost: 90 },
         { id: "buy_coat_good", itemId: "coat_good", slot: "coat", label: "良質の旅外套（DEF+4 / HP+16）", cost: 90 },
@@ -760,7 +764,7 @@ export class PixelCombat {
       return {
         openDialog: {
           speaker: "ガロ（武器・防具屋）",
-          line: `鍛えたての武具が揃ってるよ！ 買った品はその場で装備するかい？（所持金: ${this.gold}G）`,
+          line: `鍛えたての武具が揃ってるよ！ 補強の外套ならすぐ着られるぞ。（所持金: ${this.gold}G）`,
           choices: [
             ...stock.map(st => {
               const owned = p2?.ownedItems?.includes(st.itemId);
@@ -768,7 +772,7 @@ export class PixelCombat {
                 id: st.id,
                 label: owned ? `${st.label} — 所持済み` : `${st.label} — ${st.cost}G`,
                 disabled: Boolean(owned || this.gold < st.cost),
-                preview: owned ? "すでに所有しています（手帳の装備で変更可）" : `購入後すぐに装備枠へ反映されます`,
+                preview: owned ? "すでに所有しています（手帳の装備で変更可）" : (this.gold < st.cost ? `あと ${st.cost - this.gold}G（鍋修理や草原で稼げます）` : `購入後すぐに装備（残り ${this.gold - st.cost}G）`),
               };
             }),
             { id: "close", label: "戻る" },
@@ -776,24 +780,25 @@ export class PixelCombat {
         },
       };
     }
-    if (["buy_sword_good", "buy_bow_good", "buy_coat_good", "buy_boots_good", "buy_ring_good"].includes(choiceId)) {
+    if (["buy_coat_patch", "buy_sword_good", "buy_bow_good", "buy_coat_good", "buy_boots_good", "buy_ring_good"].includes(choiceId)) {
       const map = {
-        buy_sword_good: ["sword_good", "sword", "良質の鋼剣"],
-        buy_bow_good: ["bow_good", "bow", "良質の狩弓"],
-        buy_coat_good: ["coat_good", "coat", "良質の旅外套"],
-        buy_boots_good: ["boots_good", "boots", "良質の革靴"],
-        buy_ring_good: ["ring_good", "ring", "良質の銅環"],
+        buy_coat_patch: ["coat_patch", "coat", "補強の旅外套", 16],
+        buy_sword_good: ["sword_good", "sword", "良質の鋼剣", 90],
+        buy_bow_good: ["bow_good", "bow", "良質の狩弓", 90],
+        buy_coat_good: ["coat_good", "coat", "良質の旅外套", 90],
+        buy_boots_good: ["boots_good", "boots", "良質の革靴", 90],
+        buy_ring_good: ["ring_good", "ring", "良質の銅環", 90],
       };
-      const [itemId, slot, name] = map[choiceId];
-      if (this.gold >= 90 && !this.p2.ownedItems.includes(itemId)) {
-        this.gold -= 90;
+      const [itemId, slot, name, cost] = map[choiceId];
+      if (this.gold >= cost && !this.p2.ownedItems.includes(itemId)) {
+        this.gold -= cost;
         this.p2.ownedItems.push(itemId);
         this.p2.loadouts[this.p2.activeLoadout === 1 ? 1 : 0][slot] = itemId;
         const cst = getCombatStats(this.lv, this.p2, "melee");
         this.maxHp = cst.maxHp + (this.upgrades.hp ? 10 : 0);
-        this.hp = Math.min(this.maxHp, this.hp + 16);
+        this.hp = Math.min(this.maxHp, this.hp + 12);
         this.sfx.play("coin");
-        this.notify(`「${name}」を購入し装備した！`, 3.0);
+        this.notify(`「${name}」を購入し装備した！（残り ${this.gold}G）`, 3.0);
         this.saveNow();
       }
       return { close: true };
@@ -802,29 +807,29 @@ export class PixelCombat {
       return {
         openDialog: {
           speaker: "ニイ（道具・装飾屋）",
-          line: `旅の支度にどうぞ！ 回復薬は [H] キーでいつでも飲めるよ。（所持金: ${this.gold}G / 回復薬: ${this.potions || 0}本）`,
+          line: `川へ行くなら、一本ね！ 回復薬は [H] キーでいつでも飲めるよ。（所持金: ${this.gold}G / 回復薬: ${this.potions || 0}本）`,
           choices: [
-            { id: "buy_potion", label: "回復薬（HP+50）— 25G", disabled: this.gold < 25, preview: "持ち歩ける回復薬（[H]で使用）" },
-            { id: "buy_hi_heal", label: "その場で特製スープ（HP全回復）— 40G", disabled: this.gold < 40 || this.hp >= this.maxHp, preview: "HPを全回復" },
-            { id: "buy_ring_good", label: this.p2?.ownedItems?.includes("ring_good") ? "良質の銅環 — 所持済み" : "良質の銅環（ATK+2 DEF+1 HP+10）— 90G", disabled: Boolean(this.p2?.ownedItems?.includes("ring_good") || this.gold < 90), preview: "購入後すぐに装備" },
+            { id: "buy_potion", label: "回復薬（HP+50）— 8G", disabled: this.gold < 8, preview: this.gold < 8 ? `あと ${8 - this.gold}G` : `残り ${this.gold - 8}G / 回復薬 ${(this.potions || 0) + 1}本（[H]で使用）` },
+            { id: "buy_hi_heal", label: "特製スープ（HP全回復）— 18G", disabled: this.gold < 18 || this.hp >= this.maxHp, preview: this.hp >= this.maxHp ? "HPは満タンです" : `残り ${this.gold - 18}G / HP全回復` },
+            { id: "buy_ring_good", label: this.p2?.ownedItems?.includes("ring_good") ? "良質の銅環 — 所持済み" : "良質の銅環（ATK+2 DEF+1 HP+10）— 90G", disabled: Boolean(this.p2?.ownedItems?.includes("ring_good") || this.gold < 90), preview: this.gold < 90 ? `あと ${90 - this.gold}G` : "購入後すぐに装備" },
             { id: "close", label: "戻る" },
           ],
         },
       };
     }
     if (choiceId === "buy_potion") {
-      if (this.gold >= 25) {
-        this.gold -= 25;
+      if (this.gold >= 8) {
+        this.gold -= 8;
         this.potions = (this.potions || 0) + 1;
         this.sfx.play("coin");
-        this.notify(`回復薬を購入！（残り ${this.potions} 本・[H]で使用）`, 2.8);
+        this.notify(`回復薬を購入！（残り ${this.potions} 本・所持金 ${this.gold}G）`, 2.8);
         this.saveNow();
       }
       return { close: true };
     }
     if (choiceId === "buy_hi_heal") {
-      if (this.gold >= 40) {
-        this.gold -= 40;
+      if (this.gold >= 18) {
+        this.gold -= 18;
         this.hp = this.maxHp;
         this.sfx.play("heal");
         this.notify("特製スープでHP全回復！", 2.6);
@@ -1195,7 +1200,8 @@ export class PixelCombat {
     if (ens) this.enemies = ens;
     else this.spawnAreaEnemies();
     if (this.onAreaChange) this.onAreaChange(this.area.mood, true);
-    this.notify("JSONセーブ復元完了");
+    this.saveNow();
+    if (!this.silentImport) this.notify("セーブを読み込みました", 1.8);
     return true;
   }
 
@@ -2755,6 +2761,21 @@ export class PixelCombat {
           const sz = e.boss ? 64 : 48, fy = e.boss ? 58 : 42;
           this.sg.clearRect(0, 0, sz, sz); this.sg.drawImage(bmp, 0, hop);
           this.blitClipped(g, ux - Math.floor(sz / 2), vy - fy, [e.x, e.y, e.z], fy, mood, 0.14, sz, e.flash > 0);
+          // Subtle silhouette when enemy is occluded behind canopies/rocks so wolves never turn into ghost labels!
+          const W_ = this.w.meta.width, H_ = this.w.meta.height;
+          const own_ = (e.x - e.y) * S38 + e.z * 0.5;
+          let occ = 0;
+          for (const oy of [6, 14, 22]) {
+            const px_ = Math.max(0, Math.min(W_ - 1, ux)), py_ = Math.max(0, Math.min(H_ - 1, vy - oy));
+            const dv = this.w.depth[py_ * W_ + px_] || 0;
+            if (dv && dv / 100 - 64 > own_ + oy * 0.5 / (32 * S34) + 0.18) occ++;
+          }
+          if (occ >= 2) {
+            g.save();
+            g.globalAlpha = 0.34;
+            g.drawImage(bmp, 0, hop + 0, sz, sz, ux - Math.floor(sz / 2), vy - fy, sz, sz);
+            g.restore();
+          }
         }
         if (e.hp < e.maxHp || e.boss) {
           const bw = e.boss ? 38 : 26, bx = ux - Math.floor(bw / 2), by = vy - (e.boss ? 46 : 31);
