@@ -1298,9 +1298,15 @@ export class PixelCombat {
 
   stepSena(dt) {
     const sena = this.senaRef;
-    if (!sena || !this.p1.senaFollowing || (this.areaId !== "litna_town" && this.areaId !== "mossvale_valley")) return;
+    if (!sena) return;
+    if (!this.p1.senaFollowing || (this.areaId !== "litna_town" && this.areaId !== "mossvale_valley")) {
+      sena.moving = false;
+      sena.walkT = 0;
+      return;
+    }
     this.senaAtkCd = Math.max(0, this.senaAtkCd - dt);
     this.senaPathTimer -= dt;
+    sena.stepDustCd = Math.max(0, (sena.stepDustCd || 0) - dt);
     // Find nearest living non-boss enemy within 5.5m of player
     let target = null, bestD = 5.5;
     for (const e of this.enemies) {
@@ -1322,15 +1328,32 @@ export class PixelCombat {
       const rawPath = this.w.ground.path(sena.p, goal, 1.2);
       this.senaPath = rawPath ? rawPath.slice(1) : [];
     }
+    let moved = false;
     if (dGoal > (target ? 1.15 : 1.35)) {
       const wp = this.senaPath[0] || goal;
       const dx = wp[0] - sena.p[0], dy = wp[1] - sena.p[1], d = Math.hypot(dx, dy);
       if (d < 0.35 && this.senaPath.length) this.senaPath.shift();
       if (d > 0.05) {
         const spd = target ? 2.6 : 3.2;
-        sena.p = this.w.ground.step(sena.p, (dx / d) * spd * dt, (dy / d) * spd * dt);
+        const prevP = sena.p;
+        const nextP = this.w.ground.step(prevP, (dx / d) * spd * dt, (dy / d) * spd * dt);
+        const movedDist = Math.hypot(nextP[0] - prevP[0], nextP[1] - prevP[1]);
+        sena.p = nextP;
+        if (movedDist > 0.004) {
+          moved = true;
+          const [u0] = this.w.px(prevP);
+          const [u1, v1] = this.w.px(nextP);
+          if (Math.abs(u1 - u0) > 0.05) sena.facingRight = u1 > u0;
+          sena.walkT = (sena.walkT || 0) + dt * (target ? 11.5 : 13.0);
+          if (sena.stepDustCd <= 0) {
+            sena.stepDustCd = 0.24;
+            this.spawnSparks(u1, v1 - 2, 2, "rgba(232,218,188,0.75)");
+          }
+        }
       }
     }
+    sena.moving = moved;
+    if (!moved) sena.walkT = 0;
     if (target && dGoal <= 1.55 && this.senaAtkCd <= 0) {
       this.senaAtkCd = 1.15;
       const [su, sv] = this.w.px([target.x, target.y, target.z]);
