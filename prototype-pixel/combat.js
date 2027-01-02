@@ -755,9 +755,35 @@ export class PixelCombat {
     this.bannerTitle = "宿に灯りが戻った！";
     this.bannerSub = `${this.p1.playerName}、ようこそリトナへ（+20G・「灯し火」）`;
     this.toast = null;
-    if (wasNight && this.onDawnShift) this.onDawnShift();
     this.saveNow();
     return true;
+  }
+
+  buildInnLitDialog(method = "split") {
+    const name = this.p1.playerName || "旅人";
+    const stepLines = method === "spare"
+      ? [
+          "軒下のブリキ缶から、取っておきの乾いた予備芯を取り出してランプに挿し込んだ。",
+          "トワに教わった通り、乾いた芯に指先を寄せ、生活魔法『灯し火』を弾く。パチッ――！",
+          "小さな種火がすっと移り、油を吸って、暗い厨房と窓がふわりと温かいオレンジ色に灯った。（俺：……本当に指から火が出た！）",
+          `助かったよ、${name}！ はい、初任給の20Gだよ。……今夜は冷えたろ。朝までひと眠りしていきな！`,
+        ]
+      : [
+          "爪で濡れた外皮をぐるっと裂く。――あった！ 太い編み目の奥から、白い乾いた糸が顔を出した。",
+          "トワに教わった通り、乾いた糸に指先を寄せ、生活魔法『灯し火』を弾く。パチッ――！",
+          "小さな種火が乾いた糸へ移り、油を吸って、暗い厨房と窓がふわりと温かいオレンジ色に灯った。（俺：……本当に指から火が出た！）",
+          `お見事、${name}！ 濡れた芯を裂いて一発で点けるなんてね。はい、初任給の20Gだよ。……今夜は冷えたろ。朝までひと眠りしていきな！`,
+        ];
+    return {
+      speaker: "トワ（宿主）",
+      portrait: "towa",
+      lines: stepLines,
+      line: stepLines[stepLines.length - 1],
+      choices: [
+        { id: "sleep_to_morning", label: "一晩休んで翌朝にする（HP全回復）", preview: "夜が明けて、朝のリトナ宿場町から出発します" },
+        { id: "close", label: "まだ夜のまま起きている" },
+      ],
+    };
   }
 
   handlePierBellClue() {
@@ -828,13 +854,19 @@ export class PixelCombat {
       if (this.p1.innLit) { this.notify("灯芯はもう灯っている"); return; }
       this.p1.wickClueSeen = true;
       if (this.onDialogOpen) {
-        this.onDialogOpen("wick", {
-          speaker: "転生者の手帳（部分鑑定）",
-          line: "濡れた灯芯を調べた。表面は水を含んでいるが、「内側だけ乾いている」！ 裂いてランプに使うか、軒下の予備を探せる。",
+        this.onDialogOpen("hero", {
+          speaker: "転生者の手帳（鑑定）",
+          portrait: "hero",
+          lines: [
+            "【濡れたランプの芯】太く編まれた木綿の芯。表面は川の水でぐっしょり濡れている。",
+            "俺（雨の日の忘れ物……畳んだ傘の折り目の奥みたいに、太い芯なら中心だけ乾いてるんじゃないか？）",
+            "【鑑定結果】外皮を裂けば、中心に「乾いた白い糸」がひと筋だけ残っている！ そこへ種火を当てれば点くはずだ。",
+          ],
+          line: "外皮を裂けば、中心に「乾いた白い糸」が残っている。そこへ種火『灯し火』を当てれば点くはずだ！",
           choices: [
-            { id: "wick_split", label: "灯芯を裂いて宿に点灯（+20G・「灯し火」）", preview: "結果: 宿の窓が灯り、トワが名前を呼ぶ / 費用: 0G" },
-            { id: "wick_spare", label: "軒下の予備を使う（+20G・「灯し火」）", preview: "結果: 同じく宿の窓が灯り、「灯し火」習得 / 費用: 0G" },
-            { id: "close", label: "今は閉じとく" },
+            { id: "wick_split", label: "外皮を裂いて乾いた芯に火を点ける（+20G・「灯し火」）", preview: "指先の種火を当てて厨房ランプを点す" },
+            { id: "wick_spare", label: "やっぱり軒下の予備芯を使う（+20G・「灯し火」）", preview: "濡れた芯を諦め、乾いた予備芯に火を点す" },
+            { id: "close", label: "今は閉じておく" },
           ],
         });
       }
@@ -844,6 +876,7 @@ export class PixelCombat {
     if (propId === "spare_wick") {
       if (this.p1.innLit) { this.notify("予備はもう使った"); return; }
       this.lightInn("spare");
+      if (this.onDialogOpen) this.onDialogOpen("towa", this.buildInnLitDialog("spare"));
       return;
     }
     if (propId === "drift_crate") {
@@ -878,8 +911,16 @@ export class PixelCombat {
     if (choiceId === "try_job_mage") { this.beginJobTrial("mage"); return { close: true }; }
     if (choiceId === "try_job_hunter") { this.beginJobTrial("hunter"); return { close: true }; }
     if (choiceId === "open_wick") { this.interactP1Prop("wick"); return { close: false }; }
-    if (choiceId === "use_spare" || choiceId === "wick_spare") { this.lightInn("spare"); return { close: true }; }
-    if (choiceId === "wick_split") { this.lightInn("split"); return { close: true }; }
+    if (choiceId === "use_spare" || choiceId === "wick_spare") { this.lightInn("spare"); return { openDialog: this.buildInnLitDialog("spare") }; }
+    if (choiceId === "wick_split") { this.lightInn("split"); return { openDialog: this.buildInnLitDialog("split") }; }
+    if (choiceId === "sleep_to_morning") {
+      this.hp = this.maxHp;
+      this.sfx.play("heal");
+      if (this.onDawnShift) this.onDawnShift();
+      this.notify("一晩休んで翌朝になった（HP全回復）", 3.2);
+      this.saveNow();
+      return { close: true };
+    }
     if (choiceId === "open_gear_shop") {
       if (this.onShopOpen) { this.onShopOpen("gear"); return { close: true }; }
       const p2 = this.p2;
