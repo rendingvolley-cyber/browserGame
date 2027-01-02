@@ -98,19 +98,22 @@ export function recordSettlement(p1, id, sealKind, countsForE = true) {
   return true;
 }
 
+const JOB_LABELS = { sena_battle: "川岸の討伐", shallow_crate: "浅瀬の漂着箱", garo_pot: "ガロの鍋修理" };
+
 export function checkERankPromotion(p1) {
   if (p1.rank === "F" && p1.postFJobs.length >= 2) {
     p1.rank = "E";
+    const labels = p1.postFJobs.slice(0, 2).map(id => JOB_LABELS[id] || id);
     addLog(p1, {
       id: "rank_e",
       kind: "rank",
       actorIds: ["isa"],
       place: "litona",
       method: "two_jobs",
-      provenance: p1.postFJobs.slice(0, 2).join("+"),
+      provenance: labels.join("+"),
       witnesses: ["isa"],
       result: "E",
-      text: `イサが活動記録を確認し、Eランクへ昇格（根拠: ${p1.postFJobs.slice(0, 2).join(" / ")}）`,
+      text: `イサが活動記録を確認し、Eランクへ昇格（根拠: ${labels.join(" / ")}）`,
     });
     return true;
   }
@@ -232,7 +235,7 @@ export function buildNpcDialog(npcId, p1, combat) {
     }
     if (p1.rank === "F") {
       const count = p1.postFJobs.length;
-      const doneText = count > 0 ? `現在の記録: ${count}/2件（${p1.postFJobs.join(", ")}）` : "現在の記録: 0/2件";
+      const doneText = count > 0 ? `現在の記録: ${count}/2件（${p1.postFJobs.map(id => JOB_LABELS[id] || id).join("・")}）` : "現在の記録: 0/2件";
       return {
         speaker: "イサ（ギルド書記）",
         line: `記録は事実だけ記載します。異なる仕事を2件済ませればEランクです。${doneText}。なお、渡し場の船鐘復旧はランクと別判定です。`,

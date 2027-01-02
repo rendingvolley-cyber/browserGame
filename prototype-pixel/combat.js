@@ -319,15 +319,16 @@ export class PixelCombat {
     const keyTag = imode === "gamepad" ? "[A]" : (imode === "touch" ? "タップ" : "[E]");
     if (this.areaId === "old_mine") {
       const bossAlive = this.enemies.some(e => e.boss && !e.dead);
-      return bossAlive ? "旧鉱山（鐘喰いの鐘は溜め突きで妨害可）" : "旧鉱山制圧！（[K]で再遠征可）";
+      return bossAlive ? "旧鉱山：鐘喰いを討伐（溜め突きで妨害可）" : "旧鉱山制圧（[K]で再遠征）";
     }
     if (this.areaId === "riverside_meadow") {
       const alive = this.enemies.filter(e => !e.dead).length;
-      return alive > 0 ? `川縁の草原（単体→群れ・残${alive}体）` : "川縁の草原制圧！（東の石門から霧杉の森へ）";
+      return alive > 0 ? `川縁の草原（残${alive}体）` : "川縁の草原制圧（東の石門から霧杉の森へ）";
     }
     if (this.areaId === "mist_forest") {
       const alive = this.enemies.filter(e => !e.dead).length;
-      return alive > 0 ? `霧杉の森（集団戦・残${alive}体）` : "霧杉の森制圧！（[K]で再配置可）";
+      if (this.p1?.pierLit) return alive > 0 ? `霧杉の森・再訪（残${alive}体）` : "霧杉の森・再訪制圧（[K]で再配置）";
+      return alive > 0 ? `霧杉の森（残${alive}体）` : "霧杉の森制圧（[K]で再配置）";
     }
     const p1 = this.p1;
     if (p1 && (this.areaId === "litna_town" || this.areaId === "mossvale_valley")) {
@@ -335,10 +336,10 @@ export class PixelCombat {
       if (p1.rank === "UNREG") return `${keyTag} イサと話す（Fランク登録）`;
       if (p1.markerCleared) {
         if (p1.pierLit) return `リトナ再訪（${p1.rank}・第1章完）`;
-        return `自由行動（${p1.rank}・鳴り銅${p1.ringCopper}/再生${p1.reclaimedCopper}）`;
+        return `自由行動（${p1.rank}・鳴り銅${p1.ringCopper}／再生${p1.reclaimedCopper}）`;
       }
-      if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return "ニイ(売)・ガロ(鈴)・オル(船鐘)";
-      return "鳴り銅を探す（戦/浅瀬/鍋）";
+      if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return "鳴り銅を届ける（オル／ガロ／ニイ）";
+      return "鳴り銅を探す（川岸討伐／漂着箱／鍋修理）";
     }
     if (this.questStage === "intro") return "ミエルと話す";
     if (this.questStage === "carry") return "大苔を倒し水門へ";
@@ -726,7 +727,7 @@ export class PixelCombat {
           actorIds: ["player", "nii"],
           place: "litona_market",
           method: "sell",
-          provenance: p1.firstCopperOrigin || "鳴り銅",
+          provenance: ({ battle: "川岸の討伐", salvage: "浅瀬の拾得", craft: "ガロの鍋修理" }[p1.firstCopperOrigin]) || "鳴り銅",
           witnesses: ["nii"],
           result: "+40G / 常連注文解放",
           text: "ニイに鳴り銅を売却（+40G・常連注文解放・買戻し50G）",
@@ -764,7 +765,7 @@ export class PixelCombat {
           actorIds: ["player", "garo"],
           place: "litona_workshop",
           method: useReclaimed ? "bell_reclaimed" : "bell",
-          provenance: useReclaimed ? "再生銅" : (p1.firstCopperOrigin || "鳴り銅"),
+          provenance: useReclaimed ? "再生銅" : (({ battle: "川岸の討伐", salvage: "浅瀬の拾得", craft: "ガロの鍋修理" }[p1.firstCopperOrigin]) || "鳴り銅"),
           witnesses: ["garo"],
           result: "寄せ鈴（[B]集敵）",
           text: "ガロと「寄せ鈴」を作った（[B]で周囲の敵を引き寄せ）",
@@ -2559,28 +2560,47 @@ export class PixelCombat {
         g.restore();
       }]);
     }
-    // Subtle high-depth X-ray silhouette markers drawn on top of trees/buildings so hero & enemies never vanish!
+    // High-depth X-ray silhouette drawn ONLY when occluded behind trees/buildings (keeps sprites crisp in open areas!)
     out.push([99999, (g) => {
+      const dMap = this.w.depth, mw = this.w.meta?.width || 0, mh = this.w.meta?.height || 0;
+      const s38 = Math.sqrt(3 / 8), s34 = Math.sqrt(3 / 4);
+      const isOccluded = (sx, sy, own, dyOff) => {
+        if (!dMap || sx < 0 || sy < 0 || sx >= mw || sy >= mh) return false;
+        const d = dMap[sy * mw + sx];
+        return d && (d / 100 - 64 > own + dyOff * 0.5 / (32 * s34) + 0.14);
+      };
       g.save();
       const [hu, hv] = this.w.px(this.w.p);
-      g.globalAlpha = 0.30;
-      g.strokeStyle = "#9efaff";
-      g.lineWidth = 1.5;
-      g.beginPath();
-      g.ellipse(Math.round(hu), Math.round(hv - 2), 8, 4, 0, 0, Math.PI * 2);
-      g.stroke();
-      g.fillStyle = "rgba(158, 250, 255, 0.22)";
-      g.beginPath();
-      g.ellipse(Math.round(hu), Math.round(hv - 16), 5, 11, 0, 0, Math.PI * 2);
-      g.fill();
+      const hx = Math.round(hu), hy = Math.round(hv);
+      const hOwn = (this.w.p[0] - this.w.p[1]) * s38 + this.w.p[2] * 0.5;
+      const heroHidden = isOccluded(hx, hy - 14, hOwn, 14) || isOccluded(hx, hy - 25, hOwn, 25);
+      if (heroHidden) {
+        g.globalAlpha = 0.72;
+        g.strokeStyle = "#183640";
+        g.lineWidth = 3;
+        g.beginPath(); g.ellipse(hx, hy, 8, 3.5, 0, 0, Math.PI * 2); g.stroke();
+        g.strokeStyle = "#9efaff";
+        g.lineWidth = 1.5;
+        g.beginPath(); g.ellipse(hx, hy, 8, 3.5, 0, 0, Math.PI * 2); g.stroke();
+        g.globalAlpha = 0.42;
+        g.fillStyle = "#b8fbff";
+        g.beginPath(); g.ellipse(hx, hy - 14, 5, 10, 0, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(hx, hy - 25, 4.5, 0, Math.PI * 2); g.fill();
+        g.globalAlpha = 0.85;
+        g.fillStyle = "#ffe896";
+        g.fillRect(hx - 1, hy - 34, 3, 1); g.fillRect(hx, hy - 35, 1, 3);
+      }
       for (const e of this.enemies) {
         if (e.dead) continue;
         const [eu, ev] = this.w.px([e.x, e.y, e.z]);
-        g.globalAlpha = 0.34;
+        const ex = Math.round(eu), ey = Math.round(ev);
+        const eOwn = (e.x - e.y) * s38 + e.z * 0.5;
+        if (!isOccluded(ex, ey - 10, eOwn, 10)) continue;
+        g.globalAlpha = 0.62;
         g.strokeStyle = e.boss ? "#ffcb57" : "#ff867c";
-        g.lineWidth = e.boss ? 2 : 1.25;
+        g.lineWidth = e.boss ? 2 : 1.3;
         g.beginPath();
-        g.ellipse(Math.round(eu), Math.round(ev - 2), e.boss ? 13 : 7, e.boss ? 6 : 3.5, 0, 0, Math.PI * 2);
+        g.ellipse(ex, ey, e.boss ? 13 : 7, e.boss ? 6 : 3.5, 0, 0, Math.PI * 2);
         g.stroke();
       }
       g.restore();

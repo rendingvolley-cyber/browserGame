@@ -521,6 +521,13 @@
       <button id="btn-zoom">自動</button>
     </div>
   </div>
+  <div class="menu-row"><span>時間</span>
+    <div>
+      <button data-mood="morning" aria-pressed="true">朝</button>
+      <button data-mood="sunset" aria-pressed="false">夕</button>
+      <button data-mood="night" aria-pressed="false">夜</button>
+    </div>
+  </div>
   <div class="menu-sep">手帳・第1章記録</div>
   <div class="menu-row"><span>ランク / 職</span><strong id="p1-rank">未登録 · 剣士</strong></div>
   <div class="menu-row"><span>鳴り銅 / 再生</span><strong id="p1-copper">0 / 0(転売不可)</strong></div>
@@ -528,13 +535,6 @@
   <div class="p1-log" id="p1-log"></div>
   <details class="dev-details">
     <summary>開発・保存データ ▸</summary>
-    <div class="menu-row"><span>時間</span>
-      <div>
-        <button data-mood="morning" aria-pressed="true">朝</button>
-        <button data-mood="sunset" aria-pressed="false">夕</button>
-        <button data-mood="night" aria-pressed="false">夜</button>
-      </div>
-    </div>
     <div class="menu-row"><span>データ</span>
       <div>
         <button id="btn-export">JSON</button>
@@ -601,9 +601,9 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v5';
-import { CharacterRoster } from './character-composer.js?v=cute2';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=cute2';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v6';
+import { CharacterRoster } from './character-composer.js?v=ch1v6';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v6';
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=v3litna';
 import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=v3litna';
 
@@ -950,7 +950,7 @@ function getNearestInteractTarget() {
       if (d < bestPD && Math.abs(walker.p[2] - pr.pos[2]) < 0.75) { bestPD = d; bestProp = pr; }
     }
   }
-  const npc = (isTownArea(combat.areaId) || combat.areaId === 'heron_mill') && roster ? roster.nearNpc(walker.p, 2.2) : null;
+  const npc = (isTownArea(combat.areaId) || combat.areaId === 'heron_mill') && roster ? roster.nearNpc(walker.p, 2.65) : null;
   const npcD = npc ? Math.hypot(walker.p[0] - npc.p[0], walker.p[1] - npc.p[1]) : 99;
   if (bestProp && bestPD <= npcD) return { kind: 'prop', prop: bestProp };
   if (npc) return { kind: 'npc', npc };
@@ -1017,6 +1017,7 @@ async function ensureWorldMapMeta() {
 }
 let worldMapOpen = false;
 let worldMapFocusId = 'litna_town';
+let worldMapClickConfirmedId = null;
 let portalMustLeave = true;
 let portalCooldown = 0.8;
 const wmOverlay = document.getElementById('world-map');
@@ -1214,9 +1215,18 @@ function renderWorldMap() {
     const isFoc = n.id === worldMapFocusId;
     const selectNode = (e) => {
       e.stopPropagation();
+      const wasClickConfirmed = (worldMapClickConfirmedId === n.id);
       worldMapFocusId = n.id;
-      if (isAdj && !n.locked) travelWorldMap(n.id);
-      else { syncWorldMapFocusStyles(); if (n.locked) combat?.notify('第2章「対岸の河港」は未開放です', 2.2); else if (!isCur) combat?.notify('隣接するエリアのみ移動できます', 2.0); }
+      if (isAdj && !n.locked) {
+        // Strict 2-step click: 1st click previews (even on initially focused node!), 2nd click (or 出発 / Enter) travels!
+        if (wasClickConfirmed) travelWorldMap(n.id);
+        else { worldMapClickConfirmedId = n.id; syncWorldMapFocusStyles(); }
+      } else {
+        worldMapClickConfirmedId = null;
+        syncWorldMapFocusStyles();
+        if (n.locked) combat?.notify('第2章「対岸の河港」は未開放です', 2.2);
+        else if (!isCur) combat?.notify('隣接するエリアのみ移動できます', 2.0);
+      }
     };
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -1228,7 +1238,6 @@ function renderWorldMap() {
     btn.style.width = `${(n.w / WM_W) * 100}%`;
     btn.style.height = `${(n.h / WM_H) * 100}%`;
     btn.innerHTML = '<span class="wm-lm-hit"></span>';
-    btn.addEventListener('pointerenter', () => { worldMapFocusId = n.id; syncWorldMapFocusStyles(); });
     btn.addEventListener('click', selectNode);
     wmLandmarks.appendChild(btn);
 
@@ -1250,7 +1259,6 @@ function renderWorldMap() {
     lbl.style.left = `${(n.lx / WM_W) * 100}%`;
     lbl.style.top = `${(n.ly / WM_H) * 100}%`;
     lbl.innerHTML = `<div class="wm-label-name">${badge}${n.name}</div><div class="wm-label-meta ${metaCls}">${metaTxt}</div>`;
-    lbl.addEventListener('pointerenter', () => { worldMapFocusId = n.id; syncWorldMapFocusStyles(); });
     lbl.addEventListener('click', selectNode);
     wmLandmarks.appendChild(lbl);
   }
@@ -1278,7 +1286,15 @@ function openWorldMap() {
   if (walker) walker.way = [];
   const curId = normalizeMapAreaId(combat.areaId);
   const adj = getAdjacentAreaIds(curId);
-  worldMapFocusId = adj[0] || curId;
+  const preferOrder = {
+    litna_town: ['riverside_meadow', 'mist_forest'],
+    riverside_meadow: ['mist_forest', 'litna_town'],
+    mist_forest: ['old_mine', 'riverside_meadow', 'litna_town'],
+    old_mine: ['mist_forest'],
+  };
+  const preferred = (preferOrder[curId] || []).find(id => adj.includes(id));
+  worldMapFocusId = preferred || adj[0] || curId;
+  worldMapClickConfirmedId = null;
   worldMapOpen = true;
   wmOverlay.classList.add('open');
   wmBtn?.setAttribute('aria-expanded', 'true');
@@ -1363,7 +1379,7 @@ function renderP2Panel() {
   const hdr = document.createElement('div'); hdr.className = 'p2-hdr';
   const title = document.createElement('span'); title.className = 'p2-title';
   title.textContent = `旅人の手帳  ·  ${combat.gold}G`;
-  const closeB = mk('閉じる [B]', null, false, () => { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); });
+  const closeB = mk('閉じる [K / Esc]', null, false, () => { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); });
   hdr.append(title, closeB);
   p2Panel.appendChild(hdr);
 
@@ -1714,7 +1730,7 @@ function hasNearbyInteract() {
       if (Math.hypot(walker.p[0] - pr.pos[0], walker.p[1] - pr.pos[1]) < 1.85 && Math.abs(walker.p[2] - pr.pos[2]) < 0.75) return true;
     }
   }
-  if ((isTownArea(combat.areaId) || combat.areaId === 'heron_mill') && roster?.nearNpc(walker.p, 2.2)) return true;
+  if ((isTownArea(combat.areaId) || combat.areaId === 'heron_mill') && roster?.nearNpc(walker.p, 2.65)) return true;
   const pe = combat.area.portalEast, pw = combat.area.portalWest;
   if (pe && Math.hypot(walker.p[0] - pe[0], walker.p[1] - pe[1]) < 2.2) return true;
   if (pw && Math.hypot(walker.p[0] - pw[0], walker.p[1] - pw[1]) < 2.2) return true;
@@ -2030,7 +2046,16 @@ view.addEventListener('pointerdown', (e) => {
       if ((pr.id === 'wick' || pr.id === 'spare_wick') && combat.p1.innLit) continue;
       if (pr.id === 'drift_crate' && combat.p1.settledIds['shallow_crate']) continue;
       const [pu, pv] = walker.px(pr.pos);
-      if (Math.hypot(pu - p[0], pv - 8 - p[1]) < 18) { combat.interactP1Prop(pr.id); syncMenuLabels(); return; }
+      if (Math.hypot(pu - p[0], pv - 8 - p[1]) < 18) {
+        const dist = Math.hypot(walker.p[0] - pr.pos[0], walker.p[1] - pr.pos[1]);
+        if (dist <= 2.55) { combat.interactP1Prop(pr.id); syncMenuLabels(); }
+        else {
+          const ok = walker.go(pr.pos);
+          combat.walkGoal = ok ? [...pr.pos] : null;
+          if (!ok) { combat.invalidClickFx = { u: p[0], v: p[1], t: 0.65 }; combat.notify('ここへは行けません', 1.2); }
+        }
+        return;
+      }
     }
   }
   if ((combat.areaId === 'heron_mill' || isTownArea(combat.areaId)) && roster) {
@@ -2078,7 +2103,6 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyP' || e.code === 'Escape') { triggerPause(!combat?.paused, '手動一時停止'); return; }
   if (!combat || combat.paused) return;
   keys.add(e.code);
-  if (e.code === 'KeyK') { buildBtn.click(); return; }
   if (e.code === 'Digit1') combat.queueAction('slash');
   if (e.code === 'Digit2') combat.castSkillSlot(0);
   if (e.code === 'Digit3' && !e.repeat) {

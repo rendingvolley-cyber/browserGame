@@ -106,7 +106,7 @@ export class CharacterRoster {
     let best = null, bd = maxD;
     for (const n of this.npcs) {
       const d = Math.hypot(worldP[0] - n.p[0], worldP[1] - n.p[1]);
-      if (d < bd && Math.abs(worldP[2] - n.p[2]) < 0.7) { bd = d; best = n; }
+      if (d < bd && Math.abs(worldP[2] - n.p[2]) < 1.15) { bd = d; best = n; }
     }
     return best;
   }
