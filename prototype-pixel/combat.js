@@ -625,7 +625,7 @@ export class PixelCombat {
     this.bannerDur = 3.4;
     this.bannerTitle = "宿に灯りが戻った！";
     this.bannerSub = `${this.p1.playerName}、ようこそリトナへ（+20G・「灯し火」）`;
-    this.notify(`${this.p1.playerName}、あんたの分もよそったよ！（+20G・「灯し火」習得）`, 3.8);
+    this.toast = null;
     if (wasNight && this.onDawnShift) this.onDawnShift();
     this.saveNow();
     return true;
@@ -808,7 +808,7 @@ export class PixelCombat {
       return {
         openDialog: {
           speaker: "ニイ（道具・装飾屋）",
-          line: `川へ行くなら、一本ね！ 回復薬は [H] キーでいつでも飲めるよ。（所持金: ${this.gold}G / 回復薬: ${this.potions || 0}本）`,
+          line: `川まで行くの？ 一本、持ってきなよ。`,
           choices: [
             { id: "buy_potion", label: "回復薬（HP+50）— 8G", disabled: this.gold < 8, preview: this.gold < 8 ? `あと ${8 - this.gold}G` : `残り ${this.gold - 8}G / 回復薬 ${(this.potions || 0) + 1}本（[H]で使用）` },
             { id: "buy_hi_heal", label: "特製スープ（HP全回復）— 18G", disabled: this.gold < 18 || this.hp >= this.maxHp, preview: this.hp >= this.maxHp ? "HPは満タンです" : `残り ${this.gold - 18}G / HP全回復` },
@@ -2793,10 +2793,13 @@ export class PixelCombat {
         }
         // Info passive: weak_sight (常時有効・防御値表示!) -> full-res screen overlay
         if (this.p2?.unlockedPassives?.includes("weak_sight")) {
-          const eName = e.name || (e.boss ? "大苔スライム" : (e.kind === "shield" ? "盾蕾" : (e.kind === "shooter" ? "莢射ち虫" : "苔スライム")));
-          if (typeof window !== "undefined") {
-            window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
-            window.__OVERLAY_LABELS__.push({ kind: "enemy", u, v: v - (e.boss ? 53 : 38), text: `${eName}（守${e.def || 0}）`, col: "#b8f6ff" });
+          const distToP = Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]);
+          if (e.boss || e.hp < e.maxHp || e.telegraph > 0 || distToP < 4.8) {
+            const eName = e.name || (e.boss ? "大苔スライム" : (e.kind === "shield" ? "盾蕾" : (e.kind === "shooter" ? "莢射ち虫" : "苔スライム")));
+            if (typeof window !== "undefined") {
+              window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
+              window.__OVERLAY_LABELS__.push({ kind: "enemy", u, v: v - (e.boss ? 53 : 38), text: distToP < 3.6 || e.hp < e.maxHp ? `${eName}（守${e.def || 0}）` : eName, col: "#b8f6ff" });
+            }
           }
         }
       }]);
