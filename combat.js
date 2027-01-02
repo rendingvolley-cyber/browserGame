@@ -1299,7 +1299,7 @@ export class PixelCombat {
   stepSena(dt) {
     const sena = this.senaRef;
     if (!sena) return;
-    if (!this.p1.senaFollowing || (this.areaId !== "litna_town" && this.areaId !== "mossvale_valley")) {
+    if (!this.p1.senaFollowing) {
       sena.moving = false;
       sena.walkT = 0;
       return;

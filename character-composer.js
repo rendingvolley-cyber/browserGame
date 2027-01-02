@@ -116,12 +116,18 @@ export class CharacterRoster {
 
   isNpcVisible(n) {
     if (!n) return false;
+    const areaId = typeof window !== "undefined" ? (window.__PIXEL_RPG_AREA_ID__ || "litna_town") : "litna_town";
+    const inTown = areaId === "litna_town" || areaId === "mossvale_valley" || areaId === "heron_mill";
+    const p1Init = typeof window !== "undefined" ? window.__PIXEL_RPG_P1__ : null;
+    // Outside town, ONLY Sena appears — and ONLY when she is actively following the player!
+    if (!inTown) {
+      return n.id === "sena" && Boolean(p1Init?.senaFollowing);
+    }
     const relocated = (typeof window !== "undefined" && window.__USE_INTERIORS__) ? new Set(["towa", "isa", "garo", "nii"]) : null;
     // Relocated shop/inn/guild/smith NPCs live inside their walkable interiors!
     if (relocated && relocated.has(n.id)) return false;
     // Astra v3 opening rule: Oru greets the player on the pier from frame 0;
     // Towa waits inside the Inn; other outdoor NPCs (e.g. Sena) appear once the Inn is lit / player is named.
-    const p1Init = typeof window !== "undefined" ? window.__PIXEL_RPG_P1__ : null;
     if (p1Init && !p1Init.innLit && !p1Init.named && n.id !== "towa" && n.id !== "oru") return false;
     return true;
   }
@@ -232,9 +238,10 @@ export class CharacterRoster {
         }
       }]);
     }
-    // Arriving traveler on the wooden jetty once pierLit === true!
+    // Arriving traveler on the wooden jetty once pierLit === true (litna_town only)!
+    const curArea = typeof window !== "undefined" ? (window.__PIXEL_RPG_AREA_ID__ || "litna_town") : "litna_town";
     const p1State = window.__PIXEL_RPG_P1__;
-    if (p1State?.pierLit && this.pierGuestBmp) {
+    if (curArea === "litna_town" && p1State?.pierLit && this.pierGuestBmp) {
       const gp = [-7.8, -2.0, 0.0];
       const near = (gp[0] - gp[1]) * Math.SQRT1_2 + 0.05;
       out.push([near, (g) => {

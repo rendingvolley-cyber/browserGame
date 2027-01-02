@@ -837,7 +837,7 @@
   <div class="p1-log" id="p1-log"></div>
   <details class="dev-details">
     <summary>開発・保存データ ▸</summary>
-    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v43</strong></div>
+    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v44</strong></div>
     <div class="menu-row"><span>データ</span>
       <div>
         <button id="btn-export">JSON</button>
@@ -979,10 +979,10 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js?v=bg2';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v43';
-import { CharacterRoster } from './character-composer.js?v=ch1v43';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary, SENPAI_NOTES } from './p1-story.js?v=ch1v43';
-import { INTERIOR_DOORS, INTERIOR_DEFS, InteriorScene } from './interiors.js?v=ch1v43';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v44';
+import { CharacterRoster } from './character-composer.js?v=ch1v44';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary, SENPAI_NOTES } from './p1-story.js?v=ch1v44';
+import { INTERIOR_DOORS, INTERIOR_DEFS, InteriorScene } from './interiors.js?v=ch1v44';
 window.__USE_INTERIORS__ = true;
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=ch1v22';
 import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=v3litna';
@@ -1188,6 +1188,14 @@ async function switchArea(targetId, fromDir = 'west', opts = {}) {
     if (combat) {
       combat.w = walker;
       if (!opts.keepState) combat.enterArea(targetId, fromDir);
+      window.__PIXEL_RPG_AREA_ID__ = combat.areaId;
+      if (combat.senaRef && combat.p1?.senaFollowing) {
+        const sc = walker.ground.cell([walker.p[0] - 0.9, walker.p[1] - 0.5, walker.p[2]], 1.4);
+        combat.senaRef.p = sc >= 0 ? walker.ground.pos(sc) : [...walker.p];
+        combat.senaRef.moving = false;
+        combat.senaRef.walkT = 0;
+        combat.senaPath = [];
+      }
       if (targetId === 'riverside_meadow' && combat.p1 && !combat.p1.meadowTwoKnocks) {
         combat.p1.meadowTwoKnocks = true;
         combat.notify('花畑にスライム！ ……待て、飛石の並び、駅の乗換矢印だぞ？', 4.4);
@@ -2087,7 +2095,7 @@ function getNearestInteractTarget() {
     const d = Math.hypot(walker.p[0] - ch.pos[0], walker.p[1] - ch.pos[1]);
     if (d < bestCD && Math.abs(walker.p[2] - ch.pos[2]) < 0.85) { bestCD = d; bestChest = ch; }
   }
-  const npc = (isTownArea(combat.areaId) || combat.areaId === 'heron_mill') && roster ? roster.nearNpc(walker.p, 2.65) : null;
+  const npc = roster && (isTownArea(combat.areaId) || combat.areaId === 'heron_mill' || combat.p1?.senaFollowing) ? roster.nearNpc(walker.p, 2.65) : null;
   const npcD = npc ? Math.hypot(walker.p[0] - npc.p[0], walker.p[1] - npc.p[1]) : 99;
   if (bestChest) return { kind: 'chest', chest: bestChest };
   if (bestProp && bestPD <= npcD) return { kind: 'prop', prop: bestProp };
@@ -2855,8 +2863,13 @@ async function boot() {
   await Promise.all([combat.loadSprites(), loadAvatarRoster()]);
   const savedAvIdx = combat.avatarId ? JOBS.findIndex(j => j.id === combat.avatarId) : -1;
   await setJob(savedAvIdx >= 0 ? savedAvIdx : 0);
-  roster = await CharacterRoster.load(walker, './characters.json?v=ch1v12');
+  roster = await CharacterRoster.load(walker, './characters.json?v=ch1v44');
   combat.senaRef = roster?.npcs.find(n => n.id === 'sena') || null;
+  window.__PIXEL_RPG_AREA_ID__ = combat.areaId;
+  if (combat.senaRef && combat.p1?.senaFollowing && !isTownArea(combat.areaId)) {
+    const sc = walker.ground.cell([walker.p[0] - 0.9, walker.p[1] - 0.5, walker.p[2]], 1.4);
+    combat.senaRef.p = sc >= 0 ? walker.ground.pos(sc) : [...walker.p];
+  }
   window.__PIXEL_RPG_P1__ = combat.p1;
   if (combat.areaId !== initialArea) {
     await switchArea(combat.areaId, 'west', { keepState: true, mood: Q.get('mood') });
@@ -3181,7 +3194,7 @@ function paint() {
   window.__OVERLAY_LABELS__ = [];
   const u = S.from ? Math.min(1, (S.T - S.since) / FADE) : 1;
   const lamps = (LAMPS[S.from ?? S.mood] ?? 0) * (1 - u) + (LAMPS[S.mood] ?? 0) * u;
-  const showNpcs = (combat.areaId === 'heron_mill' || isTownArea(combat.areaId)) && roster;
+  const showNpcs = Boolean(roster && (combat.areaId === 'heron_mill' || isTownArea(combat.areaId) || combat.p1?.senaFollowing));
   const p1Props = (isTownArea(combat.areaId) && combat.p1) ? getP1PropEntries(walker, S.T, combat.p1, S.mood) : [];
   const mix = (m) => [...combat.betweenEntries(m), ...p1Props, ...(showNpcs ? roster.betweenEntries(m) : [])];
   const [vx, vy, vw, vh] = getViewRect();
@@ -3543,7 +3556,7 @@ function tick(now) {
       }
       if (portalCooldown > 0) portalCooldown = Math.max(0, portalCooldown - dt);
       combat.step(dt, [kx, ky]);
-      if (roster && (combat.areaId === 'heron_mill' || isTownArea(combat.areaId))) roster.step(dt);
+      if (roster && (combat.areaId === 'heron_mill' || isTownArea(combat.areaId) || combat.p1?.senaFollowing)) roster.step(dt);
       const [u, v] = walker.px(walker.p);
       S.x += (u - S.x) * (1 - Math.pow(0.001, dt));
       S.y += (v - 18 - S.y) * (1 - Math.pow(0.001, dt));
@@ -3612,7 +3625,7 @@ view.addEventListener('pointerdown', (e) => {
       }
     }
   }
-  if ((combat.areaId === 'heron_mill' || isTownArea(combat.areaId)) && roster) {
+  if (roster && (combat.areaId === 'heron_mill' || isTownArea(combat.areaId) || combat.p1?.senaFollowing)) {
     const npc = roster.npcs.find(n => {
       if (roster.isNpcVisible && !roster.isNpcVisible(n)) return false;
       const [nu, nv] = walker.px(n.p);
