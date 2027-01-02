@@ -34,7 +34,17 @@ export const AREAS = {
       { id: "mf_wolf_3", kind: "slime", x: 3.6, y: -1.8, z: 0.44, hp: 59, def: 6, atk: 12, name: "霧狼" },
       { id: "mf_wolf_4", kind: "slime", x: 0.2, y: 3.0, z: 0.0, hp: 59, def: 6, atk: 12, name: "霧狼" },
       { id: "mf_bee_1", kind: "shooter", x: -6.8, y: -2.5, z: 1.0, hp: 52, def: 4, atk: 13, name: "蜜羽" },
-      { id: "mf_vine_1", kind: "shield", x: 3.4, y: 4.4, z: 0.44, hp: 88, def: 8, atk: 14, name: "蔦守" },
+      { id: "mf_vine_1", kind: "shield", x: 3.4, y: 4.4, z: 0.44, hp: 112, def: 10, atk: 15, elite: "white_wolf", name: "精鋭・白霧狼" },
+    ],
+  },
+  old_mine: {
+    id: "old_mine", name: "旧鉱山（荷捌き場）", mood: "night", seamless: false,
+    sceneId: "sluice_gate",
+    spawn: [-1.4, -4.5, 0.03], portalWest: [-1.4, -5.8, 0.03], portalEast: null,
+    enemies: [
+      { id: "om_iron_bud", kind: "shield", x: -2.0, y: 0.8, z: 0.0, hp: 140, def: 12, atk: 16, elite: "iron_bud", name: "精鋭・鉄蕾" },
+      { id: "om_soot_lamp", kind: "shooter", x: 2.4, y: -1.8, z: 0.0, hp: 72, def: 8, atk: 16, name: "煤灯" },
+      { id: "om_bell_eater", kind: "boss", x: 0.6, y: 1.8, z: 0.0, hp: 460, def: 10, atk: 18, name: "鐘喰い" },
     ],
   },
   heron_mill: {
@@ -96,6 +106,10 @@ import {
   unlockPassive, unlockGift, checkSpellbladeEligible, syncP2History,
   grantJobAchievement, getSkillPoints,
 } from "./p2-progression.js";
+import {
+  ALLIES_P3, MASTERWORK_IDS,
+  createDefaultP3, normalizeP3, pushFeed, recordCraftProgress, getTotalCerts,
+} from "./p3-chapter.js";
 
 const S38 = Math.sqrt(3 / 8);
 const S34 = Math.sqrt(0.75);
@@ -202,6 +216,7 @@ export class PixelCombat {
     this.saveFailed = false;
     this.p1 = createDefaultP1();
     this.p2 = createDefaultP2();
+    this.p3 = createDefaultP3();
     this.playerProjectiles = [];
     this.traps = [];
     this.lastMasteryWinT = -999;
@@ -253,6 +268,7 @@ export class PixelCombat {
     this.t = 0; this.revision = 0; this.paused = false; this.pauseReason = "";
     this.p1 = createDefaultP1();
     this.p2 = createDefaultP2();
+    this.p3 = createDefaultP3();
     this.playerProjectiles = []; this.traps = [];
     this.senaAtkCd = 0; this.bellPulseT = 0;
     const defSpawn = AREAS[this.areaId].spawn;
@@ -271,6 +287,10 @@ export class PixelCombat {
   get cape() { return CAPES[this.capeIdx]; }
   get area() { return AREAS[this.areaId] || AREAS.mossvale_valley; }
   get objectiveText() {
+    if (this.areaId === "old_mine") {
+      const bossAlive = this.enemies.some(e => e.boss && !e.dead);
+      return bossAlive ? "旧鉱山（鐘喰いの鐘は溜め突きで妨害可）" : "旧鉱山制圧！（[K]で再遠征可）";
+    }
     if (this.areaId === "mist_forest") {
       const alive = this.enemies.filter(e => !e.dead).length;
       return alive > 0 ? `霧杉の森（集団戦・残${alive}体）` : "霧杉の森制圧！（[K]で再配置可）";
@@ -552,12 +572,78 @@ export class PixelCombat {
     if (choiceId === "garo_pot_repair") {
       const { granted, promoted } = grantCopper(p1, "craft", ["garo"], "garo_pot", "life", 0, this);
       if (granted) {
+        if (this.p3) { recordCraftProgress(this.p3, "garo_pot"); pushFeed(this.p3, `${p1.playerName}がガロの鍋を修理した`); }
         this.sfx.play("quest");
         this.lastSummary = "ガロの鍋を直し、鳴り銅と署名見本を得た";
         this.notify(promoted ? "鍋修理完了！ 鳴り銅+1 → Eランク昇格！" : "鍋修理完了！ 「鳴り銅」を入手（ガロが目撃）", 3.4);
         this.saveNow();
       }
       return { close: true };
+    }
+
+    if (choiceId === "craft_reflector") {
+      if (!this.p3.reflectorCrafted) {
+        this.p3.reflectorCrafted = true;
+        this.p3.isaMineDone = true;
+        this.p3.isaMineMethod = "reflector";
+        this.p3.craftCerts += 1;
+        this.p3.title = "坑道の案内人";
+        recordCraftProgress(this.p3, "reflector");
+        recordSettlement(p1, "isa_mine_reflector", "life", true);
+        checkERankPromotion(p1);
+        // STRICT: NO kill broadcast for non-combat resolution!
+        pushFeed(this.p3, `${p1.playerName}が避難路用の反射板を共同製作（非戦闘解決）`);
+        addLog(p1, {
+          id: "isa_mine_reflector",
+          kind: "mine_resolved",
+          actorIds: ["player", "garo", "isa"],
+          place: "litona_workshop",
+          method: "reflector",
+          provenance: "避難路用の反射板（非戦闘）",
+          witnesses: ["garo"],
+          result: "加工証+1 / 称号「坑道の案内人」",
+          text: "イサ「訂正。討伐ではなく、避難路の確保です」（非戦闘で坑道解決・加工証+1）",
+        });
+        this.sfx.play("levelup");
+        this.notify("反射板完成！ 非戦闘で坑道解決・加工証+1・称号「坑道の案内人」", 3.8);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "nii_shelf_apothecary") {
+      if (!this.p3.niiShelfDone) {
+        this.p3.niiShelfDone = true;
+        this.gold += 30;
+        this.p3.craftCerts += 1;
+        p1.niiRegular = true;
+        recordSettlement(p1, "nii_shelf", "life", true);
+        checkERankPromotion(p1);
+        unlockPassive(this.p2, "frugal_trade");
+        unlockGift(this.p2, "bond_read");
+        pushFeed(this.p3, `${p1.playerName}がニイの空いた棚を整頓（+30G・加工証）`);
+        addLog(p1, {
+          id: "nii_shelf",
+          kind: "nii_shelf",
+          actorIds: ["player", "nii"],
+          place: "litona_market",
+          method: "appraisal",
+          provenance: "薬棚へ正しく配置",
+          witnesses: ["nii"],
+          result: "+30G / 加工証+1",
+          text: "ニイ「空いた棚」達成！ +30G & 加工証+1",
+        });
+        this.sfx.play("quest");
+        this.notify("「空いた棚」完了！ +30G & 加工証+1", 3.2);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "nii_shelf_smith") {
+      this.p3.niiShelfWrongCount++;
+      this.notify("ニイ「そこは工具棚だよ。根の香りが生きているなら薬棚かな？ やり直せるよ」", 3.2);
+      return { close: false };
     }
 
     if (choiceId === "garo_reclaimed") {
@@ -795,6 +881,7 @@ export class PixelCombat {
       echoes: this.echoes.map(ec => ({ ...ec })),
       p1: normalizeP1(this.p1),
       p2: normalizeP2(this.p2),
+      p3: normalizeP3(this.p3),
     };
   }
 
@@ -865,6 +952,7 @@ export class PixelCombat {
     this.defeatedIds = new Set(Array.isArray(s.defeatedIds) ? s.defeatedIds : []);
     this.p1 = s.p1 ? normalizeP1(s.p1) : createDefaultP1();
     this.p2 = s.p2 ? normalizeP2(s.p2) : createDefaultP2();
+    this.p3 = s.p3 ? normalizeP3(s.p3) : createDefaultP3();
     syncP2History(this.p2, this.p1);
     const cst = getCombatStats(this.lv, this.p2, "melee");
     this.maxHp = Math.max(this.maxHp, cst.maxHp);
@@ -936,6 +1024,7 @@ export class PixelCombat {
       const p = G.pos(c);
       this.enemies.push({
         id: tg.id, kind: tg.kind, boss: tg.kind === "boss",
+        elite: tg.elite || null,
         name: tg.name || (tg.kind === "boss" ? "大苔スライム" : (tg.kind === "shield" ? "盾蕾" : (tg.kind === "shooter" ? "莢射ち虫" : "苔スライム"))),
         def: tg.def ?? 0, atk: tg.atk ?? 8, slowT: 0, snareT: 0,
         x: p[0], y: p[1], z: p[2], homeX: p[0], homeY: p[1], homeZ: p[2],
@@ -1255,6 +1344,44 @@ export class PixelCombat {
     return false;
   }
 
+  setActiveAlly(allyId) {
+    if (allyId !== null && !ALLIES_P3[allyId]) return false;
+    this.p3.activeAlly = allyId;
+    this.p1.senaFollowing = allyId === "sena";
+    if (allyId !== "sena" && this.senaRef) this.senaRef.p = [...this.senaRef.homeP];
+    this.notify(allyId ? `同行: ${ALLIES_P3[allyId].name}（${ALLIES_P3[allyId].role}）` : "単独行動（損失なし）");
+    this.saveNow();
+    return true;
+  }
+
+  exchangeMasterwork(itemId) {
+    if (!MASTERWORK_IDS.includes(itemId)) return false;
+    if (this.p2.ownedItems.includes(itemId)) { this.notify("所持済みです"); return false; }
+    if (getTotalCerts(this.p3) < 4) { this.notify("証が4枚必要です（ボス証＋加工証合算）"); return false; }
+    let need = 4;
+    const takeB = Math.min(this.p3.bossCerts, need); this.p3.bossCerts -= takeB; need -= takeB;
+    const takeC = Math.min(this.p3.craftCerts, need); this.p3.craftCerts -= takeC; need -= takeC;
+    this.p2.ownedItems.push(itemId);
+    const it = ITEM_BY_ID[itemId];
+    if (it) getActiveLoadout(this.p2)[it.slot] = itemId;
+    pushFeed(this.p3, `${this.p1.playerName}が証4枚で${it?.name || itemId}と交換した`);
+    this.sfx.play("levelup");
+    this.notify(`名品獲得！「${it?.name || itemId}」を装備しました`, 3.6);
+    this.saveNow();
+    return true;
+  }
+
+  reExpedition() {
+    for (const aid of ["mist_forest", "old_mine"]) {
+      for (const tg of AREAS[aid].enemies) this.defeatedIds.delete(tg.id);
+    }
+    this.p3.reExpeditionCount++;
+    if (this.areaId === "mist_forest" || this.areaId === "old_mine") this.spawnAreaEnemies();
+    pushFeed(this.p3, `${this.p1.playerName}が再遠征へ出発（初回記録は保持）`);
+    this.notify("再遠征：森・旧鉱山の敵とボスを再配置しました（初回報酬は復活しません）", 3.0);
+    this.saveNow();
+  }
+
   respawnForestPack() {
     if (this.areaId !== "mist_forest") return;
     for (const tg of this.area.enemies) this.defeatedIds.delete(tg.id);
@@ -1317,8 +1444,25 @@ export class PixelCombat {
       this.activeRelic = rid;
       this.questStage = "boss_down";
       this.victoryT = 2.0;
-      this.lastSummary = `大苔を退け、${RELICS[rid].name}を手に入れた`;
-      this.notify(`大苔撃破！ +${goldGain}G / +${xpGain}XP ・ 装具「${RELICS[rid].name}」獲得！`, 3.4);
+      if (this.p3) {
+        this.p3.bossKillCount++;
+        this.p3.bossCerts++;
+        if (!this.p3.bossFirstDefeat) {
+          this.p3.bossFirstDefeat = true;
+          this.p3.isaMineDone = true;
+          this.p3.isaMineMethod = "battle";
+          this.p3.title = this.p3.title || "鐘を鎮めた者";
+          recordSettlement(this.p1, "isa_mine_boss", "strength", true);
+          checkERankPromotion(this.p1);
+          pushFeed(this.p3, `${this.p1.playerName}が${e.name}を討伐！（初回・ボス証+1）`);
+          if (nextRand(this) < 0.10) {
+            const missing = MASTERWORK_IDS.find(m => !this.p2.ownedItems.includes(m));
+            if (missing) { this.p2.ownedItems.push(missing); this.notify(`名品ドロップ！「${ITEM_BY_ID[missing].name}」`, 3.6); }
+          }
+        }
+      }
+      this.lastSummary = `${e.name}を退け、ボス証を手に入れた`;
+      this.notify(`${e.name}撃破！ +${goldGain}G / +${xpGain}XP ・ ボス証+1！`, 3.4);
       this.sfx.play("quest");
     } else if (
       this.p1 &&
@@ -1443,6 +1587,25 @@ export class PixelCombat {
       if (keys[0] || keys[1]) this.p2.movedSinceShot = true;
     }
     this.bellPulseT = Math.max(0, this.bellPulseT - dt);
+    const ally = this.p3?.activeAlly;
+    if (ally && ally !== "sena" && this.enemies.some(e => !e.dead && Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]) < 6.5)) {
+      this.senaAtkCd = Math.max(0, this.senaAtkCd - dt);
+      if (ally === "nono" && this.hp < this.maxHp * 0.78 && this.senaAtkCd <= 0) {
+        this.senaAtkCd = 4.2;
+        const gain = Math.min(18, this.maxHp - this.hp);
+        this.hp += gain;
+        const [hu, hv] = this.w.px(this.w.p);
+        this.spawnSparks(hu, hv - 14, 8, ALLIES_P3.nono.color);
+        this.popup(hu, hv - 40, `ノノ回復 +${gain}`, "#ffe680", true);
+      } else if ((ally === "riku" || ally === "bal") && this.senaAtkCd <= 0) {
+        const pool = this.enemies.filter(e => !e.dead && Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]) < 6.5);
+        const tgt = ally === "riku" ? (pool.find(e => e.kind === "shooter") || pool[0]) : pool[0];
+        if (tgt) {
+          this.senaAtkCd = ally === "riku" ? 1.8 : 2.6;
+          this.applySecondaryDamage(tgt, ally === "riku" ? 14 : 20, ALLIES_P3[ally].color);
+        }
+      }
+    }
     this.stepSena(dt);
     if (this.toast) { this.toast.life -= dt; if (this.toast.life <= 0) this.toast = null; }
     if (this.buffer) { this.buffer.t -= dt; if (this.buffer.t <= 0) this.buffer = null; }
@@ -1523,6 +1686,12 @@ export class PixelCombat {
             dmg = Math.max(1, Math.round(dmg * 0.5)); guarded = true;
           }
           e.hp = Math.max(0, e.hp - dmg); e.flash = 0.15;
+          if (e.boss && a.kind === "thrust" && e.telegraph > 0) {
+            e.telegraph = 0; e.vulnT = 2.0; e.atkCd = 2.6;
+            const [bu, bv] = this.w.px([e.x, e.y, e.z]);
+            this.spawnSparks(bu, bv - 18, 16, "#ffe86b");
+            this.notify("鐘を妨害した！ 大きな隙だ！", 2.0);
+          }
           // Spin micro-tree: pull / push!
           if (a.kind === "spin" && this.p2.skillBranches.spin === "pull" && d > 0.6) {
             const np = this.w.ground.step([e.x, e.y, e.z], (-dx / d) * 0.85, (-dy / d) * 0.85);

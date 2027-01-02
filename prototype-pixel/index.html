@@ -300,10 +300,11 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=p2v2';
-import { CharacterRoster } from './character-composer.js?v=p2v2';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=p2v2';
-import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=p2v2';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=p3v2';
+import { CharacterRoster } from './character-composer.js?v=p3v2';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=p3v2';
+import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=p3v2';
+import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=p3v2';
 
 const view = document.getElementById('view');
 const out = view.getContext('2d');
@@ -371,7 +372,7 @@ function peekSavedAreaId() {
   for (const k of [SAVE_KEY, BACKUP_KEY]) {
     try {
       const s = JSON.parse(localStorage.getItem(k) || 'null');
-      if (s && (s.schemaVersion === 1 || s.schemaVersion === 2) && (s.areaId === 'mossvale_valley' || s.areaId === 'mist_forest')) return s.areaId;
+      if (s && (s.schemaVersion === 1 || s.schemaVersion === 2) && (s.areaId === 'mossvale_valley' || s.areaId === 'mist_forest' || s.areaId === 'old_mine')) return s.areaId;
     } catch {}
   }
   return 'mossvale_valley';
@@ -672,16 +673,47 @@ function renderP2Panel() {
   }
   gs.appendChild(shopR); p2Panel.appendChild(gs);
 
-  // Mist Cedar Forest travel!
+  // Mist Cedar Forest, Old Mine, Allies, Masterwork Exchange, 6 Jobs & 20-Guild Ranking!
   const fs = document.createElement('div'); fs.className = 'p2-sec';
-  fs.innerHTML = '<div class="p2-sec-title">エリア移動（戦闘外ファストトラベル）</div>';
+  fs.innerHTML = '<div class="p2-sec-title">エリア移動・再遠征（初回記録は保持）</div>';
   const fr = document.createElement('div'); fr.className = 'p2-row';
   fr.appendChild(mk('リトナ（宿場）', combat.areaId === 'mossvale_valley', combat.areaId === 'mossvale_valley', async () => { await switchArea('mossvale_valley', 'west'); }));
   fr.appendChild(mk('霧杉の森（集団戦）', combat.areaId === 'mist_forest', combat.areaId === 'mist_forest', async () => { combat.p2.visitedForest = true; await switchArea('mist_forest', 'west'); }));
-  if (combat.areaId === 'mist_forest') {
-    fr.appendChild(mk('森の群れを再配置', null, false, () => combat.respawnForestPack()));
-  }
+  fr.appendChild(mk('旧鉱山（鐘喰い）', combat.areaId === 'old_mine', combat.areaId === 'old_mine', async () => { await switchArea('old_mine', 'west'); }));
+  fr.appendChild(mk('再遠征（敵・ボス再配置）', null, false, () => combat.reExpedition()));
+  fr.appendChild(mk('第2章の河港（未提供）', null, false, () => combat.notify('第2章「対岸の河港」は未提供です（セーブはそのまま継続可）', 3.0)));
   fs.appendChild(fr); p2Panel.appendChild(fs);
+
+  const p3 = combat.p3;
+  if (p3) {
+    const as = document.createElement('div'); as.className = 'p2-sec';
+    as.innerHTML = `<div class="p2-sec-title">同行候補4人（損失なし切替）＆ 名品交換（証 ${getTotalCerts(p3)}/4：ボス${p3.bossCerts}・加工${p3.craftCerts}・製作Lv.${p3.craftLv}）</div>`;
+    const ar = document.createElement('div'); ar.className = 'p2-row';
+    for (const al of Object.values(ALLIES_P3)) {
+      ar.appendChild(mk(`${al.name}(${al.role})`, p3.activeAlly === al.id, false, () => combat.setActiveAlly(al.id)));
+    }
+    ar.appendChild(mk('単独', p3.activeAlly === null, false, () => combat.setActiveAlly(null)));
+    as.appendChild(ar);
+    const mr = document.createElement('div'); mr.className = 'p2-row';
+    const certs = getTotalCerts(p3);
+    for (const mid of MASTERWORK_IDS) {
+      const it = ITEM_BY_ID[mid];
+      const own = combat.p2.ownedItems.includes(mid);
+      mr.appendChild(mk(own ? `${it.name}(済)` : `交換:${it.name}`, own, own || certs < 4, () => combat.exchangeMasterwork(mid)));
+    }
+    as.appendChild(mr); p2Panel.appendChild(as);
+
+    const qs = document.createElement('div'); qs.className = 'p2-sec';
+    const jobs6 = getSixJobsSummary(combat.p1, p3);
+    const doneCount = jobs6.filter(j => j.done).length;
+    const ranks = getGuildRanking(combat.p1, p3);
+    const me = ranks.find(r => r.isPlayer);
+    const top5 = ranks.slice(0, 5).map(r => `${r.rank}位 ${r.name}(${r.score}点)`).join(' / ');
+    qs.innerHTML = `<div class="p2-sec-title">第1章 困りごと ${doneCount}/6件 ・ ギルド順位 ${me?.rank ?? '-'}位/21人（${p3.title || '称号なし'}）</div>` +
+      `<div style="font-size:9.5px;color:#e8dec8;line-height:1.45">${jobs6.map(j => (j.done ? '✓' : '・') + j.name).join('　')}</div>` +
+      `<div style="font-size:9.5px;color:#b8f6ff;line-height:1.45">上位: ${top5}</div>`;
+    p2Panel.appendChild(qs);
+  }
 }
 buildBtn.onclick = () => {
   const open = p2Panel.classList.toggle('open');
@@ -801,6 +833,7 @@ async function boot() {
         action: combat.action?.kind || (combat.charging ? 'charge' : 'idle'),
         p1: combat.p1 ? JSON.parse(JSON.stringify(combat.p1)) : null,
         p2: combat.p2 ? JSON.parse(JSON.stringify(combat.p2)) : null,
+        p3: combat.p3 ? JSON.parse(JSON.stringify(combat.p3)) : null,
         rumor: combat.p1 ? getRumorSummary(combat.p1) : null,
         dialogOpen: activeDialogOpen,
         props: P1_PROPS.map(pr => ({ id: pr.id, name: pr.name, pos: pr.pos, px: walker.px(pr.pos) })),
@@ -911,7 +944,7 @@ function updateHud() {
   bb.classList.toggle('show', Boolean(boss));
   if (boss) {
     document.getElementById('boss-fill').style.width = `${Math.max(0, Math.round((boss.hp / boss.maxHp) * 100))}%`;
-    document.getElementById('boss-name').textContent = `大苔スライム  ${boss.hp} / ${boss.maxHp}`;
+    document.getElementById('boss-name').textContent = `${boss.name || '大苔スライム'}  ${boss.hp} / ${boss.maxHp}`;
   }
   document.getElementById('stats').textContent = `${combat.gold}G / ${combat.kills}体`;
   document.getElementById('stats2').textContent = `${combat.xp}/${combat.nextXp} · ${combat.atk}`;

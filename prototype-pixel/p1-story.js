@@ -259,12 +259,15 @@ export function buildNpcDialog(npcId, p1, combat) {
   if (npcId === "garo") {
     const canFirstPot = !p1.settledIds["garo_pot"];
     const canRescue = !canFirstPot && !p1.pierLit && p1.ringCopper === 0 && p1.reclaimedCopper === 0 && (p1.firstCopperUse === "sell" || p1.firstCopperUse === "bell");
+    const p3 = combat?.p3;
+    const canReflector = p3 && !p3.reflectorCrafted && !p3.isaMineDone;
     if (canFirstPot) {
       return {
         speaker: "ガロ（鍛冶師）",
         line: "鍋底に三ミリの穴だ。あと一打で割れる。支給材で直してくれるなら、謝礼に鳴り銅を一片やるぞ。受注？ 要らん、今ここで直せばいい。",
         choices: [
           { id: "garo_pot_repair", label: "支給材で鍋を直す（鳴り銅+1・生活印）", preview: "結果: 鳴り銅1片＋署名見本＋生活印 / 費用: 0G（支給材） / 戦わずに取得可能" },
+          ...(canReflector ? [{ id: "craft_reflector", label: "避難路用の反射板を共同製作（非戦闘で坑道解決）", preview: "結果: イサ「止まった坑道」達成（討伐放送なし）・加工証+1・称号「坑道の案内人」" }] : []),
           { id: "close", label: "今はやめとく" },
         ],
       };
@@ -293,6 +296,13 @@ export function buildNpcDialog(npcId, p1, combat) {
         id: "craft_bell_reclaimed",
         label: "再生銅で「寄せ鈴」を作る（[B]集敵・非換金）",
         preview: "消費: 再生銅1片 / 効果: [B]で周囲の敵を引き寄せ / 換金不可",
+      });
+    }
+    if (canReflector) {
+      choices.push({
+        id: "craft_reflector",
+        label: "避難路用の反射板を共同製作（非戦闘で坑道解決）",
+        preview: "結果: イサ「止まった坑道」達成（討伐放送なし）・加工証+1・称号「坑道の案内人」",
       });
     }
     choices.push({ id: "close", label: "道具を見直す" });
@@ -331,6 +341,18 @@ export function buildNpcDialog(npcId, p1, combat) {
     if (p1.hasBellRing || p1.firstCopperUse === "bell") {
       // Optional workshop note
     }
+    if (combat?.p3 && !combat.p3.niiShelfDone) {
+      choices.push({
+        id: "nii_shelf_apothecary",
+        label: "「空いた棚」湿った薬草束を薬棚へ置く",
+        preview: "鑑定手掛かり: 根の香りは生きている / 報酬: +30G・加工証+1・常連注文",
+      });
+      choices.push({
+        id: "nii_shelf_smith",
+        label: "「空いた棚」湿った薬草束を工具棚へ置く",
+        preview: "誤選択の場合は再選択できます",
+      });
+    }
     if (p1.firstCopperUse === "sell") {
       choices.push({
         id: "stock_invite",
@@ -340,6 +362,18 @@ export function buildNpcDialog(npcId, p1, combat) {
     }
     choices.push({ id: "close", label: "見るだけにする" });
     let line;
+    if (combat?.p3 && !combat.p3.niiShelfDone) {
+      choices.push({
+        id: "nii_shelf_apothecary",
+        label: "「空いた棚」湿った薬草束を薬棚へ置く",
+        preview: "鑑定手掛かり: 根の香りは生きている / 報酬: +30G・加工証+1・常連注文",
+      });
+      choices.push({
+        id: "nii_shelf_smith",
+        label: "「空いた棚」湿った薬草束を工具棚へ置く",
+        preview: "誤選択の場合は再選択できます",
+      });
+    }
     if (p1.firstCopperUse === "sell") {
       line = `その銅、売ったおかげで買い付けが進んだよ。次、川の向こうの仕入れ、手伝ってみる？ 買い戻したいなら50Gで取っとくよ。`;
     } else if (p1.reclaimedCopper >= 1 && p1.ringCopper === 0) {
