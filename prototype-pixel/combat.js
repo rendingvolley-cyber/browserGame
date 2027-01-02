@@ -1151,6 +1151,10 @@ export class PixelCombat {
       return { close: true };
     }
 
+    if (choiceId === "oru_replay_mina") {
+      if (this.onChapter1Finale) this.onChapter1Finale(true);
+      return { close: true };
+    }
     if (choiceId === "give_pier_ring" || choiceId === "give_pier_reclaimed") {
       const useReclaimed = choiceId === "give_pier_reclaimed";
       if (!p1.pierLit && (useReclaimed ? p1.reclaimedCopper : p1.ringCopper) >= 1) {
@@ -1161,7 +1165,6 @@ export class PixelCombat {
         if (!p1.firstCopperUse) p1.firstCopperUse = "pier";
         p1.markerCleared = true;
         const promoted = checkERankPromotion(p1);
-        const bossDefeated = Boolean(this.p3?.bossFirstDefeat || this.p3?.bossKillCount > 0);
         addLog(p1, {
           id: "oru_pier_bell",
           kind: "pier_lit",
@@ -1170,19 +1173,17 @@ export class PixelCombat {
           method: useReclaimed ? "reclaimed_copper" : "ring_copper",
           provenance: useReclaimed ? "打ち直した銅板と灯し火" : "細工用の銅板と灯し火",
           witnesses: ["oru"],
-          result: "桟橋点灯 / 第1章完",
-          text: `桟橋のランタンを直し、灯し火を点けた。渡し舟が再開し、最初の客が到着した（${bossDefeated ? "鐘喰い討伐済み" : "第1章完"}）`,
+          result: "渡し舟再開 / 第1章",
+          text: "桟橋のランタンを留め、水面に灯りが縦に二つ並んだ。最初の客（ミナ）が到着！",
         });
-        // Single clean finale banner — warm harbor lantern lighting (NO fake town bell!)
         this.toast = null;
-        this.bannerDur = 4.2;
-        this.bannerTitle = "第1章 完 — 渡し場に灯る朝";
-        this.bannerSub = promoted ? "渡し舟が再開・Eランク昇格！" : "桟橋に灯りが戻り、最初のお客さんが到着！";
-        this.levelUpFx = 4.2;
+        this.bannerDur = 2.6;
+        this.bannerTitle = "渡し舟、再開！";
+        this.bannerSub = promoted ? "灯りが二つ並んだ・Eランク昇格！" : "水面に灯りが縦に二つ。最初の客が来る！";
+        this.levelUpFx = 2.6;
         this.sfx.play("quest");
-        setTimeout(() => { try { this.sfx.play("levelup"); } catch {} }, 550);
-        this.lastSummary = "桟橋のランタンが灯り、最初のお客さんがリトナへ到着した";
-        if (this.onChapter1Finale) this.onChapter1Finale();
+        this.lastSummary = "渡し舟が再開し、最初の客（ミナ）が到着した";
+        if (this.onChapter1Finale) this.onChapter1Finale(false);
         this.saveNow();
       }
       return { close: true };
@@ -1209,8 +1210,18 @@ export class PixelCombat {
       this.notify("オル「セナと荷を探すか、浅瀬の漂着箱、ガロの大鍋修理で『細工用の銅板』が手に入るぞ」", 3.4);
       return { close: true };
     }
+    if (choiceId === "finish_mina") {
+      this.toast = null;
+      this.bannerDur = 4.4;
+      this.bannerTitle = "第1章 完 — 渡し場に灯る朝";
+      this.bannerSub = "次の待ち合わせは、対岸の河港。";
+      this.levelUpFx = 4.4;
+      this.sfx.play("levelup");
+      this.saveNow();
+      return { close: true };
+    }
     if (choiceId === "oru_next") {
-      this.notify("オル「第2章の対岸の河港はこれからだ。このままリトナや旧鉱山を自由に歩けるぞ」", 3.4);
+      this.notify("オル「河港で三十年も人を待つやつがいる。お前さん、ずいぶん待たせたな」", 3.6);
       return { close: true };
     }
     if (choiceId === "show_log") {
