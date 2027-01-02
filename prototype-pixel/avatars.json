@@ -32,7 +32,7 @@
     "attackLabel": "射",
     "publicPreview": true,
     "note": "Muse生成・完全オリジナルアバター（avatars_pack_v1）",
-    "walk": "./chars/wolf_archer_walk.png",
+    "walk": "./chars/wolf_archer_walk.png?v=w2",
     "sit": "./chars/wolf_archer_sit.png",
     "actions": {
       "slash": "./chars/wolf_archer_slash.png",
@@ -51,7 +51,7 @@
     "attackLabel": "弾",
     "publicPreview": true,
     "note": "Muse生成・完全オリジナルアバター（avatars_pack_v1）",
-    "walk": "./chars/cat_mage_walk.png",
+    "walk": "./chars/cat_mage_walk.png?v=w2",
     "sit": "./chars/cat_mage_sit.png",
     "actions": {
       "slash": "./chars/cat_mage_slash.png",
@@ -70,7 +70,7 @@
     "attackLabel": "打",
     "publicPreview": true,
     "note": "Muse生成・完全オリジナルアバター（avatars_pack_v1）",
-    "walk": "./chars/rabbit_support_walk.png",
+    "walk": "./chars/rabbit_support_walk.png?v=w2",
     "sit": "./chars/rabbit_support_sit.png",
     "actions": {
       "slash": "./chars/rabbit_support_slash.png",

@@ -558,7 +558,7 @@ let JOBS = [
 ];
 async function loadAvatarRoster() {
   try {
-    const r = await fetch('./avatars.json?v=av2');
+    const r = await fetch('./avatars.json?v=av3');
     if (r.ok) {
       const list = await r.json();
       if (Array.isArray(list) && list.length) {
