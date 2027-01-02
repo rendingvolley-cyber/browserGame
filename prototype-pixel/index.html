@@ -44,6 +44,14 @@
     overflow: hidden; position: relative; image-rendering: pixelated;
   }
   .hud-portrait canvas { width: 38px; height: 38px; margin: 4px; display: block; image-rendering: pixelated; border-radius: 50%; }
+  .hud-portrait img.hud-face-hi {
+    width: 100%; height: 100%; object-fit: cover; object-position: center 14%;
+    display: block; image-rendering: auto; border-radius: 50%;
+  }
+  .p1-intro-hero img.hud-face-hi {
+    width: 100%; height: 100%; object-fit: cover; object-position: center 14%;
+    display: block; image-rendering: auto; border-radius: 10px;
+  }
   .hud-portrait::after {
     content: ""; position: absolute; inset: -1px; pointer-events: none;
     background: url("./assets/ui/cozy_v1/ui_portrait_hero.png") center/contain no-repeat;
@@ -476,7 +484,10 @@
 </div>
 <canvas id="view" tabindex="0"></canvas>
 <div class="hud-tl" id="hud-tl" title="旅人の手帳を開く [K]">
-  <div class="hud-portrait"><canvas id="hero-portrait-cv" width="64" height="64"></canvas></div>
+  <div class="hud-portrait">
+    <img id="hero-portrait-img" class="hud-face-hi" src="./portraits/portrait_hero.png?v=p1" alt="" onerror="this.style.display='none';document.getElementById('hero-portrait-cv').style.display='block';" />
+    <canvas id="hero-portrait-cv" width="64" height="64" style="display:none;"></canvas>
+  </div>
   <div class="hud-stats">
     <div class="hud-stats-top"><span class="lv" id="lv">Lv.1</span><span id="hp-txt">100/100</span></div>
     <div class="bar"><i id="hp-fill" style="width:100%"></i></div>
@@ -586,7 +597,10 @@
 <div class="p1-overlay" id="p1-intro">
   <div class="p1-card">
     <img class="p1-intro-emblem" src="./assets/ui/cozy_v1/ui_intro_emblem.png" alt="" />
-    <div class="p1-intro-hero"><canvas id="intro-portrait-cv" width="64" height="64"></canvas></div>
+    <div class="p1-intro-hero">
+      <img id="intro-portrait-img" class="hud-face-hi" src="./portraits/portrait_hero.png?v=p1" alt="" onerror="this.style.display='none';document.getElementById('intro-portrait-cv').style.display='block';" />
+      <canvas id="intro-portrait-cv" width="64" height="64" style="display:none;"></canvas>
+    </div>
     <h2>渡し場に灯る朝</h2>
     <p>停電の夜、対岸に並んだ灯りを見つめていたはずが、気づけば見知らぬ川岸で目を覚ました。
 所持金 0G、身分証も仕事もない。宿の窓は暗く、宿主トワが困っている。</p>
@@ -635,9 +649,9 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v16';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v17';
 import { CharacterRoster } from './character-composer.js?v=ch1v16';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v16';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v17';
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=v3litna';
 import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=v3litna';
 

@@ -2285,9 +2285,9 @@ export class PixelCombat {
         if (dist >= 13.5) return;
         const bob = Math.sin(this.t * 2.8) * 1.6;
         const nudge = Math.sin(this.t * 3.8) * 1.8 * (isEast ? 1 : -1);
-        const ox = isEast ? 16 : -20;
+        const ox = isEast ? 34 : -34;
         const bx = pu + ox + nudge;
-        const by = pv - (near ? 62 : 46) + bob;
+        const by = pv - (near ? 84 : 52) + bob;
         if (typeof window !== "undefined") {
           window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
           window.__OVERLAY_LABELS__.push({

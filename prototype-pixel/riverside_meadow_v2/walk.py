@@ -2,4 +2,5 @@
 NAME = 'Riverside Meadow'
 SPAWN = (-14.0, 1.0, 0.0)
 FACE = 3
+HIDE_BY_VISIBILITY = False
 NAMES = {}
