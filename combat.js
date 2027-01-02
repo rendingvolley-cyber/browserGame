@@ -882,6 +882,7 @@ export class PixelCombat {
     if (choiceId === "use_spare" || choiceId === "wick_spare") { this.lightInn("spare"); return { close: true }; }
     if (choiceId === "wick_split") { this.lightInn("split"); return { close: true }; }
     if (choiceId === "open_gear_shop") {
+      if (this.onShopOpen) { this.onShopOpen("gear"); return { close: true }; }
       const p2 = this.p2;
       const curMelee = getCombatStats(this.lv, p2, "melee");
       const curRange = getCombatStats(this.lv, p2, "ranged");
@@ -947,6 +948,7 @@ export class PixelCombat {
       return { close: true };
     }
     if (choiceId === "open_item_shop") {
+      if (this.onShopOpen) { this.onShopOpen("item"); return { close: true }; }
       return {
         openDialog: {
           speaker: "ニイ（道具・装飾屋）",
@@ -2035,29 +2037,70 @@ export class PixelCombat {
     g.restore();
   }
 
-  drawGroundCircle(g, cx, cy, z, r, color, dashed = false) {
-    const segs = 20; g.fillStyle = color;
+  drawGroundCircle(g, cx, cy, z, r, color, dashed = false, lineWidth = 2) {
+    const segs = 36;
+    g.save();
+    g.strokeStyle = color;
+    g.lineWidth = lineWidth;
+    g.lineJoin = "round";
+    if (dashed && g.setLineDash) g.setLineDash([4, 3]);
+    g.beginPath();
     for (let i = 0; i < segs; i++) {
-      if (dashed && i % 2 === 0) continue;
       const a = (i / segs) * Math.PI * 2;
       const [pu, pv] = this.w.px([cx + Math.cos(a) * r, cy + Math.sin(a) * r, z]);
-      g.fillRect(Math.round(pu) - 1, Math.round(pv), 2, 1);
+      if (i === 0) g.moveTo(pu, pv); else g.lineTo(pu, pv);
     }
+    g.closePath();
+    g.stroke();
+    g.restore();
   }
 
-  drawGroundCone(g, cx, cy, z, angle, halfArc, r, color) {
-    const segs = 12; g.fillStyle = color;
+  drawGroundCone(g, cx, cy, z, angle, halfArc, r, color, lineWidth = 2) {
+    const segs = 24;
+    g.save();
+    g.strokeStyle = color;
+    g.lineWidth = lineWidth;
+    g.lineJoin = "round";
+    g.beginPath();
+    const [ou, ov] = this.w.px([cx, cy, z]);
+    g.moveTo(ou, ov);
     for (let i = 0; i <= segs; i++) {
       const a = angle - halfArc + (halfArc * 2) * (i / segs);
       const [pu, pv] = this.w.px([cx + Math.cos(a) * r, cy + Math.sin(a) * r, z]);
-      g.fillRect(Math.round(pu), Math.round(pv), 2, 1);
-      if (i === 0 || i === segs) {
-        for (let k = 1; k < 5; k++) {
-          const [ru, rv] = this.w.px([cx + Math.cos(a) * (r * k / 5), cy + Math.sin(a) * (r * k / 5), z]);
-          g.fillRect(Math.round(ru), Math.round(rv), 1, 1);
-        }
-      }
+      g.lineTo(pu, pv);
     }
+    g.closePath();
+    g.stroke();
+    g.restore();
+  }
+
+  drawGroundBeam(g, cx, cy, z, angle, length, halfWidth, fillCol, edgeCol) {
+    const fx = Math.cos(angle), fy = Math.sin(angle);
+    const nx = -fy * halfWidth, ny = fx * halfWidth;
+    const p1 = this.w.px([cx + nx, cy + ny, z]);
+    const p2 = this.w.px([cx + fx * length + nx, cy + fy * length + ny, z]);
+    const p3 = this.w.px([cx + fx * length - nx, cy + fy * length - ny, z]);
+    const p4 = this.w.px([cx - nx, cy - ny, z]);
+    g.save();
+    g.fillStyle = fillCol;
+    g.beginPath();
+    g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]);
+    g.lineTo(p3[0], p3[1]); g.lineTo(p4[0], p4[1]);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = "#221210";
+    g.lineWidth = 3;
+    g.stroke();
+    g.strokeStyle = edgeCol;
+    g.lineWidth = 1.6;
+    g.stroke();
+    // Center aim line
+    const o0 = this.w.px([cx, cy, z]);
+    const o1 = this.w.px([cx + fx * length, cy + fy * length, z]);
+    g.strokeStyle = "rgba(255, 250, 210, 0.78)";
+    g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(o0[0], o0[1]); g.lineTo(o1[0], o1[1]); g.stroke();
+    g.restore();
   }
 
   step(dt, keys = [0, 0]) {
@@ -2921,25 +2964,30 @@ export class PixelCombat {
         const sr = e.boss ? 12 : (e.kind === "shield" ? 9 : 7);
         g.fillStyle = "rgba(24,18,22,0.38)"; g.fillRect(ux - sr, vy - 1, sr * 2, 3); g.fillRect(ux - sr + 2, vy - 2, sr * 2 - 4, 5);
         if (e.telegraph > 0) {
+          const teleMax = Math.max(0.25, e.teleMax || 0.9);
+          const prog = Math.max(0, Math.min(1, 1 - e.telegraph / teleMax));
           const urgent = e.telegraph < 0.34;
-          const col = urgent ? "#ff4e42" : "#ffcb48";
-          const fillCol = urgent ? "rgba(255, 68, 52, 0.34)" : "rgba(255, 200, 62, 0.22)";
+          const col = urgent ? "#ff4034" : "#ffcb48";
+          const fillCol = urgent ? "rgba(255, 62, 48, 0.30)" : "rgba(255, 198, 56, 0.18)";
+          const innerCol = urgent ? "rgba(255, 108, 92, 0.42)" : "rgba(255, 224, 110, 0.32)";
           if (e.teleKind === "line") {
-            for (let k = 1; k <= 12; k++) {
-              const [lu, lv] = this.w.px([e.x + Math.cos(e.teleAngle) * k * 0.42, e.y + Math.sin(e.teleAngle) * k * 0.42, e.z]);
-              g.fillStyle = "#221210"; g.fillRect(Math.round(lu) - 1, Math.round(lv) - 1, 4, 3);
-              g.fillStyle = col; g.fillRect(Math.round(lu), Math.round(lv), 2, 1);
-            }
+            // Solid continuous aim beam corridor (NO broken dots!)
+            this.drawGroundBeam(g, e.x, e.y, e.z, e.teleAngle, 5.2, 0.28, fillCol, col);
           } else if (e.teleKind === "cone") {
             const cr = e.boss ? 2.55 : 1.5, ha = e.boss ? (62 * Math.PI) / 180 : (40 * Math.PI) / 180;
-            this.fillGroundCone(g, e.x, e.y, e.z, e.teleAngle, ha, cr - 0.04, fillCol);
-            this.drawGroundCone(g, e.x, e.y, e.z, e.teleAngle, ha, cr, "#221210");
-            this.drawGroundCone(g, e.x, e.y, e.z, e.teleAngle, ha, cr - 0.06, col);
+            this.fillGroundCone(g, e.x, e.y, e.z, e.teleAngle, ha, cr, fillCol);
+            // Expanding inner timing wave toward outer edge!
+            this.fillGroundCone(g, e.x, e.y, e.z, e.teleAngle, ha, Math.max(0.18, cr * prog), innerCol);
+            this.drawGroundCone(g, e.x, e.y, e.z, e.teleAngle, ha, cr + 0.04, "#24100d", 3.4);
+            this.drawGroundCone(g, e.x, e.y, e.z, e.teleAngle, ha, cr, col, 2.0);
           } else {
             const rad = e.boss ? 1.65 : 1.1;
-            this.fillGroundCircle(g, e.x, e.y, e.z, rad - 0.04, fillCol);
-            this.drawGroundCircle(g, e.x, e.y, e.z, rad + 0.06, "#221210", false);
-            this.drawGroundCircle(g, e.x, e.y, e.z, rad, col, false);
+            this.fillGroundCircle(g, e.x, e.y, e.z, rad, fillCol);
+            // Expanding solid timing fill + crisp ring meeting outer border right at impact!
+            this.fillGroundCircle(g, e.x, e.y, e.z, Math.max(0.15, rad * prog), innerCol);
+            this.drawGroundCircle(g, e.x, e.y, e.z, Math.max(0.15, rad * prog), "rgba(255, 250, 210, 0.85)", false, 1.4);
+            this.drawGroundCircle(g, e.x, e.y, e.z, rad + 0.04, "#24100d", false, 3.6);
+            this.drawGroundCircle(g, e.x, e.y, e.z, rad, col, false, 2.2);
           }
         }
         const hop = Math.sin(this.t * (e.boss ? 2.4 : 3.4) + e.phase) > 0.55 ? -1 : 0;

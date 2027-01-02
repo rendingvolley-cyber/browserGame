@@ -663,6 +663,65 @@
   }
   .keys { display: none; }
   .p1-choices button:focus-visible, .p2-btn:focus-visible, .p2-tab:focus-visible, .p1-choices button:focus, .p2-btn:focus, .sd-slot:focus-visible { outline: 2.5px solid var(--ui-ink); outline-offset: 1px; box-shadow: 0 0 0 4px var(--ui-focus) !important; background: var(--ui-water-light) !important; color: var(--ui-ink) !important; }
+  /* Dedicated Cozy Atlas Shop Counter Modal */
+  .shop-card {
+    background: var(--ui-paper); border: 18px solid transparent;
+    border-image: url("./assets/ui/cozy_v1/ui_panel_9.png") 32 / 18px round;
+    box-shadow: 0 14px 36px rgba(24, 16, 10, 0.55);
+    border-radius: 14px; width: min(760px, 94vw); max-height: 86vh;
+    display: grid; grid-template-columns: 220px 1fr; gap: 16px; padding: 12px 14px;
+    color: var(--ui-ink);
+  }
+  .shop-left {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    background: linear-gradient(180deg, #fff5dc 0%, #ebd8ae 100%);
+    border: 2px solid var(--ui-ink-soft); border-radius: 10px; padding: 12px 10px; text-align: center;
+  }
+  .shop-portrait {
+    width: 112px; height: 112px; border-radius: 12px; object-fit: cover; object-position: center 14%;
+    border: 2.5px solid var(--ui-ink); background: #263448; box-shadow: 0 3px 0 var(--ui-shadow);
+  }
+  .shop-title { font-size: 16px; font-weight: 900; color: var(--ui-ink); line-height: 1.25; }
+  .shop-line { font-size: 11.5px; color: var(--ui-ink-soft); line-height: 1.5; }
+  .shop-wallet {
+    margin-top: auto; width: 100%; display: flex; flex-direction: column; gap: 5px;
+    background: rgba(56, 47, 41, 0.08); border-radius: 8px; padding: 7px 8px; font-size: 12px; font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .shop-wallet-row { display: flex; justify-content: space-between; align-items: center; }
+  .shop-right { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .shop-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px dashed var(--ui-paper-shadow); padding-bottom: 6px; }
+  .shop-head h2 { font-size: 15px; font-weight: 900; }
+  .shop-list { display: flex; flex-direction: column; gap: 7px; overflow-y: auto; max-height: 54vh; padding-right: 2px; }
+  .shop-item {
+    display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center;
+    background: var(--ui-paper-light); border: 2px solid var(--ui-ink-soft); border-radius: 10px;
+    padding: 8px 11px; text-align: left; font: inherit; color: var(--ui-ink); cursor: pointer;
+    box-shadow: 0 2px 0 rgba(56,47,41,0.16); transition: transform 0.08s ease, background 0.1s ease;
+  }
+  .shop-item:hover:not(:disabled), .shop-item.is-pad-focus {
+    background: #fff9e3; border-color: var(--ui-teal); box-shadow: 0 0 0 2px var(--ui-focus), 0 3px 0 var(--ui-shadow);
+    transform: translateY(-1px);
+  }
+  .shop-item:disabled { opacity: 0.56; cursor: default; }
+  .shop-item-ic { width: 32px; height: 32px; object-fit: contain; image-rendering: auto; background: rgba(201,157,86,0.16); border-radius: 7px; padding: 4px; }
+  .shop-item-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .shop-item-name { font-size: 13px; font-weight: 900; color: var(--ui-ink); }
+  .shop-item-diff { font-size: 11px; font-weight: 800; color: var(--ui-teal); font-variant-numeric: tabular-nums; }
+  .shop-item-diff.muted { color: var(--ui-ink-soft); }
+  .shop-item-price {
+    font-size: 12.5px; font-weight: 900; padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+    background: linear-gradient(180deg, #ffe08a 0%, #dfa642 100%); color: #24180e; border: 1.5px solid var(--ui-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .shop-item-price.owned { background: #dbe9dc; color: #295232; border-color: #4f7a58; }
+  .shop-item-price.poor { background: #e8ded3; color: #7a6a5d; border-color: #9c8a7a; }
+  .shop-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 2px; }
+  @media (max-width: 680px) {
+    .shop-card { grid-template-columns: 1fr; padding: 8px; }
+    .shop-left { flex-direction: row; text-align: left; }
+    .shop-portrait { width: 64px; height: 64px; }
+  }
 </style>
 </head>
 <body>
@@ -764,7 +823,7 @@
   <div class="p1-log" id="p1-log"></div>
   <details class="dev-details">
     <summary>開発・保存データ ▸</summary>
-    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v27</strong></div>
+    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v28</strong></div>
     <div class="menu-row"><span>データ</span>
       <div>
         <button id="btn-export">JSON</button>
@@ -828,6 +887,30 @@
     <div class="job-grid" id="job-grid"></div>
     <div class="job-modal-foot">
       <button class="p1-btn-sub" id="job-skip-btn">まだ空けておく（旅人）</button>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop" id="shop-modal" role="dialog" aria-modal="true" aria-labelledby="shop-modal-title">
+  <div class="shop-card">
+    <div class="shop-left">
+      <img class="shop-portrait" id="shop-portrait" src="" alt="" />
+      <div class="shop-title" id="shop-modal-title">工房</div>
+      <div class="shop-line" id="shop-line"></div>
+      <div class="shop-wallet">
+        <div class="shop-wallet-row"><span>所持金</span><strong id="shop-gold">0G</strong></div>
+        <div class="shop-wallet-row"><span>回復薬</span><strong id="shop-potions">0本</strong></div>
+        <div class="shop-wallet-row"><span>HP</span><strong id="shop-hp">0/0</strong></div>
+      </div>
+    </div>
+    <div class="shop-right">
+      <div class="shop-head">
+        <h2 id="shop-shelf-title">商品一覧</h2>
+        <button type="button" class="p1-btn-sub" id="shop-close-btn">閉じる [Esc]</button>
+      </div>
+      <div class="shop-list" id="shop-list"></div>
+      <div class="shop-foot">
+        <span style="font-size:11px;color:var(--ui-ink-soft);margin-right:auto;" id="shop-status-msg">購入するとその場で装備・反映されます</span>
+      </div>
     </div>
   </div>
 </div>
@@ -1498,6 +1581,150 @@ let prologueTypingDone = false;
 let ledgerOpen = false;
 let jobSelectOpen = false;
 let jobSelectFocusIdx = 0;
+let shopOpen = false;
+let shopKind = 'gear';
+let shopFocusIdx = 0;
+let shopOpenedAt = 0;
+const SHOP_CATALOGS = {
+  gear: {
+    title: 'ガロの鍛冶屋',
+    shelf: '武器・防具',
+    portrait: './portraits/portrait_garo.png?v=p1',
+    line: '鍛えたての武具だ。買えばすぐ装備できるぞ！',
+    items: [
+      { id: 'buy_coat_patch', itemId: 'coat_patch', slot: 'coat', icon: 'ic_parry.png', name: '補強の旅外套', desc: '序盤向けの丈夫な外套', cost: 16 },
+      { id: 'buy_sword_good', itemId: 'sword_good', slot: 'sword', icon: 'ic_atk_slash.png', name: '良質の鋼剣', desc: '近接・魔法威力が上昇', cost: 90 },
+      { id: 'buy_bow_good', itemId: 'bow_good', slot: 'bow', icon: 'ic_snipe.png', name: '良質の狩弓', desc: '射撃威力が上昇', cost: 90 },
+      { id: 'buy_coat_good', itemId: 'coat_good', slot: 'coat', icon: 'ic_parry.png', name: '良質の旅外套', desc: '高い防御とHP補正', cost: 90 },
+      { id: 'buy_boots_good', itemId: 'boots_good', slot: 'boots', icon: 'ic_dodge.png', name: '良質の革靴', desc: '足元の防御とHPを底上げ', cost: 90 },
+    ],
+  },
+  item: {
+    title: 'ニイの道具屋',
+    shelf: '道具・装飾',
+    portrait: './portraits/portrait_nii.png?v=p1',
+    line: '旅は準備が九割だよ！ 回復薬はいつでも [H] で使えるよ。',
+    items: [
+      { id: 'buy_potion', kind: 'potion', icon: 'ic_hp.png', name: '回復薬', desc: 'HPを50回復（[H]で使用）', cost: 8 },
+      { id: 'buy_hi_heal', kind: 'soup', icon: 'ic_hp.png', name: '特製スープ', desc: 'この場でHP全回復', cost: 18 },
+      { id: 'buy_ring_good', itemId: 'ring_good', slot: 'ring', icon: 'ic_gold.png', name: '良質の銅環', desc: 'ATK+2 / DEF+1 / HP+10', cost: 90 },
+    ],
+  },
+};
+function calcShopDiff(it) {
+  if (!combat || !it.slot || !it.itemId) return { text: it.desc, muted: false };
+  const p2 = combat.p2;
+  const curMelee = combat.getMeleeStatsSnapshot?.() || null;
+  const load = p2.loadouts[p2.activeLoadout === 1 ? 1 : 0];
+  const curItem = load[it.slot];
+  if (p2.ownedItems.includes(it.itemId) && curItem === it.itemId) return { text: '現在装備中', muted: true };
+  // Use combat's live stats calculation via temporary handle
+  const prevId = load[it.slot];
+  const hpBonus = combat.upgrades?.hp ? 10 : 0;
+  const isBow = it.slot === 'bow';
+  const statLine = (obj) => {
+    const atk = (isBow ? obj.bowAtk : obj.swordAtk) + obj.ringAtk + 10 + 2 * (Math.max(1, combat.lv) - 1);
+    const def = obj.coatDef + obj.bootsDef + obj.ringDef + (!isBow ? obj.swordDef : 0) + 2 * (Math.max(1, combat.lv) - 1) + (p2.equippedPassives?.includes('pot_parry') ? 2 : 0);
+    const hp = 100 + 12 * (Math.max(1, combat.lv) - 1) + obj.coatHp + obj.bootsHp + obj.ringHp + hpBonus;
+    return { atk, def, hp };
+  };
+  const ITEM_STATS = {
+    sword_common: { atk: 0, def: 0, hp: 0 }, sword_good: { atk: 4, def: 0, hp: 0 },
+    bow_common: { atk: 0, def: 0, hp: 0 }, bow_good: { atk: 4, def: 0, hp: 0 },
+    coat_common: { atk: 0, def: 1, hp: 0 }, coat_patch: { atk: 0, def: 2, hp: 8 }, coat_good: { atk: 0, def: 4, hp: 16 },
+    boots_common: { atk: 0, def: 1, hp: 0 }, boots_good: { atk: 0, def: 2, hp: 8 },
+    ring_common: { atk: 0, def: 0, hp: 6 }, ring_good: { atk: 2, def: 1, hp: 10 },
+  };
+  const readLoad = (overrideSlot, overrideId) => {
+    const g = (s) => ITEM_STATS[(s === overrideSlot ? overrideId : load[s])] || { atk: 0, def: 0, hp: 0 };
+    return {
+      swordAtk: g('sword').atk, swordDef: g('sword').def, bowAtk: g('bow').atk,
+      coatDef: g('coat').def, coatHp: g('coat').hp,
+      bootsDef: g('boots').def, bootsHp: g('boots').hp,
+      ringAtk: g('ring').atk, ringDef: g('ring').def, ringHp: g('ring').hp,
+    };
+  };
+  const before = statLine(readLoad(null, null));
+  const after = statLine(readLoad(it.slot, it.itemId));
+  const parts = [];
+  if (after.atk !== before.atk) parts.push(`ATK ${before.atk}→${after.atk}`);
+  if (after.def !== before.def) parts.push(`DEF ${before.def}→${after.def}`);
+  if (after.hp !== before.hp) parts.push(`HP ${before.hp}→${after.hp}`);
+  return { text: parts.length ? parts.join(' / ') : it.desc, muted: false };
+}
+function getShopFocusableButtons() {
+  const items = Array.from(document.querySelectorAll('#shop-list .shop-item:not(:disabled)'));
+  const cls = document.getElementById('shop-close-btn');
+  return cls ? [...items, cls] : items;
+}
+function updateShopFocus() {
+  const btns = getShopFocusableButtons();
+  btns.forEach((b, i) => b.classList.toggle('is-pad-focus', i === shopFocusIdx));
+  if (btns[shopFocusIdx]) btns[shopFocusIdx].focus({ preventScroll: true });
+}
+function moveShopFocus(delta) {
+  const btns = getShopFocusableButtons();
+  if (!btns.length) return;
+  shopFocusIdx = (shopFocusIdx + delta + btns.length) % btns.length;
+  updateShopFocus();
+}
+function renderShopModal(statusMsg = null) {
+  if (!combat) return;
+  const cat = SHOP_CATALOGS[shopKind] || SHOP_CATALOGS.gear;
+  document.getElementById('shop-portrait').src = cat.portrait;
+  document.getElementById('shop-modal-title').textContent = cat.title;
+  document.getElementById('shop-shelf-title').textContent = cat.shelf;
+  document.getElementById('shop-line').textContent = cat.line;
+  document.getElementById('shop-gold').textContent = `${combat.gold}G`;
+  document.getElementById('shop-potions').textContent = `${combat.potions || 0}本`;
+  document.getElementById('shop-hp').textContent = `${combat.hp}/${combat.maxHp}`;
+  if (statusMsg) document.getElementById('shop-status-msg').textContent = statusMsg;
+  const list = document.getElementById('shop-list');
+  list.innerHTML = '';
+  cat.items.forEach((it) => {
+    const owned = Boolean(it.itemId && combat.p2?.ownedItems?.includes(it.itemId));
+    const hpFull = it.kind === 'soup' && combat.hp >= combat.maxHp;
+    const poor = combat.gold < it.cost;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'shop-item';
+    btn.disabled = owned || hpFull || poor;
+    const diff = calcShopDiff(it);
+    const priceCls = owned ? 'owned' : (poor || hpFull ? 'poor' : '');
+    const priceTxt = owned ? '所持済' : (hpFull ? '満タン' : (poor ? `${it.cost}G (不足)` : `${it.cost}G`));
+    btn.innerHTML = `<img class="shop-item-ic" src="./assets/ui/cozy_v1/${it.icon}" alt="" /><div class="shop-item-main"><span class="shop-item-name">${it.name}</span><span class="shop-item-diff${diff.muted ? ' muted' : ''}">${diff.text}</span></div><span class="shop-item-price ${priceCls}">${priceTxt}</span>`;
+    btn.onclick = () => {
+      if (btn.disabled) return;
+      combat.handleP1Choice(it.id);
+      syncMenuLabels();
+      renderShopModal(`「${it.name}」を購入しました！`);
+      shopFocusIdx = Math.max(0, getShopFocusableButtons().length - 1);
+      updateShopFocus();
+    };
+    list.appendChild(btn);
+  });
+}
+function openShopModal(kind = 'gear') {
+  shopKind = SHOP_CATALOGS[kind] ? kind : 'gear';
+  shopOpen = true;
+  shopOpenedAt = performance.now();
+  keys.clear();
+  try { combat?.sfx?.duckAmbience(true); } catch {}
+  renderShopModal('購入するとその場で装備・反映されます');
+  document.getElementById('shop-modal')?.classList.add('open');
+  shopFocusIdx = Math.max(0, getShopFocusableButtons().length - 1); // Safe focus on Close
+  setTimeout(updateShopFocus, 30);
+}
+function closeShopModal() {
+  shopOpen = false;
+  document.getElementById('shop-modal')?.classList.remove('open');
+  try { combat?.sfx?.duckAmbience(false); } catch {}
+  view?.focus?.({ preventScroll: true });
+}
+document.getElementById('shop-close-btn').onclick = () => closeShopModal();
+document.getElementById('shop-modal').addEventListener('click', (e) => {
+  if (e.target.id === 'shop-modal') closeShopModal();
+});
 
 const PROLOGUE_BEATS = [
   '嵐の停電の夜、川辺の道を歩いていて——\n足を踏み外し、濁流に呑まれた。',
@@ -2492,6 +2719,7 @@ async function boot() {
   combat.onDawnShift = runDawnSequence;
   combat.onLedgerOpen = openLedgerModal;
   combat.onJobSelectOpen = openJobSelectModal;
+  combat.onShopOpen = openShopModal;
   combat.onChapter1Finale = () => {
     // Gently pan camera to frame the arriving First Guest right after the harbor bell tolls!
     if (!walker) return;
@@ -2674,6 +2902,18 @@ function pollPad() {
   if (prologueActive) {
     if (e.code === 'Escape') { runOpeningPan(true); return; }
     if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); advancePrologue(); return; }
+    return;
+  }
+  if (shopOpen) {
+    if (e.code === 'Escape' || e.code === 'KeyB') { e.preventDefault(); closeShopModal(); return; }
+    if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); moveShopFocus(-1); return; }
+    if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); moveShopFocus(1); return; }
+    if (e.code === 'Enter' || e.code === 'Space') {
+      e.preventDefault();
+      if (e.repeat || performance.now() - shopOpenedAt < 350) return;
+      getShopFocusableButtons()[shopFocusIdx]?.click();
+      return;
+    }
     return;
   }
   if (jobSelectOpen) {
@@ -2904,8 +3144,8 @@ const EMBLEM_FALLBACKS = {
   in_progress: './assets/ui/cozy_v1/ic_rumor.png',
   shop: './assets/ui/cozy_v1/ic_gold.png',
   smith: './assets/ui/cozy_v1/ic_atk_strike.png',
-  armor: './assets/ui/cozy_v1/ic_def_guard.png',
-  inn: './assets/ui/cozy_v1/ic_rest.png',
+  armor: './assets/ui/cozy_v1/ic_parry.png',
+  inn: './assets/ui/cozy_v1/ic_hp.png',
   guild: './assets/ui/cozy_v1/ic_ledger.png',
   ferry: './assets/ui/cozy_v1/ic_map.png',
 };
@@ -2915,12 +3155,51 @@ for (const [k, fb] of Object.entries(EMBLEM_FALLBACKS)) {
   im.src = `./assets/ui/markers_v2/mk_${k}.png?v=m2`;
   EMBLEM_SPRITES[k] = im;
 }
+// Clean architectural wooden town signboards in litna_town (replaces floating shop/inn/guild head icons!)
+const TOWN_SIGNBOARDS = [
+  { pos: [-7.0, -0.2, 1.8], label: '宿屋', col: '#f5cc6c' },
+  { pos: [3.4, 3.0, 2.7], label: 'ギルド', col: '#8cd8ff' },
+  { pos: [14.2, 3.2, 1.9], label: '鍛冶屋', col: '#ffad7d' },
+  { pos: [10.8, -0.8, 1.7], label: '道具屋', col: '#9ef2a6' },
+  { pos: [-0.2, -12.6, 0.7], label: '渡し場', col: '#7fe6d2' },
+];
+function paintTownSignboards(ctx, camX, camY, z, dpr) {
+  if (!walker || !isTownArea(combat?.areaId)) return;
+  if (isTitleOverlayOpen() || prologueActive || activeDialogOpen || shopOpen || jobSelectOpen || ledgerOpen) return;
+  const fontFam = '"M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif';
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const fs = Math.round(10.5 * dpr);
+  ctx.font = `900 ${fs}px ${fontFam}`;
+  for (const sb of TOWN_SIGNBOARDS) {
+    const [u, v] = walker.px(sb.pos);
+    const sx = (u - camX) * z;
+    const sy = (v - camY) * z;
+    if (sx < -80 || sy < -40 || sx > view.width + 80 || sy > view.height + 40) continue;
+    const w = Math.ceil(ctx.measureText(sb.label).width) + Math.round(12 * dpr);
+    const h = Math.round(17 * dpr);
+    const rx = Math.round(sx - w / 2), ry = Math.round(sy - h / 2);
+    // Warm hanging timber plaque with dark ink rim & subtle nail rivets
+    ctx.fillStyle = 'rgba(42, 28, 18, 0.90)';
+    ctx.beginPath(); ctx.roundRect(rx - 1, ry - 1, w + 2, h + 2, Math.round(4 * dpr)); ctx.fill();
+    ctx.fillStyle = '#5c3c24';
+    ctx.beginPath(); ctx.roundRect(rx, ry, w, h, Math.round(3.5 * dpr)); ctx.fill();
+    ctx.strokeStyle = sb.col;
+    ctx.lineWidth = Math.max(1, 1.2 * dpr);
+    ctx.stroke();
+    ctx.fillStyle = '#fff5dc';
+    ctx.fillText(sb.label, sx, sy + Math.round(0.5 * dpr));
+  }
+  ctx.restore();
+}
 function paintCrispScreenLabels(ctx, camX, camY, z) {
   if (isTitleOverlayOpen() || prologueActive) return;
+  const dpr = window.devicePixelRatio || 1;
+  paintTownSignboards(ctx, camX, camY, z, dpr);
   const items = window.__OVERLAY_LABELS__;
   if (!items || !items.length) return;
   const placedEnemyBoxes = [];
-  const dpr = window.devicePixelRatio || 1;
   const fontFam = '"M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif';
   ctx.save();
   ctx.imageSmoothingEnabled = true;
@@ -3110,7 +3389,7 @@ function tick(now) {
   const dt = Math.min(0.05, rawDt / 1000);
   if (scene && combat && dt > 0) {
     const [px, py] = pollPad();
-    const uiBlocking = worldMapOpen || activeDialogOpen || p2Panel.classList.contains('open') || isTitleOverlayOpen() || prologueActive || ledgerOpen || jobSelectOpen;
+    const uiBlocking = worldMapOpen || activeDialogOpen || p2Panel.classList.contains('open') || isTitleOverlayOpen() || prologueActive || ledgerOpen || jobSelectOpen || shopOpen;
     if (!combat.paused && !uiBlocking) {
       S.T += dt;
       if (portalCooldown > 0) portalCooldown = Math.max(0, portalCooldown - dt);
@@ -3223,6 +3502,18 @@ addEventListener('keydown', (e) => {
   if (prologueActive) {
     if (e.code === 'Escape') { runOpeningPan(true); return; }
     if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); advancePrologue(); return; }
+    return;
+  }
+  if (shopOpen) {
+    if (e.code === 'Escape' || e.code === 'KeyB') { e.preventDefault(); closeShopModal(); return; }
+    if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); moveShopFocus(-1); return; }
+    if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); moveShopFocus(1); return; }
+    if (e.code === 'Enter' || e.code === 'Space') {
+      e.preventDefault();
+      if (e.repeat || performance.now() - shopOpenedAt < 350) return;
+      getShopFocusableButtons()[shopFocusIdx]?.click();
+      return;
+    }
     return;
   }
   if (jobSelectOpen) {
