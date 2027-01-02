@@ -18,6 +18,42 @@ const picture = async (url) => {
   return createImageBitmap(await r.blob());
 };
 
+// One-time exterior corner flood-fill: converts ONLY border-connected pure-black (#000) voids
+// to alpha=0 so a cohesive mood gradient replaces harsh black cutout triangles without touching interior shadows!
+function keyOutExteriorBlack(bmp) {
+  const W = bmp.width, H = bmp.height;
+  const oc = new OffscreenCanvas(W, H);
+  const ctx = oc.getContext('2d');
+  ctx.drawImage(bmp, 0, 0);
+  const img = ctx.getImageData(0, 0, W, H);
+  const d = img.data;
+  const seen = new Uint8Array(W * H);
+  const q = [];
+  const tryPush = (x, y) => {
+    const i = y * W + x;
+    if (seen[i]) return;
+    const p = i * 4;
+    if (d[p] <= 3 && d[p + 1] <= 3 && d[p + 2] <= 3) {
+      seen[i] = 1;
+      q.push(i);
+    }
+  };
+  for (let x = 0; x < W; x += 2) { tryPush(x, 0); tryPush(x, H - 1); }
+  for (let y = 0; y < H; y += 2) { tryPush(0, y); tryPush(W - 1, y); }
+  let head = 0;
+  while (head < q.length) {
+    const i = q[head++];
+    d[i * 4 + 3] = 0;
+    const x = i % W, y = (i - x) / W;
+    if (x > 0) tryPush(x - 1, y);
+    if (x + 1 < W) tryPush(x + 1, y);
+    if (y > 0) tryPush(x, y - 1);
+    if (y + 1 < H) tryPush(x, y + 1);
+  }
+  ctx.putImageData(img, 0, 0);
+  return oc;
+}
+
 export class Scene {
   static async load(dir) {
     const r = await fetch(dir + 'scene.json');
@@ -33,7 +69,9 @@ export class Scene {
     if (!this.meta.moods.includes(mood)) return Promise.reject(new Error('no such light: ' + mood));
     return this.lights[mood] ??= (async () => {
       const sheets = Array.from({ length: this.meta.sheets }, (_, i) => picture(`${this.dir}move_${mood}_${i}.webp`));
-      return (this.lights[mood] = { mood, still: await picture(`${this.dir}still_${mood}.webp`), sheets: await Promise.all(sheets) });
+      const rawStill = await picture(`${this.dir}still_${mood}.webp`);
+      const still = keyOutExteriorBlack(rawStill);
+      return (this.lights[mood] = { mood, still, sheets: await Promise.all(sheets) });
     })();
   }
 
@@ -52,6 +90,7 @@ export class Scene {
     this.g = g; this.L = L; this.T = T; this.lamps = lamps; this.view = view ?? [0, 0, this.w, this.h];
     g.imageSmoothingEnabled = false;
     g.globalAlpha = 1;
+    g.clearRect(0, 0, this.w, this.h);
     g.drawImage(L.still, 0, 0);
     const rest = [...between].sort((a, b) => a[0] - b[0]), v = this.view;
     for (const t of this.meta.tracks) {

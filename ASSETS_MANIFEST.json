@@ -100,6 +100,14 @@
       "submissionAllowed": true
     },
     {
+      "assetId": "forest_enemies_v1",
+      "paths": ["enemies/enemy_mist_wolf_idle.png", "enemies/enemy_mist_wolf_tele.png", "enemies/enemy_white_wolf_idle.png", "enemies/enemy_white_wolf_tele.png", "enemies/enemy_honey_bee_idle.png", "enemies/enemy_honey_bee_tele.png"],
+      "generator": "Muse (mossvale_forest_enemies_v1.zip, Drive 1oKmqjzfMyJ0WLh3ReUPiQhO1kzdkY10z, ZIP SHA256 959a501fda421456e330da49365c730656184c2551d9956711bc3e178200a6e0; 6 original 48x48 RGBA forest enemy sprites)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
       "assetId": "markers_and_chest_v1",
       "paths": ["assets/ui/markers_v1/chest_closed.png", "assets/ui/markers_v1/chest_open.png", "assets/ui/markers_v1/mk_main_quest.png", "assets/ui/markers_v1/mk_sub_quest.png", "assets/ui/markers_v1/mk_turn_in.png", "assets/ui/markers_v1/mk_shop.png", "assets/ui/markers_v1/mk_smith.png", "assets/ui/markers_v1/mk_guild.png", "assets/ui/markers_v1/mk_ferry.png"],
       "generator": "Muse (mossvale_markers_and_chest_v1.zip, Drive 1meM32lc6EPAg28QwBKQULeqWZUDj5KZH, ZIP SHA256 cdec832671d47631a4ad35fcf5f9fd915b1cb5d0c308ed572133ed624fff9cdb; 9 original 64x64 RGBA Cozy Atlas sprites)",
