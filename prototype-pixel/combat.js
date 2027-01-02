@@ -43,17 +43,17 @@ export const AREAS = {
     ],
   },
   mist_forest: {
-    id: "mist_forest", name: "霧杉の森（渓流道）", mood: "morning", seamless: false,
-    sceneId: "mist_forest_v2",
-    spawn: [-1.8, -9.0, 0.0], portalWest: [-1.8, -11.0, 0.0], portalEast: [17.0, 5.5, 0.44],
-    ferryLanding: [8.5, -6.8, -0.55],
+    id: "mist_forest", name: "霧杉の森（大渓谷）", mood: "morning", seamless: true,
+    sceneId: "mist_forest_v4",
+    spawn: [-12.0, -32.0, 0.0], portalWest: [-14.5, -34.5, 0.0], portalEast: [18.0, 30.0, 2.60],
+    ferryLanding: [14.5, -25.5, -0.55],
     enemies: [
-      { id: "mf_wolf_1", kind: "slime", x: -0.8, y: 1.2, z: 0.0, hp: 59, def: 6, atk: 12, name: "霧狼" },
-      { id: "mf_wolf_2", kind: "slime", x: 1.0, y: 0.6, z: 0.0, hp: 59, def: 6, atk: 12, name: "霧狼" },
-      { id: "mf_wolf_3", kind: "slime", x: 3.6, y: -1.8, z: 0.44, hp: 59, def: 6, atk: 12, name: "霧狼" },
-      { id: "mf_wolf_4", kind: "slime", x: 0.2, y: 3.0, z: 0.0, hp: 59, def: 6, atk: 12, name: "霧狼" },
-      { id: "mf_bee_1", kind: "shooter", x: -6.8, y: -2.5, z: 1.0, hp: 52, def: 4, atk: 13, name: "蜜羽" },
-      { id: "mf_vine_1", kind: "shield", x: 3.4, y: 4.4, z: 0.44, hp: 112, def: 10, atk: 15, elite: "white_wolf", name: "精鋭・白霧狼" },
+      { id: "mf_wolf_1", kind: "slime", x: 5.5, y: -1.5, z: 0.44, hp: 59, def: 6, atk: 12, name: "霧狼" },
+      { id: "mf_wolf_2", kind: "slime", x: 7.5, y: -0.5, z: 0.44, hp: 59, def: 6, atk: 12, name: "霧狼" },
+      { id: "mf_wolf_3", kind: "slime", x: 1.5, y: 15.5, z: 0.44, hp: 59, def: 6, atk: 12, name: "霧狼" },
+      { id: "mf_wolf_4", kind: "slime", x: 17.0, y: 11.0, z: 0.44, hp: 59, def: 6, atk: 12, name: "霧狼" },
+      { id: "mf_bee_1", kind: "shooter", x: -16.0, y: -2.0, z: 1.0, hp: 52, def: 4, atk: 13, name: "蜜羽" },
+      { id: "mf_vine_1", kind: "shield", x: 16.0, y: 14.0, z: 0.44, hp: 112, def: 10, atk: 15, elite: "white_wolf", name: "精鋭・白霧狼" },
     ],
   },
   old_mine: {
@@ -366,6 +366,12 @@ export class PixelCombat {
       if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return { pos: [2.95, -6.85, -0.18], label: "オル・ニイ" };
       return { pos: [0.85, -6.25, 0.03], label: "セナ・浅瀬・ガロ" };
     }
+    if (this.areaId === "mist_forest") {
+      const alive = this.enemies.filter(e => !e.dead);
+      if (alive.length > 0) return { pos: [alive[0].x, alive[0].y, alive[0].z], label: alive[0].name };
+      return { pos: [18.0, 30.0, 2.6], label: "旧鉱山" };
+    }
+    if (this.areaId !== "heron_mill") return null;
     if (this.questStage === "intro" || this.questStage === "boss_down") return { pos: [-1.45, -7.25, 0.03], label: "ミエル" };
     if (this.questStage === "carry") return { pos: [11.0, 11.6, 0.0], label: "大苔・水門" };
     return null;
