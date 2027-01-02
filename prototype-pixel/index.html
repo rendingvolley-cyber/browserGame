@@ -818,12 +818,12 @@
   </div>
   <div class="menu-sep">手帳・第1章記録</div>
   <div class="menu-row"><span>ランク / 職</span><strong id="p1-rank">未登録 · 剣士</strong></div>
-  <div class="menu-row"><span>鳴り銅 / 再生</span><strong id="p1-copper">0 / 0(転売不可)</strong></div>
+  <div class="menu-row"><span>銅板 / 端材</span><strong id="p1-copper">0 / 0(転売不可)</strong></div>
   <div class="menu-row"><span>印 (力/信/生)</span><strong id="p1-seals">0 / 0 / 0</strong></div>
   <div class="p1-log" id="p1-log"></div>
   <details class="dev-details">
     <summary>開発・保存データ ▸</summary>
-    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v28</strong></div>
+    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v29</strong></div>
     <div class="menu-row"><span>データ</span>
       <div>
         <button id="btn-export">JSON</button>
@@ -846,7 +846,7 @@
   <div class="p1-title-stage">
     <div class="p1-title-kicker">MOSSVALE · 第1章</div>
     <h1 class="p1-title-main">渡し場に灯る朝</h1>
-    <p class="p1-title-hook">嵐の夜、川に呑まれて流れ着いた宿場町リトナ。<br />旧鉱山の魔物に奪われた「船鐘」を取り戻し、朝を呼べ。</p>
+    <p class="p1-title-hook">洪水の夜、目を覚ますと、そこは剣と魔法の異世界だった。<br />仕事なし。所持金ゼロ。さて、この町で何をして暮らそう？</p>
     <div class="p1-title-actions">
       <button class="p1-btn-title-go" id="p1-intro-start">はじめる</button>
       <button class="p1-btn-title-skip" id="p1-intro-skip">すぐ歩く</button>
@@ -1113,10 +1113,9 @@ async function switchArea(targetId, fromDir = 'west', opts = {}) {
       if (!opts.keepState) combat.enterArea(targetId, fromDir);
       if (targetId === 'riverside_meadow' && combat.p1 && !combat.p1.meadowTwoKnocks) {
         combat.p1.meadowTwoKnocks = true;
-        setTimeout(() => { try { combat.sfx?.play('bell'); } catch {} }, 380);
-        combat.notify('……キィン。山の奥、旧鉱山の方から低い鐘の音が響いた', 4.0);
-      } else if (targetId === 'mist_forest' && combat.lv < 3) combat.notify('霧杉の森（推奨 Lv.3〜7）— 東の先に旧鉱山がある', 3.4);
-      else if (targetId === 'old_mine') combat.notify('荷捌き場の奥に『鐘喰い』がいる！ 予兆中に溜め突きで妨害しよう', 4.0);
+        combat.notify('木橋の先に、花の咲く草原がどこまでも広がっている。', 4.0);
+      } else if (targetId === 'mist_forest') combat.notify('杉の木立の向こうに、白い滝がのぞいている。（推奨 Lv.3〜7）', 3.6);
+      else if (targetId === 'old_mine') combat.notify('錆びたレールの先に、大きな鉄鐘が吊るされている。（推奨 Lv.6〜10）', 4.0);
       try { combat.sfx?.setAmbience(targetId); } catch {}
     }
     portalMustLeave = true;
@@ -1727,9 +1726,9 @@ document.getElementById('shop-modal').addEventListener('click', (e) => {
 });
 
 const PROLOGUE_BEATS = [
-  '嵐の停電の夜、川辺の道を歩いていて——\n足を踏み外し、濁流に呑まれた。',
-  '次に聞こえたのは、見知らぬ港の波音と、\n誰かの必死な呼び声だった。',
-  'そこは川と森に囲まれた宿場町、リトナ。\n昨夜の嵐で「船鐘」が奪われ、船が止まっていた。',
+  '昨日まで、駅の忘れ物窓口で働いていた。\nその夜、川があふれて、町中の電気が消えた。',
+  '真っ暗な川の向こうに、灯が見えた。\nさっき消えた窓と、同じ並びだった。足元が崩れた。',
+  '……知らない町。知らない服。この手も、私の手じゃない。\nどうやら、異世界に転生したらしい。（Lv.1 無職 · 0G）',
 ];
 function renderPrologueBeat() {
   if (prologueTimer) { clearTimeout(prologueTimer); prologueTimer = null; }
@@ -1789,9 +1788,9 @@ function finishPrologueToPier() {
     S.x = ix; S.y = iy;
   }
   openingPanActive = true;
-  // Trigger distant harbor bell resonance + auto-open Oru first-contact scene!
+  // Gentle river ambience + auto-open Oru rescue contact scene (NO fake town bell!)
   setTimeout(() => {
-    try { combat?.sfx?.setAmbience('litna_town'); combat?.sfx?.play('bell'); } catch {}
+    try { combat?.sfx?.setAmbience('litna_town'); } catch {}
   }, 450);
   setTimeout(() => {
     openingPanActive = false;
@@ -1799,12 +1798,12 @@ function finishPrologueToPier() {
     openDialog('oru', {
       speaker: 'オル（渡し守）',
       lines: [
-        '……っ、息してるな！ 嵐の川から引き上げた時は肝が冷えたぞ。',
-        '昨夜の嵐に乗じて、旧鉱山の魔物『鐘喰い』が町の船鐘を奪っていっちまった。鐘が鳴らねえと、船が一艘も近づけねえ。',
-        '細かい話はあとだ。赤いひさしの宿でトワが待ってる。まず体を温めてきな！',
+        'おい。……聞こえるか。よし、息はしてるな。',
+        '舟の脇で、板にしがみついてたんだ。……ここはリトナ。川沿いの宿場町だよ。',
+        'その格好じゃ風邪をひく。上に赤いひさしが見えるだろ。宿のトワに、オルが連れてきたと言いな。',
       ],
       choices: [
-        { id: 'oru_bell_clue', label: 'うなずいて、宿のトワに会いに行く', preview: '奪われた船鐘の手掛かりを手帳に記録します' },
+        { id: 'oru_bell_clue', label: 'うなずいて、赤いひさしの宿へ向かう', preview: '「ここは異世界だ」と手帳に記録し、宿のトワを訪ねます' },
         { id: 'close', label: '少し辺りを見てから行く' },
       ],
     });
@@ -2721,7 +2720,7 @@ async function boot() {
   combat.onJobSelectOpen = openJobSelectModal;
   combat.onShopOpen = openShopModal;
   combat.onChapter1Finale = () => {
-    // Gently pan camera to frame the arriving First Guest right after the harbor bell tolls!
+    // Gently frame the arriving First Guest (Mina) right after the pier lantern relights!
     if (!walker) return;
     setTimeout(() => {
       if (!isTownArea(combat?.areaId)) return;
@@ -2731,12 +2730,15 @@ async function boot() {
     setTimeout(() => {
       if (!isTownArea(combat?.areaId) || activeDialogOpen) return;
       openDialog('first_guest', {
-        speaker: '最初の客（旅の娘）',
+        speaker: '旅の娘（ミナ）',
         lines: [
-          '……あの、遠くまで鐘の音が聞こえて、舟が出たんです。',
-          '今夜、一人……泊まれますか？',
+          '霧が出てきたから、少し心配で……。でも、あの桟橋の明かりが見えてほっとしました。',
+          'あの……すみません。この町、今夜泊まれる宿はありますか？',
         ],
-        choices: [{ id: 'close', label: '「ええ、温かい宿ですよ」（第1章 完）' }],
+        choices: [
+          { id: 'close', label: '「案内するよ。私もそこに住んでるんだ」（第1章 完）' },
+          { id: 'close', label: '「赤いひさしの宿があるよ」（第1章 完）' },
+        ],
       });
     }, 1500);
   };
