@@ -160,28 +160,102 @@
     box-shadow: 0 2px 0 var(--ui-shadow);
   }
   .pause-card button.sec { background: var(--ui-paper-light); color: var(--ui-ink); }
+  /* Hide gameplay chrome on the live Night Title Screen for a cinematic RPG opening! */
+  body.title-screen-open .hud-tl,
+  body.title-screen-open .obj-chip,
+  body.title-screen-open .rumor-chip,
+  body.title-screen-open .hud-tr,
+  body.title-screen-open .skill-dock,
+  body.title-screen-open .compass { display: none !important; }
+  /* Night Opening Title Scrim (shows live animated Litna Town pier behind!) */
   .p1-overlay {
-    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
-    background: rgba(38, 31, 25, 0.56); backdrop-filter: blur(2px); z-index: 27; padding: 14px;
+    position: fixed; inset: 0; display: none; align-items: flex-end; justify-content: center;
+    background: linear-gradient(180deg, rgba(14,22,40,0.22) 0%, rgba(14,22,40,0.16) 44%, rgba(10,16,32,0.82) 100%);
+    z-index: 27; padding: 0 18px clamp(28px, 6vh, 56px);
   }
   .p1-overlay.open { display: flex; }
-  .p1-card {
-    background: linear-gradient(180deg, #fff5dc 0%, #f1e3bd 100%);
-    border: 18px solid transparent; border-image: url("./assets/ui/cozy_v1/ui_panel_9.png") 32 / 18px round;
-    border-radius: 14px; padding: 4px 10px 8px;
-    width: min(468px, 94vw); color: var(--ui-ink); line-height: 1.6; text-align: center;
-    box-shadow: 0 14px 36px rgba(30,22,16,0.48);
+  .p1-title-stage {
+    width: min(640px, 94vw); text-align: center; color: #fff6e0;
+    text-shadow: 0 2px 12px rgba(8, 12, 24, 0.92), 0 1px 2px rgba(0, 0, 0, 0.8);
   }
-  .p1-intro-emblem { width: 100px; height: 58px; object-fit: contain; margin: -4px auto 6px; display: block; pointer-events: none; }
-  .p1-intro-hero {
-    width: 82px; height: 82px; margin: 0 auto 8px; border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #fffaf0, #e1cda0);
-    border: 2.5px solid var(--ui-ink); box-shadow: inset 0 0 0 3px var(--ui-brass);
-    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  .p1-title-kicker {
+    font-size: 11px; font-weight: 800; letter-spacing: 0.24em; color: #d6c292;
+    margin-bottom: 4px; text-transform: uppercase;
   }
-  .p1-intro-hero canvas { width: 76px; height: 76px; image-rendering: pixelated; }
-  .p1-card h2 { font-size: 18px; font-weight: 800; color: var(--ui-ink); margin-bottom: 6px; letter-spacing: 0.04em; }
-  .p1-card p { font-size: 12.5px; color: var(--ui-ink-soft); margin-bottom: 12px; white-space: pre-line; text-align: left; }
+  .p1-title-main {
+    font-size: clamp(28px, 5vw, 44px); font-weight: 900; letter-spacing: 0.08em;
+    color: #fff3d2; line-height: 1.15; margin-bottom: 6px;
+  }
+  .p1-title-hook {
+    font-size: clamp(12.5px, 1.8vw, 15px); font-weight: 700; color: #e8e0cf;
+    margin-bottom: 18px; line-height: 1.6;
+  }
+  .p1-title-actions { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
+  .p1-btn-title-go {
+    background: linear-gradient(180deg, #ffe08a 0%, #dca43f 100%); color: #24180e;
+    border: 2px solid #fff3d2; border-radius: 999px; padding: 10px 30px;
+    font: inherit; font-size: 15px; font-weight: 900; cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+  }
+  .p1-btn-title-go:focus-visible, .p1-btn-title-skip:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
+  .p1-btn-title-skip {
+    background: rgba(24, 34, 56, 0.72); color: #efe4cd; border: 1.5px solid rgba(235, 214, 170, 0.55);
+    border-radius: 999px; padding: 9px 18px; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
+  }
+  /* Brief non-blocking monologue caption during the 1.5s night pier pan */
+  .opening-mono {
+    position: fixed; left: 50%; bottom: clamp(82px, 12vh, 118px); transform: translateX(-50%);
+    z-index: 24; display: none; padding: 10px 22px; max-width: min(560px, 90vw);
+    background: rgba(14, 20, 36, 0.86); border: 1.5px solid rgba(201, 157, 86, 0.72);
+    border-radius: 10px; color: #fff4da; font-size: 14px; font-weight: 700; text-align: center;
+    line-height: 1.65; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  .opening-mono.open { display: block; }
+  /* Cozy Atlas Inn Ledger & Job Selection Modals */
+  .modal-backdrop {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(20, 16, 14, 0.58); z-index: 29; padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .ledger-card {
+    background: linear-gradient(180deg, #fcf4e1 0%, #eddfc0 100%);
+    border: 2.5px solid #4e3722; border-radius: 14px; padding: 18px 22px;
+    width: min(440px, 94vw); color: #2c221b;
+    box-shadow: inset 0 0 0 1.5px #c99d56, 0 16px 40px rgba(12,8,6,0.52);
+  }
+  .ledger-card h2 { font-size: 18px; font-weight: 900; margin-bottom: 6px; text-align: center; }
+  .ledger-meta {
+    display: flex; justify-content: space-between; gap: 8px; padding: 7px 12px;
+    background: rgba(255,250,236,0.75); border: 1.5px solid #c9b288; border-radius: 8px;
+    font-size: 12px; font-weight: 800; color: #543e2c; margin-bottom: 12px;
+  }
+  .job-modal-card {
+    background: linear-gradient(180deg, #fcf4e1 0%, #eddfc0 100%);
+    border: 2.5px solid #4e3722; border-radius: 16px; padding: 18px 20px;
+    width: min(760px, 96vw); max-height: 92vh; overflow-y: auto; color: #2c221b;
+    box-shadow: inset 0 0 0 1.5px #c99d56, 0 18px 46px rgba(12,8,6,0.56);
+  }
+  .job-modal-card h2 { font-size: 19px; font-weight: 900; text-align: center; margin-bottom: 4px; }
+  .job-modal-sub { font-size: 12.5px; color: #5c4634; text-align: center; margin-bottom: 14px; font-weight: 700; }
+  .job-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  @media (min-width: 680px) { .job-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .job-card {
+    display: flex; flex-direction: column; gap: 5px; text-align: left; padding: 11px 12px;
+    background: #fff8e8; border: 2px solid #8a7052; border-radius: 11px;
+    cursor: pointer; font: inherit; color: #2c221b; transition: transform 0.08s ease, border-color 0.1s ease;
+  }
+  .job-card:hover:not(:disabled), .job-card.is-pad-focus:not(:disabled) {
+    border-color: #c87e22; background: #fffdf4; transform: translateY(-2px);
+    box-shadow: 0 0 0 3px var(--ui-focus), 0 6px 14px rgba(48,34,18,0.22);
+  }
+  .job-card:disabled { opacity: 0.62; cursor: not-allowed; background: #e8dec8; border-style: dashed; }
+  .job-card-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .job-card-name { font-size: 15px; font-weight: 900; }
+  .job-card-badge { font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: #23766b; color: #fff8ea; }
+  .job-card-badge.lock { background: #6b5e52; }
+  .job-card-skills { font-size: 11px; font-weight: 800; color: #8c4f24; }
+  .job-card-desc { font-size: 11px; color: #4f3c2d; line-height: 1.4; }
+  .job-modal-foot { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
   .p1-input-row { display: flex; gap: 8px; margin-bottom: 10px; }
   .p1-input-row input {
     flex: 1; padding: 8px 11px; border-radius: 8px; border: 2px solid var(--ui-ink-soft);
@@ -667,20 +741,42 @@
   </div>
 </div>
 <div class="p1-overlay" id="p1-intro">
-  <div class="p1-card">
-    <img class="p1-intro-emblem" src="./assets/ui/cozy_v1/ui_intro_emblem.png" alt="" />
-    <div class="p1-intro-hero">
-      <img id="intro-portrait-img" class="hud-face-hi" src="./portraits/portrait_hero.png?v=p1" alt="" onerror="this.style.display='none';document.getElementById('intro-portrait-cv').style.display='block';" />
-      <canvas id="intro-portrait-cv" width="64" height="64" style="display:none;"></canvas>
+  <div class="p1-title-stage">
+    <div class="p1-title-kicker">MOSSVALE · 第1章</div>
+    <h1 class="p1-title-main">渡し場に灯る朝</h1>
+    <p class="p1-title-hook">洪水の夜、消えた窓と同じ並びの灯を対岸に見た。<br />波音が響く見知らぬ桟橋で、あなたの朝が始まる。</p>
+    <div class="p1-title-actions">
+      <button class="p1-btn-title-go" id="p1-intro-start">はじめる</button>
+      <button class="p1-btn-title-skip" id="p1-intro-skip">すぐ歩く</button>
     </div>
-    <h2>渡し場に灯る朝</h2>
-    <p>停電の夜、対岸に並んだ灯りを見つめていたはずが、気づけば見知らぬ川岸で目を覚ました。
-所持金 0G、身分証も仕事もない。宿の窓は暗く、宿主トワが困っている。</p>
+  </div>
+</div>
+<div class="opening-mono" id="opening-mono"></div>
+<div class="modal-backdrop" id="p1-ledger-modal" role="dialog" aria-modal="true" aria-labelledby="ledger-title">
+  <div class="ledger-card">
+    <h2 id="ledger-title">旅人の宿　宿帳</h2>
+    <div class="ledger-meta">
+      <span>身元保証：トワ</span>
+      <span>所持金：0G</span>
+      <span>仕事：なし</span>
+    </div>
     <div class="p1-input-row">
-      <input id="p1-name-input" type="text" maxlength="12" placeholder="名前を入力（既定: 旅人）" value="" />
-      <button class="p1-btn-primary" id="p1-intro-start">目を覚ます</button>
+      <input id="p1-name-input" type="text" maxlength="12" placeholder="名前を書く（空欄なら「旅人」）" value="" />
+      <button class="p1-btn-primary" id="ledger-confirm-btn">記名する</button>
     </div>
-    <button class="p1-btn-sub" id="p1-intro-skip">スキップしてすぐ歩く</button>
+    <div style="text-align:center;">
+      <button class="p1-btn-sub" id="ledger-cancel-btn">あとで書く</button>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop" id="job-select-modal" role="dialog" aria-modal="true" aria-labelledby="job-modal-title">
+  <div class="job-modal-card">
+    <h2 id="job-modal-title">ギルド登録（Fランク）— 職業欄</h2>
+    <p class="job-modal-sub">今すぐ選んでも、町で技を試してからでも、空けておくこともできます（後から無料で変更可）</p>
+    <div class="job-grid" id="job-grid"></div>
+    <div class="job-modal-foot">
+      <button class="p1-btn-sub" id="job-skip-btn">まだ空けておく（旅人）</button>
+    </div>
   </div>
 </div>
 <section class="p1-dialog" id="p1-dialog" role="dialog" aria-modal="true" aria-labelledby="p1-dialog-speaker" tabindex="-1">
@@ -723,10 +819,10 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js?v=bg2';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v19';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v20';
 import { CharacterRoster } from './character-composer.js?v=ch1v17';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v18';
-import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=v3litna';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v20';
+import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=ch1v20';
 import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=v3litna';
 
 const view = document.getElementById('view');
@@ -796,14 +892,18 @@ function syncInputPrompts() {
   sdk('sdk-bell', isPad ? 'Y' : 'B');
   sdk('sdk-ctx', isPad ? 'A' : 'E');
   if (combat?.p2?.equippedSkills) {
-    combat.p2.equippedSkills.forEach((sid, i) => {
-      const sk = SKILLS_P2[sid];
-      sdk(`sdn-s${i}`, sk ? sk.name.slice(0, 4) : `技${i + 1}`);
+    for (let i = 0; i < 4; i++) {
+      const isTrial = i === 0 && Boolean(combat.trialState?.skillId);
+      const sid = isTrial ? combat.trialState.skillId : combat.p2.equippedSkills[i];
+      const sk = sid ? SKILLS_P2[sid] : null;
+      const btn = document.getElementById(`sd-s${i}`);
+      sdk(`sdn-s${i}`, sk ? (isTrial ? `試:${sk.name.slice(0, 3)}` : sk.name.slice(0, 4)) : '—');
+      if (btn) btn.style.opacity = sk ? '1' : '0.45';
       const sdi = document.getElementById(`sdi-s${i}`);
-      if (sdi && skillIcons[sid]) sdi.src = `./assets/ui/cozy_v1/${skillIcons[sid]}`;
+      if (sdi && sid && skillIcons[sid]) sdi.src = `./assets/ui/cozy_v1/${skillIcons[sid]}`;
       const tb = document.getElementById(`tb-s${i + 1}`);
-      if (tb && sk) tb.textContent = sk.name.slice(0, 3);
-    });
+      if (tb) tb.textContent = sk ? sk.name.slice(0, 3) : '—';
+    }
   }
 }
 function moveUiFocus(selector, delta) {
@@ -1264,9 +1364,9 @@ function openDialog(ownerId, dlg) {
       e.stopPropagation();
       if (btn.disabled) return;
       const res = combat.handleP1Choice(ch.id);
-      if (res?.openDialog) { openDialog(ownerId, res.openDialog); syncMenuLabels(); return; }
+      if (res?.openDialog) { openDialog(ownerId, res.openDialog); syncMenuLabels(); syncInputPrompts(); return; }
       if (res?.close) closeDialog();
-      syncMenuLabels();
+      syncMenuLabels(); syncInputPrompts();
     };
     wrap.appendChild(btn);
   });
@@ -1275,27 +1375,135 @@ function openDialog(ownerId, dlg) {
   document.getElementById('p1-dialog').classList.add('open');
   renderDialogBeat();
 }
+let titleDismissed = false;
+let openingPanActive = false;
+let ledgerOpen = false;
+let jobSelectOpen = false;
+let jobSelectFocusIdx = 0;
+
 function syncIntroModal() {
-  const show = Boolean(combat?.p1 && !combat.p1.named && isTownArea(combat.areaId));
+  const isFresh = Boolean(combat?.p1 && !combat.p1.innLit && !combat.p1.named && combat.p1.arrivalStep === 'pier' && isTownArea(combat.areaId));
+  const show = isFresh && !titleDismissed;
   document.getElementById('p1-intro').classList.toggle('open', show);
-  if (show) {
-    setTimeout(() => document.getElementById('p1-name-input')?.focus(), 50);
-  }
+  document.body.classList.toggle('title-screen-open', show);
 }
-document.getElementById('p1-intro-start').onclick = () => {
+function runOpeningPan(skip = false) {
+  titleDismissed = true;
+  syncIntroModal();
+  const mono = document.getElementById('opening-mono');
+  if (skip) {
+    openingPanActive = false;
+    if (mono) mono.classList.remove('open');
+    // Skip straight to the dark inn door with playable control!
+    if (combat?.p1) {
+      combat.p1.arrivalStep = 'inn_door';
+      combat.p1.pierBellHeard = true;
+      const c = walker.ground.cell([-7.4, -3.4, 0.0], 0.9);
+      if (c >= 0) walker.p = walker.ground.pos(c);
+      [S.x, S.y] = walker.px(walker.p);
+      combat.notify('宿のトワに話して、宿帳に名前を書こう', 3.4);
+      combat.saveNow();
+    }
+    syncMenuLabels();
+    return;
+  }
+  openingPanActive = true;
+  if (mono) {
+    mono.textContent = '「うちの窓が消えた。隣も、その隣も。」\n「……川向こうに、同じ順で灯った。」';
+    mono.classList.add('open');
+  }
+  setTimeout(() => {
+    openingPanActive = false;
+    if (mono) mono.classList.remove('open');
+    if (combat?.p1 && !combat.p1.pierBellHeard) {
+      const kTag = window.__PIXEL_RPG_INPUT_MODE__ === 'gamepad' ? '[A]' : '[E]';
+      combat.notify(`桟橋のオルに ${kTag} で話しかけよう`, 3.6);
+    }
+  }, 2800);
+}
+function openLedgerModal() {
+  ledgerOpen = true;
+  keys.clear();
+  const el = document.getElementById('p1-ledger-modal');
+  el?.classList.add('open');
+  setTimeout(() => document.getElementById('p1-name-input')?.focus(), 40);
+}
+function closeLedgerModal() {
+  ledgerOpen = false;
+  document.getElementById('p1-ledger-modal')?.classList.remove('open');
+}
+const JOB_CARDS_UI = [
+  { id: 'swordsman', name: '剣士', skills: '回転斬り / 溜め突き', desc: '近接の要。初撃でひるみにくく、囲まれても安定して立ち回れる。' },
+  { id: 'mage', name: '術師', skills: '火球 / 霜の輪', desc: '遠近両用の魔法職。属性を当てて減速や追撃で場を支配する。' },
+  { id: 'hunter', name: '狩人', skills: '狙い射ち / 足止め罠', desc: '距離を取って戦う弓職。移動後の初射で敵を押し戻せる。' },
+  { id: 'spellblade', name: '魔法剣士', locked: true, skills: '属性付与の追加打', desc: '剣士・術師の3技目を習得後、ガロの試練「鋼に宿る灯」で解放！' },
+];
+function updateJobCardFocus() {
+  const btns = Array.from(document.querySelectorAll('#job-grid .job-card:not(:disabled)'));
+  btns.forEach((b, i) => b.classList.toggle('is-pad-focus', i === jobSelectFocusIdx));
+  if (btns[jobSelectFocusIdx]) btns[jobSelectFocusIdx].focus({ preventScroll: true });
+}
+function moveJobSelectFocus(delta) {
+  const btns = Array.from(document.querySelectorAll('#job-grid .job-card:not(:disabled)'));
+  if (!btns.length) return;
+  jobSelectFocusIdx = (jobSelectFocusIdx + delta + btns.length) % btns.length;
+  updateJobCardFocus();
+}
+function openJobSelectModal() {
+  jobSelectOpen = true;
+  keys.clear();
+  const grid = document.getElementById('job-grid');
+  grid.innerHTML = '';
+  const tried = combat?.p2?.triedJobs || [];
+  for (const jc of JOB_CARDS_UI) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'job-card';
+    btn.disabled = Boolean(jc.locked);
+    btn.dataset.jobId = jc.id;
+    const badge = jc.locked
+      ? '<span class="job-card-badge lock">試練解放</span>'
+      : (tried.includes(jc.id) ? '<span class="job-card-badge">試用済み</span>' : '');
+    btn.innerHTML = `<div class="job-card-head"><span class="job-card-name">${jc.name}</span>${badge}</div><div class="job-card-skills">${jc.skills}</div><div class="job-card-desc">${jc.desc}</div>`;
+    if (!jc.locked) {
+      btn.onclick = () => {
+        combat?.chooseGuildJob(jc.id);
+        closeJobSelectModal();
+        syncMenuLabels(); syncInputPrompts();
+      };
+    }
+    grid.appendChild(btn);
+  }
+  jobSelectFocusIdx = 0;
+  document.getElementById('job-select-modal')?.classList.add('open');
+  setTimeout(updateJobCardFocus, 40);
+}
+function closeJobSelectModal() {
+  jobSelectOpen = false;
+  document.getElementById('job-select-modal')?.classList.remove('open');
+}
+function runDawnSequence() {
+  if (!isTownArea(combat?.areaId)) return;
+  // Smooth dramatic dawn transition: night -> sunset (warm dawn glow) -> morning!
+  light('sunset');
+  setTimeout(() => { if (isTownArea(combat?.areaId)) light('morning'); }, 3600);
+}
+document.getElementById('p1-intro-start').onclick = () => runOpeningPan(false);
+document.getElementById('p1-intro-skip').onclick = () => runOpeningPan(true);
+document.getElementById('ledger-confirm-btn').onclick = () => {
   if (!combat) return;
   combat.setPlayerName(document.getElementById('p1-name-input').value, false);
-  syncIntroModal(); syncMenuLabels();
+  closeLedgerModal(); syncMenuLabels();
 };
-document.getElementById('p1-intro-skip').onclick = () => {
-  if (!combat) return;
-  combat.setPlayerName(document.getElementById('p1-name-input').value || '旅人', true);
-  syncIntroModal(); syncMenuLabels();
+document.getElementById('ledger-cancel-btn').onclick = () => closeLedgerModal();
+document.getElementById('job-skip-btn').onclick = () => {
+  combat?.chooseGuildJob('traveler');
+  closeJobSelectModal(); syncMenuLabels(); syncInputPrompts();
 };
 document.getElementById('p1-name-input').addEventListener('keydown', (e) => {
   if (e.code === 'Enter') {
     e.preventDefault();
-    document.getElementById('p1-intro-start').click();
+    document.getElementById('ledger-confirm-btn').click();
   }
 });
 function syncPauseUI() {
@@ -1349,9 +1557,12 @@ function getNearestInteractTarget() {
   if (pw && Math.hypot(walker.p[0] - pw[0], walker.p[1] - pw[1]) < 2.2) return { kind: 'portalWest', pos: pw };
   return null;
 }
+function isTitleOverlayOpen() {
+  return Boolean(document.getElementById('p1-intro')?.classList.contains('open'));
+}
 function tryInteract() {
   if (!combat || combat.paused || switchingArea) return;
-  if (combat.p1 && !combat.p1.named) return;
+  if (isTitleOverlayOpen() || ledgerOpen || jobSelectOpen) return;
   const t = getNearestInteractTarget();
   if (!t) return;
   if (t.kind === 'chest') { combat.openChest(t.chest.id); syncMenuLabels(); return; }
@@ -1694,7 +1905,7 @@ function syncWorldMapFocusStyles() {
 }
 function openWorldMap() {
   if (!combat || switchingArea || combat.paused) return;
-  if (combat.p1 && !combat.p1.named) return;
+  if (isTitleOverlayOpen() || ledgerOpen || jobSelectOpen) return;
   closeDialog();
   menuPanel.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false');
   p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', 'false');
@@ -2029,6 +2240,7 @@ document.getElementById('btn-reset').onclick = async () => {
   p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', 'false');
   await switchArea('litna_town', 'west', { keepState: true });
   combat.clearSave();
+  titleDismissed = false;
   if (combat.senaRef) combat.senaRef.p = [...combat.senaRef.homeP];
   window.__PIXEL_RPG_P1__ = combat.p1;
   [S.x, S.y] = walker.px(walker.p);
@@ -2041,14 +2253,20 @@ async function boot() {
   const initialArea = Q.get('area') && AREAS[Q.get('area')] ? Q.get('area') : peekSavedAreaId();
   const entry = await loadAreaAssets(initialArea);
   scene = entry.scene; walker = entry.walker;
+  const hasAnySave = Boolean(localStorage.getItem(SAVE_KEY) || localStorage.getItem(BACKUP_KEY));
   S.mood = Q.get('mood') && scene.meta.moods.includes(Q.get('mood'))
     ? Q.get('mood')
-    : (scene.meta.moods.includes(AREAS[initialArea].mood) ? AREAS[initialArea].mood : scene.meta.moods[0]);
+    : (!hasAnySave && initialArea === 'litna_town' && scene.meta.moods.includes('night')
+      ? 'night'
+      : (scene.meta.moods.includes(AREAS[initialArea].mood) ? AREAS[initialArea].mood : scene.meta.moods[0]));
   await scene.light(S.mood);
   canvas = new OffscreenCanvas(scene.w, scene.h); g = canvas.getContext('2d');
   second = new OffscreenCanvas(scene.w, scene.h).getContext('2d');
   combat = new PixelCombat(walker, (mood, instant) => light(mood, instant));
   combat.onDialogOpen = openDialog;
+  combat.onDawnShift = runDawnSequence;
+  combat.onLedgerOpen = openLedgerModal;
+  combat.onJobSelectOpen = openJobSelectModal;
   combat.onDefeatToTown = () => { switchArea('litna_town', 'west', { keepState: true }).then(() => { combat.areaId = 'litna_town'; const sp = AREAS.litna_town.spawn; const c = walker.ground.cell(sp, 0.9); if (c >= 0) walker.p = walker.ground.pos(c); [S.x, S.y] = walker.px(walker.p); combat.spawnAreaEnemies(); syncMenuLabels(); combat.saveNow(); }); };
   await Promise.all([combat.loadSprites(), loadAvatarRoster()]);
   const savedAvIdx = combat.avatarId ? JOBS.findIndex(j => j.id === combat.avatarId) : -1;
@@ -2189,10 +2407,26 @@ function pollPad() {
   padPrev.up = dUp; padPrev.down = dDown; padPrev.left = dLeft; padPrev.right = dRight;
   padPrev.a = btnA; padPrev.b = btnB; padPrev.start = start; padPrev.select = sel;
 
-  const introOpen = Boolean(combat?.p1 && !combat.p1.named && isTownArea(combat.areaId));
+  const introOpen = isTitleOverlayOpen();
   if (introOpen) {
     if (aEdge) document.getElementById('p1-intro-start')?.click();
     else if (bEdge) document.getElementById('p1-intro-skip')?.click();
+    padPrev.x = btnX; padPrev.y = btnY; padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
+    return [0, 0];
+  }
+  if (ledgerOpen) {
+    if (bEdge) closeLedgerModal();
+    padPrev.x = btnX; padPrev.y = btnY; padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
+    return [0, 0];
+  }
+  if (jobSelectOpen) {
+    if (upEdge || leftEdge) moveJobSelectFocus(-1);
+    else if (downEdge || rightEdge) moveJobSelectFocus(1);
+    else if (bEdge) closeJobSelectModal();
+    else if (aEdge) {
+      const f = document.querySelectorAll('#job-grid .job-card:not(:disabled)')[jobSelectFocusIdx];
+      f?.click();
+    }
     padPrev.x = btnX; padPrev.y = btnY; padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
     return [0, 0];
   }
@@ -2599,7 +2833,7 @@ function tick(now) {
   const dt = Math.min(0.05, rawDt / 1000);
   if (scene && combat && dt > 0) {
     const [px, py] = pollPad();
-    const uiBlocking = worldMapOpen || activeDialogOpen || p2Panel.classList.contains('open') || Boolean(combat.p1 && !combat.p1.named && isTownArea(combat.areaId));
+    const uiBlocking = worldMapOpen || activeDialogOpen || p2Panel.classList.contains('open') || isTitleOverlayOpen() || ledgerOpen || jobSelectOpen;
     if (!combat.paused && !uiBlocking) {
       S.T += dt;
       if (portalCooldown > 0) portalCooldown = Math.max(0, portalCooldown - dt);
@@ -2638,7 +2872,7 @@ view.addEventListener('wheel', (e) => { e.preventDefault(); S.zoom = Math.min(3,
 view.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch') setInputMode('touch'); else setInputMode('keyboard');
   if (!walker || !combat || combat.paused) return;
-  if (combat.p1 && !combat.p1.named) return;
+  if (isTitleOverlayOpen() || ledgerOpen || jobSelectOpen) return;
   if (activeDialogOpen || p2Panel.classList.contains('open') || worldMapOpen) return;
   const p = view.at(e.clientX, e.clientY);
   for (const ch of combat.area.chests || []) {
@@ -2709,9 +2943,20 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); travelWorldMap(worldMapFocusId); return; }
     return;
   }
+  if (jobSelectOpen) {
+    if (e.code === 'Escape') { closeJobSelectModal(); return; }
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); moveJobSelectFocus(-1); return; }
+    if (e.code === 'ArrowRight' || e.code === 'KeyD' || e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); moveJobSelectFocus(1); return; }
+    if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); document.querySelectorAll('#job-grid .job-card:not(:disabled)')[jobSelectFocusIdx]?.click(); return; }
+    return;
+  }
+  if (ledgerOpen) {
+    if (e.code === 'Escape') closeLedgerModal();
+    return;
+  }
   if (e.code === 'Escape' && p2Panel.classList.contains('open')) { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); return; }
-  if (e.code === 'KeyM' && combat && !combat.paused && !activeDialogOpen && (!combat.p1 || combat.p1.named)) { openWorldMap(); return; }
-  if (e.code === 'KeyK' && combat && !combat.paused && !activeDialogOpen && (!combat.p1 || combat.p1.named)) { buildBtn.click(); return; }
+  if (e.code === 'KeyM' && combat && !combat.paused && !activeDialogOpen && !isTitleOverlayOpen()) { openWorldMap(); return; }
+  if (e.code === 'KeyK' && combat && !combat.paused && !activeDialogOpen && !isTitleOverlayOpen()) { buildBtn.click(); return; }
   if (e.code === 'Escape' && activeDialogOpen) { closeDialog(); return; }
   if (activeDialogOpen) {
     if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); moveDialogFocus(-1); return; }
@@ -2719,7 +2964,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') { e.preventDefault(); advanceDialog(); return; }
     return;
   }
-  if (p2Panel.classList.contains('open') || (combat?.p1 && !combat.p1.named && isTownArea(combat.areaId))) return;
+  if (p2Panel.classList.contains('open') || isTitleOverlayOpen() || ledgerOpen || jobSelectOpen) return;
   if (e.code === 'KeyP' || e.code === 'Escape') { triggerPause(!combat?.paused, '手動一時停止'); return; }
   if (!combat || combat.paused) return;
   keys.add(e.code);

@@ -12,22 +12,24 @@ export const P1_PROPS = [
 ];
 
 export const P1_PIER_BELL_POS = [3.6, -12.2, -0.9];
-export const P1_PIER_GUEST_POS = [-7.8, -2.0, 0.0];
+export const P1_PIER_GUEST_POS = [2.4, -11.4, -0.9];
 
 export const P1_SLIME_TARGET_KILLS = 2;
 
 export function createDefaultP1() {
   return {
-    p1Rev: 1,
+    p1Rev: 2,
     named: false,
     playerName: "旅人",
     introSkipped: false,
+    arrivalStep: "pier", // "pier" | "inn_door" | "named" | "lit"
+    pierBellHeard: false,
     wickClueSeen: false,
     wickUsed: null, // "split" | "spare" | "loan"
     innLit: false,
     skills: [], // ["灯し火"]
     rank: "UNREG", // "UNREG" | "F" | "E"
-    jobLabel: "剣士",
+    jobLabel: "旅人",
     giftLabel: "目利き",
     ringCopper: 0,
     reclaimedCopper: 0, // Non-resellable rescue copper (max 1)
@@ -62,6 +64,9 @@ export function normalizeP1(raw) {
   return {
     ...d,
     ...raw,
+    arrivalStep: raw.arrivalStep || (raw.innLit ? "lit" : (raw.named ? "named" : "pier")),
+    pierBellHeard: Boolean(raw.pierBellHeard || raw.innLit),
+    jobLabel: raw.jobLabel || (raw.p1Rev >= 2 ? "旅人" : "剣士"),
     skills: Array.isArray(raw.skills) ? [...raw.skills] : [],
     firstCopperWitnesses: Array.isArray(raw.firstCopperWitnesses) ? [...raw.firstCopperWitnesses] : [],
     settledIds,
@@ -176,13 +181,27 @@ export function buildNpcDialog(npcId, p1, combat) {
 
   if (npcId === "towa") {
     if (!p1.innLit) {
+      if (!p1.named) {
+        return {
+          speaker: "トワ（宿主）",
+          lines: [
+            "ずぶ濡れだね。ほら、これ巻いときな。……あんたを捜しに出て、火を濡らしちまった。",
+            "宿帳、ここに名前を書きな。保証人の欄は私が書いとくよ。所持金 0G、仕事なし……ま、まずは温かい椀からだね。",
+          ],
+          line: "ずぶ濡れだね。ほら、これ巻いときな。宿帳、ここに名前。下は私が書くよ。",
+          choices: [
+            { id: "open_ledger", label: "宿帳に名前を書く", preview: "身元保証: トワ / 所持金: 0G / 仕事: なし" },
+            { id: "close", label: "少し息を整える" },
+          ],
+        };
+      }
       return {
         speaker: "トワ（宿主）",
         lines: [
-          "あっ、やっと目が覚めたんだね。よかった……対岸の灯りが消えてから、宿までずっと真っ暗で困ってたんだ。",
-          "厨房の入口に濡れた灯芯があるし、軒下に予備もあるかも。……そういえば名前、まだ聞いてなかったね。",
+          "あんたを捜しに出て、厨房の灯芯まで濡らしちまった。",
+          "鍋は煮えてるんだけどね、暗くて椀がどこだか。入口の灯芯か、軒下の予備、見てきてくれるかい？",
         ],
-        line: "厨房が真っ暗で困ってるんだ。入口のそばに濡れた灯芯がある。軒下に予備もあるかも。……名前、まだ聞いてなかったね。",
+        line: "鍋は煮えてるんだけどね、椀がどこだか。入口の灯芯か、軒下の予備を見てきてくれるかい？",
         choices: [
           { id: "open_wick", label: "濡れた灯芯を調べる（手帳鑑定）" },
           { id: "use_spare", label: "軒下の予備を使う" },
@@ -236,20 +255,42 @@ export function buildNpcDialog(npcId, p1, combat) {
 
   if (npcId === "isa") {
     if (p1.rank === "UNREG") {
+      if (!p1.named) {
+        return {
+          speaker: "イサ（ギルド書記）",
+          lines: [
+            "保証人の欄が空いています。",
+            "先に宿でトワさんに宿帳を書いてもらってください。",
+          ],
+          line: "保証人の欄が空いています。宿でトワさんに。",
+          choices: [{ id: "close", label: "宿へ戻る" }],
+        };
+      }
+      if (!p1.innLit) {
+        return {
+          speaker: "イサ（ギルド書記）",
+          lines: [
+            "保証は確認しました。ただ、トワさんからの紹介状がまだ届いていません。",
+            "宿の窓が灯ってから、もう一度どうぞ。……急ぎであれば貸与灯芯でも構いません。",
+          ],
+          line: "保証は確認しました。紹介状はまだ届いていません。宿の窓が灯ってからどうぞ。",
+          choices: [
+            { id: "open_job_select", label: "貸与灯芯で登録を進める（職業を選ぶ）", preview: "宿を点灯し、Fランク登録と職業選択を行います" },
+            { id: "close", label: "宿へ戻って灯りをつける" },
+          ],
+        };
+      }
       const preNote = p1.postFJobs.length > 0 ? `（登録前の実績${p1.postFJobs.length}件も算入されます）` : "";
-      const loanNote = !p1.innLit
-        ? "（未鑑定のため貸与灯芯で鑑定体験を行います）"
-        : "（剣士・目利きとして登録を承ります）";
       return {
         speaker: "イサ（ギルド書記）",
         lines: [
-          `身元照会、完了。${name}様ですね。トワの保証と宿帳の記録を確認しました。`,
-          `基本職は剣士、固有能力は目利きとしてギルド登録（Fランク）を行います。${loanNote}${preNote}`,
+          `保証人、トワさん。${name}様、登録はＦ。`,
+          `職業欄ですか。今すぐ書いてもいいし、町で技を試してからでも、空けておけます。${preNote}`,
         ],
-        line: `身元照会、完了。${name}様。トワの保証を確認しました。基本職は剣士、固有能力は目利きとしてギルド登録（Fランク）を行います。${loanNote}${preNote}`,
+        line: `保証人、トワさん。${name}様、登録はＦ。職業欄ですか。今決めても、試してからでも空けておけます。${preNote}`,
         choices: [
-          { id: "register_f", label: "Fランク登録を確定（貸与武具・作業台解放）" },
-          { id: "close", label: "後で登録する" },
+          { id: "open_job_select", label: "Fランク登録・職業欄を書く（選ぶ／空けておく）", preview: "剣士・術師・狩人から選択、または旅人のまま保留できます" },
+          { id: "close", label: "あとで登録する" },
         ],
       };
     }
@@ -303,6 +344,7 @@ export function buildNpcDialog(npcId, p1, combat) {
         choices: [
           { id: "open_gear_shop", label: "武器・防具を買う（剣／弓／外套／靴）", preview: `所持金: ${combat.gold}G / 購入して即装備` },
           { id: "garo_pot_repair", label: "鍋の修理を手伝う（鳴り銅をもらう）", preview: "費用なし・戦わずに鳴り銅を1片受け取れます" },
+          ...(p1.innLit && combat?.p2 && !combat.p2.unlockedJobs?.includes("mage") ? [{ id: "try_job_mage", label: "「火球」を試してみる（術師体験）", preview: "1技だけ仮貸与して試射できます（後で就任／保留を選択）" }] : []),
           ...(canReflector ? [{ id: "craft_reflector", label: "避難路用の反射板を作る（坑道の案内）", preview: "戦わずに坑道のお仕事を解決し、称号「坑道の案内人」を得ます" }] : []),
           { id: "close", label: "今はやめとく" },
         ],
@@ -343,6 +385,13 @@ export function buildNpcDialog(npcId, p1, combat) {
         id: "craft_reflector",
         label: "避難路用の反射板を作る（坑道の案内）",
         preview: "戦わずに坑道のお仕事を解決し、称号「坑道の案内人」を得ます",
+      });
+    }
+    if (p1.innLit && combat?.p2 && !combat.p2.unlockedJobs?.includes("mage")) {
+      choices.push({
+        id: "try_job_mage",
+        label: "「火球」を試してみる（術師体験）",
+        preview: "1技だけ仮貸与して試射できます（後で就任／保留を選択）",
       });
     }
     choices.push({ id: "open_gear_shop", label: "武器・防具を買う（剣／弓／外套／靴）", preview: `所持金: ${combat.gold}G / 購入して即装備` });
@@ -434,6 +483,13 @@ export function buildNpcDialog(npcId, p1, combat) {
 
   if (npcId === "oru") {
     const choices = [];
+    if (!p1.pierBellHeard && !p1.pierLit) {
+      choices.push({
+        id: "oru_bell_clue",
+        label: "折れた船鐘を調べる（山からの音に耳を澄ます）",
+        preview: "洪水の夜から鳴らなくなった鐘と、遠くの合図を確かめます",
+      });
+    }
     if (!p1.pierLit && p1.ringCopper >= 1) {
       choices.push({
         id: "give_pier_ring",
@@ -448,7 +504,14 @@ export function buildNpcDialog(npcId, p1, combat) {
         preview: "渡し場に灯りと船便が戻り、第1章の節目を迎えます",
       });
     }
-    if (!p1.pierLit && !hasAnyCopper) {
+    if (p1.innLit && combat?.p2 && !combat.p2.unlockedJobs?.includes("hunter")) {
+      choices.push({
+        id: "try_job_hunter",
+        label: "貸与弓で「狙い射ち」を試す（狩人体験）",
+        preview: "1技だけ仮貸与して試射できます（後で就任／保留を選択）",
+      });
+    }
+    if (!p1.pierLit && !hasAnyCopper && p1.pierBellHeard) {
       choices.push({
         id: "oru_hint",
         label: "銅の入手先を聞く",
@@ -459,17 +522,25 @@ export function buildNpcDialog(npcId, p1, combat) {
     }
     choices.push({ id: "close", label: "波音だけ聞く" });
     const line = p1.pierLit
-      ? "鳴ったよ……！ 対岸でも聞こえたかな？ 最初のお客さんが着いたね。次は霧の薄い朝に、向こう岸へ案内するよ。"
-      : (hasAnyCopper
-        ? "その音、きれいな銅だね。……でも先に売るのも鈴にするのも、きみの自由だよ。船鐘に使うと決めたら渡してね。"
-        : "風が鳴らないね。船鐘に鳴り銅か、ガロの再生銅が一片あれば試し鳴らしできるよ。……急がなくていいからね。");
+      ? "……聞こえた。今度は、向こうも。最初のお客さんが着いたね。次は霧の薄い朝に、向こう岸へ案内するよ。"
+      : (!p1.pierBellHeard
+        ? "息、してるな。……おい、こっちだ。舌が折れた鐘だぞ。……今の二つ、どこで鳴った？"
+        : (!p1.innLit
+          ? "まずは宿へ行きな。トワが暗い厨房で待ってる。窓が一つ灯れば、帰る岸が分かる。"
+          : (hasAnyCopper
+            ? "その音、きれいな銅だね。……でも先に売るのも鈴にするのも、きみの自由だよ。船鐘に使うと決めたら渡してね。"
+            : "風の鳴らない夜が続くな。鳴り銅か、ガロの再生銅が一片あれば舌が打てる。……急がなくていい。")));
     return {
       speaker: "オル（渡し守）",
       lines: p1.pierLit
-        ? ["鳴ったよ……！ 対岸でも聞こえたかな？ 最初のお客さんが着いたね。", "次は霧の薄い朝に、向こう岸へ案内するよ。……本当に、ありがとう。"]
-        : (hasAnyCopper
-          ? ["あっ……その音、きれいな銅だね。風よりずっと澄んでる。", "でも先に売るのも鈴にするのも、きみの自由だよ。船鐘に使うと決めたら渡してね。"]
-          : ["今日も風が鳴らないね。川面ばっかり静かだよ……。", "船鐘に鳴り銅か、ガロの再生銅が一片あれば試し鳴らしできるよ。急がなくていいからね。"]),
+        ? ["……聞こえた。今度は、向こうも。最初のお客さんが着いたね。", "次は霧の薄い朝に、向こう岸へ案内するよ。……本当に、ありがとう。"]
+        : (!p1.pierBellHeard
+          ? ["息、してるな。……おい、こっちだ。流木に舟をぶつけて、鐘の舌が折れた。", "……待て。山の方から、二つ鳴ったか？ 宿の窓も消えたままだ。"]
+          : (!p1.innLit
+            ? ["まずは宿のトワのところへ行きな。あんたを捜しに出て、火を濡らしちまった。", "窓が一つ灯れば……これなら、帰る岸は分かる。"]
+            : (hasAnyCopper
+              ? ["あっ……その音、きれいな銅だね。風よりずっと澄んでる。", "先に売るのも鈴にするのも、きみの自由だ。船鐘に使うと決めたら渡してな。"]
+              : ["今日も風が鳴らないね。川面ばっかり静かだ……。", "鳴り銅か、ガロの再生銅が一片あれば舌が打てるよ。急がなくていいからね。"]))),
       line,
       choices,
     };
@@ -487,6 +558,13 @@ export function buildNpcDialog(npcId, p1, combat) {
       choices.push({
         id: p1.senaFollowing ? "sena_dismiss" : "sena_follow",
         label: p1.senaFollowing ? "セナの同行を解く" : "セナを呼ぶ（集団狩りの誘い）",
+      });
+    }
+    if (p1.innLit && combat?.p2 && !combat.p2.unlockedJobs?.includes("swordsman")) {
+      choices.push({
+        id: "try_job_swordsman",
+        label: "「回転斬り」を試してみる（剣士体験）",
+        preview: "1技だけ仮貸与して試せます（後で就任／保留を選択）",
       });
     }
     choices.push({ id: "close", label: "今は一人でいい" });

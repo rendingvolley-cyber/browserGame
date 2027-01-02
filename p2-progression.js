@@ -147,11 +147,54 @@ export const ITEMS_P2 = [
 
 export const ITEM_BY_ID = Object.fromEntries(ITEMS_P2.map(i => [i.id, i]));
 
+// Brand-new player starts as unadorned 「旅人」 (job: null, empty skills/jobs).
+// Players discover skills via NPC trials (Sena/Garo/Oru) OR pick a starter job at Isa's Guild registration!
+export function createNewP2() {
+  return {
+    p2Rev: 2,
+    job: null,
+    unlockedJobs: [],
+    triedJobs: [],
+    jobAchievements: { swordsman: 0, mage: 0, hunter: 0, spellblade: 0 },
+    learnedSkills: [],
+    equippedSkills: [], // 4 active slots!
+    skillMastery: {},
+    skillBranches: { spin: null, fireball: null },
+    unlockedPassives: [],
+    equippedPassives: [],
+    unlockedGifts: ["appraisal"],
+    activeGift: "appraisal",
+    ownedItems: ["sword_common", "bow_common", "coat_common", "boots_common", "ring_common"],
+    loadouts: [
+      { sword: "sword_common", bow: "bow_common", coat: "coat_common", boots: "boots_common", ring: "ring_common" },
+      { sword: "sword_common", bow: "bow_common", coat: "coat_common", boots: "boots_common", ring: "ring_common" },
+    ],
+    activeLoadout: 0,
+    spellbladeTrialDone: false,
+    visitedForest: false,
+    encounterWins: 0,
+    recentKills: [],
+    dodgedTelegraph: false,
+    imbueElem: null,
+    imbueT: 0,
+    shieldHp: 0,
+    shieldT: 0,
+    parryT: 0,
+    poiseT: 0,
+    hasteT: 0,
+    dodgeStrikeT: 0,
+    movedSinceShot: false,
+    firstShotReady: true,
+    skillCooldowns: {},
+  };
+}
+
 export function createDefaultP2() {
   return {
     p2Rev: 1,
     job: "swordsman",
     unlockedJobs: ["swordsman", "mage", "hunter"],
+    triedJobs: ["swordsman", "mage", "hunter"],
     jobAchievements: { swordsman: 0, mage: 0, hunter: 0, spellblade: 0 },
     learnedSkills: ["spin", "thrust", "fireball", "frost_ring", "snipe", "snare_trap"],
     equippedSkills: ["spin", "thrust", "fireball", "snipe"], // 4 active slots!
@@ -187,7 +230,8 @@ export function createDefaultP2() {
 }
 
 export function normalizeP2(raw) {
-  const d = createDefaultP2();
+  const isV2 = Boolean(raw && typeof raw === "object" && Number(raw.p2Rev) >= 2);
+  const d = isV2 ? createNewP2() : createDefaultP2();
   if (!raw || typeof raw !== "object") return d;
   const loadouts = Array.isArray(raw.loadouts) && raw.loadouts.length === 2
     ? raw.loadouts.map((l, i) => ({ ...d.loadouts[i], ...(l || {}) }))
@@ -195,7 +239,11 @@ export function normalizeP2(raw) {
   return {
     ...d,
     ...raw,
-    unlockedJobs: Array.isArray(raw.unlockedJobs) ? [...new Set([...d.unlockedJobs, ...raw.unlockedJobs])] : d.unlockedJobs,
+    job: isV2 ? (raw.job && JOBS_P2[raw.job] ? raw.job : null) : (raw.job && JOBS_P2[raw.job] ? raw.job : d.job),
+    unlockedJobs: isV2
+      ? (Array.isArray(raw.unlockedJobs) ? [...new Set(raw.unlockedJobs)] : [])
+      : (Array.isArray(raw.unlockedJobs) ? [...new Set([...d.unlockedJobs, ...raw.unlockedJobs])] : d.unlockedJobs),
+    triedJobs: Array.isArray(raw.triedJobs) ? [...new Set(raw.triedJobs)] : [...d.triedJobs],
     jobAchievements: { ...d.jobAchievements, ...(raw.jobAchievements || {}) },
     learnedSkills: Array.isArray(raw.learnedSkills) ? [...new Set(raw.learnedSkills)] : d.learnedSkills,
     equippedSkills: Array.isArray(raw.equippedSkills) ? raw.equippedSkills.slice(0, 4) : d.equippedSkills,
@@ -278,8 +326,26 @@ export function syncP2History(p2, p1) {
   }
 }
 
+export function grantStarterJob(p2, jobId, combat) {
+  const def = JOBS_P2[jobId];
+  if (!def || !def.starter) return false;
+  if (!p2.unlockedJobs.includes(jobId)) p2.unlockedJobs.push(jobId);
+  if (!p2.triedJobs) p2.triedJobs = [];
+  if (!p2.triedJobs.includes(jobId)) p2.triedJobs.push(jobId);
+  p2.job = jobId;
+  for (const sid of def.skills.slice(0, 2)) {
+    if (!p2.learnedSkills.includes(sid)) p2.learnedSkills.push(sid);
+    if (p2.equippedSkills.length < 4 && !p2.equippedSkills.includes(sid)) {
+      p2.equippedSkills.push(sid);
+    }
+  }
+  if (combat?.p1) combat.p1.jobLabel = def.name;
+  return true;
+}
+
 export function grantJobAchievement(p2, combat) {
   const jobId = p2.job;
+  if (!jobId || !JOBS_P2[jobId]) return null;
   p2.jobAchievements[jobId] = (p2.jobAchievements[jobId] || 0) + 1;
   const def = JOBS_P2[jobId];
   const thirdSkill = def?.skills?.[2];
