@@ -160,6 +160,35 @@
     box-shadow: 0 2px 0 var(--ui-shadow);
   }
   .pause-card button.sec { background: var(--ui-paper-light); color: var(--ui-ink); }
+  /* Cinematic Interactive Prologue Curtain (3-beat typewriter opening + skip!) */
+  .prologue-curtain {
+    position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 42%, #1a2844 0%, #0d1424 68%, #070b14 100%);
+    color: #fff6e0; padding: 28px; opacity: 0; transition: opacity 0.65s ease;
+  }
+  .prologue-curtain.open { display: flex; opacity: 1; }
+  .prologue-curtain.fading { display: flex; opacity: 0; pointer-events: none; }
+  .prologue-inner { max-width: min(600px, 90vw); text-align: center; }
+  .prologue-kicker { font-size: 11px; font-weight: 800; letter-spacing: 0.28em; color: #c9ab70; margin-bottom: 22px; opacity: 0.85; }
+  .prologue-line {
+    font-size: clamp(18px, 2.8vw, 24px); font-weight: 700; line-height: 1.9; letter-spacing: 0.04em;
+    min-height: 3.8em; color: #fff4da; text-shadow: 0 2px 14px rgba(0,0,0,0.65);
+  }
+  .prologue-dots { display: flex; gap: 8px; justify-content: center; margin: 18px 0 22px; }
+  .prologue-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,244,218,0.24); transition: background 0.2s ease, transform 0.2s ease; }
+  .prologue-dots i.on { background: #f2c45a; transform: scale(1.2); }
+  .prologue-next {
+    background: rgba(255, 244, 218, 0.10); border: 1.5px solid rgba(242, 196, 90, 0.62);
+    color: #fff4da; border-radius: 999px; padding: 8px 24px; font: inherit; font-size: 13px; font-weight: 800;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+  }
+  .prologue-next:hover { background: rgba(242, 196, 90, 0.20); }
+  .prologue-skip {
+    position: fixed; top: 18px; right: 20px; background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,244,218,0.34); color: #ded6c4; border-radius: 999px;
+    padding: 6px 15px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .prologue-skip:hover { background: rgba(255,255,255,0.18); color: #fff; }
   /* Hide gameplay chrome & ambient overlays on the live Night Title Screen for a cinematic RPG opening! */
   body.title-screen-open .hud-tl,
   body.title-screen-open .obj-chip,
@@ -731,7 +760,7 @@
   <div class="p1-log" id="p1-log"></div>
   <details class="dev-details">
     <summary>開発・保存データ ▸</summary>
-    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v24</strong></div>
+    <div class="menu-row"><span>ビルド</span><strong id="build-tag">ch1 · v25</strong></div>
     <div class="menu-row"><span>データ</span>
       <div>
         <button id="btn-export">JSON</button>
@@ -762,6 +791,15 @@
   </div>
 </div>
 <div class="opening-mono" id="opening-mono"></div>
+<div class="prologue-curtain" id="prologue-curtain" role="dialog" aria-modal="true" aria-label="プロローグ">
+  <button type="button" class="prologue-skip" id="prologue-skip-btn">スキップ</button>
+  <div class="prologue-inner">
+    <div class="prologue-kicker">PROLOGUE · 渡し場に灯る朝</div>
+    <p class="prologue-line" id="prologue-line"></p>
+    <div class="prologue-dots" id="prologue-dots"><i></i><i></i><i></i></div>
+    <button type="button" class="prologue-next" id="prologue-next-btn">次へ <kbd style="background:rgba(0,0,0,0.35);border-color:rgba(242,196,90,0.5);color:#ffe494">Enter</kbd></button>
+  </div>
+</div>
 <div class="modal-backdrop" id="p1-ledger-modal" role="dialog" aria-modal="true" aria-labelledby="ledger-title">
   <div class="ledger-card">
     <h2 id="ledger-title">旅人の宿　宿帳</h2>
@@ -1420,24 +1458,114 @@ function openDialog(ownerId, dlg) {
 }
 let titleDismissed = false;
 let openingPanActive = false;
+let prologueActive = false;
+let prologueIdx = 0;
+let prologueTimer = null;
+let prologueTypingDone = false;
 let ledgerOpen = false;
 let jobSelectOpen = false;
 let jobSelectFocusIdx = 0;
 
+const PROLOGUE_BEATS = [
+  '雨が叩く停電の夜、うちの窓が一つずつ消えた。',
+  '見上げた川向こうの闇に——\n同じ並びで、知らない灯が浮かんだ。',
+  '……気づけば、冷たい波音と木板の上だった。',
+];
+function renderPrologueBeat() {
+  if (prologueTimer) { clearTimeout(prologueTimer); prologueTimer = null; }
+  const lineEl = document.getElementById('prologue-line');
+  const nextBtn = document.getElementById('prologue-next-btn');
+  const dots = document.querySelectorAll('#prologue-dots i');
+  dots.forEach((d, i) => d.classList.toggle('on', i === prologueIdx));
+  if (nextBtn) {
+    const im = window.__PIXEL_RPG_INPUT_MODE__ || 'keyboard';
+    nextBtn.innerHTML = `${prologueIdx < PROLOGUE_BEATS.length - 1 ? '次へ' : '目を覚ます'} <kbd style="background:rgba(0,0,0,0.35);border-color:rgba(242,196,90,0.5);color:#ffe494">${im === 'gamepad' ? 'A' : 'Enter'}</kbd>`;
+  }
+  const full = PROLOGUE_BEATS[prologueIdx] || '';
+  const chars = Array.from(full);
+  let idx = 0;
+  prologueTypingDone = false;
+  if (lineEl) lineEl.textContent = '';
+  const step = () => {
+    if (!prologueActive) return;
+    idx += 1;
+    if (lineEl) lineEl.innerHTML = chars.slice(0, idx).join('').replace(/\n/g, '<br />');
+    if (idx >= chars.length) { prologueTypingDone = true; prologueTimer = null; return; }
+    const ch = chars[idx - 1];
+    prologueTimer = setTimeout(step, ch === '、' ? 110 : (ch === '。' ? 180 : 34));
+  };
+  prologueTimer = setTimeout(step, 160);
+}
+function advancePrologue() {
+  if (!prologueActive) return;
+  const full = PROLOGUE_BEATS[prologueIdx] || '';
+  if (!prologueTypingDone) {
+    if (prologueTimer) { clearTimeout(prologueTimer); prologueTimer = null; }
+    const lineEl = document.getElementById('prologue-line');
+    if (lineEl) lineEl.innerHTML = full.replace(/\n/g, '<br />');
+    prologueTypingDone = true;
+    return;
+  }
+  if (prologueIdx < PROLOGUE_BEATS.length - 1) {
+    prologueIdx += 1;
+    renderPrologueBeat();
+    return;
+  }
+  finishPrologueToPier();
+}
+function finishPrologueToPier() {
+  if (prologueTimer) { clearTimeout(prologueTimer); prologueTimer = null; }
+  prologueActive = false;
+  const el = document.getElementById('prologue-curtain');
+  if (el) {
+    el.classList.remove('open');
+    el.classList.add('fading');
+    setTimeout(() => { el.classList.remove('fading'); }, 700);
+  }
+  document.body.classList.remove('title-screen-open');
+  // Camera pan from dark inn window down to Oru & hero on the wooden pier!
+  if (walker) {
+    const [ix, iy] = walker.px([-7.0, -2.0, 0.0]);
+    S.x = ix; S.y = iy;
+  }
+  openingPanActive = true;
+  // Trigger distant 2-knock mountain echo cue + auto-open Oru first-contact scene!
+  setTimeout(() => {
+    try { combat?.sfx?.play('echo'); } catch {}
+    setTimeout(() => { try { combat?.sfx?.play('echo'); } catch {} }, 420);
+  }, 550);
+  setTimeout(() => {
+    openingPanActive = false;
+    if (!combat?.p1 || combat.p1.pierBellHeard || activeDialogOpen) return;
+    openDialog('oru', {
+      speaker: 'オル（渡し守）',
+      lines: [
+        '……っ、息してるな！ よかった、冷たくなってたから焦ったぞ。',
+        '洪水の晩から、流木で舟の鐘の舌が折れた。……ほら、耳を澄ませてみろ。山の方から「コン、コン」って二つ鳴ったか？',
+        '宿のトワもあんたを捜して、厨房の火を濡らしちまった。まずは階段を上がって、トワに顔を見せてきてくれ。',
+      ],
+      choices: [
+        { id: 'oru_bell_clue', label: 'うなずいて、宿のトワに会いに行く', preview: '船鐘と「二打」の手掛かりを手帳に記録します' },
+        { id: 'close', label: '少し辺りを見てから行く' },
+      ],
+    });
+  }, 1150);
+}
 function syncIntroModal() {
   const isFresh = Boolean(combat?.p1 && !combat.p1.innLit && !combat.p1.named && combat.p1.arrivalStep === 'pier' && isTownArea(combat.areaId));
   const show = isFresh && !titleDismissed;
   document.getElementById('p1-intro').classList.toggle('open', show);
-  document.body.classList.toggle('title-screen-open', show);
+  document.body.classList.toggle('title-screen-open', show || prologueActive);
 }
 function runOpeningPan(skip = false) {
   titleDismissed = true;
-  syncIntroModal();
-  const mono = document.getElementById('opening-mono');
+  document.getElementById('p1-intro').classList.remove('open');
   if (skip) {
+    prologueActive = false;
     openingPanActive = false;
-    if (mono) mono.classList.remove('open');
-    // Skip straight to the dark inn door with playable control!
+    document.body.classList.remove('title-screen-open');
+    document.getElementById('prologue-curtain')?.classList.remove('open', 'fading');
+    document.getElementById('opening-mono')?.classList.remove('open');
     if (combat?.p1) {
       combat.p1.arrivalStep = 'inn_door';
       combat.p1.pierBellHeard = true;
@@ -1450,19 +1578,11 @@ function runOpeningPan(skip = false) {
     syncMenuLabels();
     return;
   }
-  openingPanActive = true;
-  if (mono) {
-    mono.textContent = '「うちの窓が消えた。隣も、その隣も。」\n「……川向こうに、同じ順で灯った。」';
-    mono.classList.add('open');
-  }
-  setTimeout(() => {
-    openingPanActive = false;
-    if (mono) mono.classList.remove('open');
-    if (combat?.p1 && !combat.p1.pierBellHeard) {
-      const kTag = window.__PIXEL_RPG_INPUT_MODE__ === 'gamepad' ? '[A]' : '[E]';
-      combat.notify(`桟橋のオルに ${kTag} で話しかけよう`, 3.6);
-    }
-  }, 2800);
+  prologueActive = true;
+  prologueIdx = 0;
+  document.body.classList.add('title-screen-open');
+  document.getElementById('prologue-curtain')?.classList.add('open');
+  renderPrologueBeat();
 }
 function openLedgerModal() {
   ledgerOpen = true;
@@ -1544,6 +1664,12 @@ function runDawnSequence() {
 }
 document.getElementById('p1-intro-start').onclick = () => runOpeningPan(false);
 document.getElementById('p1-intro-skip').onclick = () => runOpeningPan(true);
+document.getElementById('prologue-next-btn').onclick = () => advancePrologue();
+document.getElementById('prologue-skip-btn').onclick = () => runOpeningPan(true);
+document.getElementById('prologue-curtain').addEventListener('click', (e) => {
+  if (e.target.closest('button')) return;
+  advancePrologue();
+});
 document.getElementById('ledger-confirm-btn').onclick = () => {
   if (!combat) return;
   combat.setPlayerName(document.getElementById('p1-name-input').value, false);
@@ -1616,7 +1742,7 @@ function isTitleOverlayOpen() {
 }
 function tryInteract() {
   if (!combat || combat.paused || switchingArea) return;
-  if (isTitleOverlayOpen() || ledgerOpen || jobSelectOpen) return;
+  if (isTitleOverlayOpen() || prologueActive || ledgerOpen || jobSelectOpen) return;
   const t = getNearestInteractTarget();
   if (!t) return;
   if (t.kind === 'chest') { combat.openChest(t.chest.id); syncMenuLabels(); return; }
@@ -1959,7 +2085,7 @@ function syncWorldMapFocusStyles() {
 }
 function openWorldMap() {
   if (!combat || switchingArea || combat.paused) return;
-  if (isTitleOverlayOpen() || ledgerOpen || jobSelectOpen) return;
+  if (isTitleOverlayOpen() || prologueActive || ledgerOpen || jobSelectOpen) return;
   closeDialog();
   menuPanel.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false');
   p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', 'false');
@@ -2468,10 +2594,21 @@ function pollPad() {
     padPrev.x = btnX; padPrev.y = btnY; padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
     return [0, 0];
   }
+  if (prologueActive) {
+    if (aEdge) advancePrologue();
+    else if (bEdge) runOpeningPan(true);
+    padPrev.x = btnX; padPrev.y = btnY; padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
+    return [0, 0];
+  }
   if (ledgerOpen) {
     if (bEdge) closeLedgerModal();
     padPrev.x = btnX; padPrev.y = btnY; padPrev.lb = lb; padPrev.rb = rb; padPrev.lt = lt; padPrev.rt = rt;
     return [0, 0];
+  }
+  if (prologueActive) {
+    if (e.code === 'Escape') { runOpeningPan(true); return; }
+    if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); advancePrologue(); return; }
+    return;
   }
   if (jobSelectOpen) {
     if (upEdge || leftEdge) moveJobSelectFocus(-1);
@@ -2905,7 +3042,7 @@ function tick(now) {
   const dt = Math.min(0.05, rawDt / 1000);
   if (scene && combat && dt > 0) {
     const [px, py] = pollPad();
-    const uiBlocking = worldMapOpen || activeDialogOpen || p2Panel.classList.contains('open') || isTitleOverlayOpen() || ledgerOpen || jobSelectOpen;
+    const uiBlocking = worldMapOpen || activeDialogOpen || p2Panel.classList.contains('open') || isTitleOverlayOpen() || prologueActive || ledgerOpen || jobSelectOpen;
     if (!combat.paused && !uiBlocking) {
       S.T += dt;
       if (portalCooldown > 0) portalCooldown = Math.max(0, portalCooldown - dt);
@@ -2944,7 +3081,7 @@ view.addEventListener('wheel', (e) => { e.preventDefault(); S.zoom = Math.min(3,
 view.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch') setInputMode('touch'); else setInputMode('keyboard');
   if (!walker || !combat || combat.paused) return;
-  if (isTitleOverlayOpen() || ledgerOpen || jobSelectOpen) return;
+  if (isTitleOverlayOpen() || prologueActive || ledgerOpen || jobSelectOpen) return;
   if (activeDialogOpen || p2Panel.classList.contains('open') || worldMapOpen) return;
   const p = view.at(e.clientX, e.clientY);
   for (const ch of combat.area.chests || []) {
@@ -3013,6 +3150,11 @@ addEventListener('keydown', (e) => {
     if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); moveWorldMapFocus(-1); return; }
     if (e.code === 'ArrowRight' || e.code === 'KeyD' || e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); moveWorldMapFocus(1); return; }
     if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); travelWorldMap(worldMapFocusId); return; }
+    return;
+  }
+  if (prologueActive) {
+    if (e.code === 'Escape') { runOpeningPan(true); return; }
+    if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); advancePrologue(); return; }
     return;
   }
   if (jobSelectOpen) {
