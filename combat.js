@@ -477,7 +477,7 @@ export class PixelCombat {
     const keyTag = imode === "gamepad" ? "[A]" : (imode === "touch" ? "タップ" : "[E]");
     if (this.areaId === "old_mine") {
       const bossAlive = this.enemies.some(e => e.boss && !e.dead);
-      return bossAlive ? "旧鉱山：鐘喰いを討伐（予兆中に溜め突き！）" : "鐘喰い討伐完了！ リトナのオルへ戻ろう";
+      return bossAlive ? "旧鉱山：退避鐘の下の「鐘喰い」を退ける" : "荷捌き場の危険を取り除いた！ リトナへ戻ろう";
     }
     if (this.areaId === "riverside_meadow") {
       const alive = this.enemies.filter(e => !e.dead).length;
@@ -492,16 +492,16 @@ export class PixelCombat {
     if (p1 && (this.areaId === "litna_town" || this.areaId === "mossvale_valley")) {
       if (!p1.innLit) {
         if (p1.arrivalStep === "pier" && !p1.pierBellHeard) return `${keyTag} 桟橋のオルと話す`;
-        if (!p1.named) return `${keyTag} 宿のトワと話す（宿帳に記名）`;
+        if (!p1.named) return `${keyTag} 赤いひさしの宿でトワと話す`;
         return "宿の灯芯を調べて点灯";
       }
-      if (p1.rank === "UNREG") return `${keyTag} イサと話す（Fランク登録）`;
+      if (p1.rank === "UNREG") return `${keyTag} ギルドのイサと話す（Fランク登録）`;
       if (p1.markerCleared) {
         if (p1.pierLit) return `リトナ再訪（${p1.rank}・第1章完）`;
-        return `自由行動（${p1.rank}・鳴り銅${p1.ringCopper}／再生${p1.reclaimedCopper}）`;
+        return `自由行動（${p1.rank}・銅板${p1.ringCopper}／端材${p1.reclaimedCopper}）`;
       }
-      if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return "鳴り銅を桟橋のオルへ届け、船鐘を鳴らそう";
-      return "「鳴り銅」を探す（セナ／漂着箱／ガロの鍋）";
+      if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return "銅板を使う（オル／ガロ／ニイ）";
+      return "銅板を探す（セナ／漂着箱／ガロの大鍋）";
     }
     if (this.questStage === "intro") return "ミエルと話す";
     if (this.questStage === "carry") return "大苔を倒し水門へ";
@@ -763,20 +763,19 @@ export class PixelCombat {
   handlePierBellClue() {
     this.p1.pierBellHeard = true;
     if (this.p1.arrivalStep === "pier") this.p1.arrivalStep = "inn_door";
-    this.sfx.play("bell");
     addLog(this.p1, {
-      id: "pier_bell_stolen",
+      id: "pier_lantern_broken",
       kind: "clue",
       actorIds: ["player", "oru"],
       place: "litona_pier",
       method: "talk",
-      provenance: "オルから聞いた昨夜の襲撃",
+      provenance: "オルに助けられ、宿を教えてもらった",
       witnesses: ["oru"],
-      result: "船鐘を奪った『鐘喰い』",
-      text: "旧鉱山の魔物『鐘喰い』が町の船鐘を奪い、船が来られなくなっている。",
+      result: "まずは赤いひさしの宿へ",
+      text: "ここは異世界の宿場町リトナ。桟橋のランタンは留め具が折れている。まず宿のトワを訪ねる。",
     });
-    this.lastSummary = "船鐘を奪われたリトナ。まずは宿のトワへ";
-    this.notify("まずは赤いひさしの宿でトワと話そう", 3.6);
+    this.lastSummary = "赤いひさしの宿でトワを訪ねよう";
+    this.notify("赤いひさしの宿で、トワに話をしよう", 3.6);
     this.saveNow();
   }
 
@@ -852,8 +851,8 @@ export class PixelCombat {
       const { granted, promoted } = grantCopper(this.p1, "salvage", [], "shallow_crate", "trust", 0, this);
       if (granted) {
         this.sfx.play("quest");
-        this.lastSummary = "嵐の漂着箱から船鐘用の鳴り銅を見つけた";
-        this.notify(promoted ? "漂着箱から鳴り銅を入手！ → Eランク昇格！" : "嵐で流れた荷箱から「鳴り銅」を発見！", 3.4);
+        this.lastSummary = "ニイの焼き印がある漂着箱から「細工用の銅板」を回収した";
+        this.notify(promoted ? "漂着箱から銅板を入手！ → Eランク昇格！" : "ニイの漂着箱を回収し「細工用の銅板」を受け取った！", 3.4);
         this.saveNow();
       }
       return;
@@ -861,8 +860,8 @@ export class PixelCombat {
     if (propId === "guild_board") {
       if (this.onDialogOpen) {
         this.onDialogOpen("board", {
-          speaker: "ギルド掲示板",
-          line: `【緊急依頼】奪われた「船鐘」を復旧せよ！\n『鳴り銅』の入手先（どれか1つでも可）：\n・セナと川縁のスライム2体（実力）\n・浅瀬の漂着箱を調べる（信頼）\n・鍛冶のガロの鍋を直す（生活）\n※本物の鐘を抱えた『鐘喰い』は旧鉱山の奥（2件達成でEランク昇格・現在 ${this.p1.postFJobs.length}/2件）。`,
+          speaker: "ギルド掲示板（受注不要）",
+          line: `・川岸に流れ着いたニイの荷を探しています（セナと討伐／浅瀬から迂回）\n・宿の大鍋を直せる方、手を貸してください（ガロ）\n・店の荷ほどき。目の利く方歓迎（ニイ）\n・桟橋のランタン修理材（細工用の銅板）を求めています（オル）\n・旧鉱山の退避路について協力者を募集しています（討伐／反射板）\n※異なる2件達成でEランク昇格（現在 ${this.p1.postFJobs.length}/2件）。`,
           choices: [{ id: "close", label: "閉じる" }],
         });
       }
@@ -993,10 +992,10 @@ export class PixelCombat {
     if (choiceId === "garo_pot_repair") {
       const { granted, promoted } = grantCopper(p1, "craft", ["garo"], "garo_pot", "life", 0, this);
       if (granted) {
-        if (this.p3) { recordCraftProgress(this.p3, "garo_pot"); pushFeed(this.p3, `${p1.playerName}がガロの鍋を修理した`); }
+        if (this.p3) { recordCraftProgress(this.p3, "garo_pot"); pushFeed(this.p3, `${p1.playerName}が宿の大鍋を修理した`); }
         this.sfx.play("quest");
-        this.lastSummary = "ガロの鍋を直し、鳴り銅と署名見本を得た";
-        this.notify(promoted ? "鍋修理完了！ 鳴り銅+1 → Eランク昇格！" : "鍋修理完了！ 「鳴り銅」を入手（ガロが目撃）", 3.4);
+        this.lastSummary = "宿の大鍋を直し、「細工用の銅板」を受け取った";
+        this.notify(promoted ? "大鍋修理完了！ 細工用の銅板+1 → Eランク昇格！" : "大鍋修理完了！ 「細工用の銅板」を受け取った（ガロが目撃）", 3.4);
         this.saveNow();
       }
       return { close: true };
@@ -1076,13 +1075,13 @@ export class PixelCombat {
           actorIds: ["player", "garo"],
           place: "litona_workshop",
           method: "repeat_repair",
-          provenance: "ガロ支給材の再生銅（転売不可）",
+          provenance: "ガロ支給材の端材（転売不可）",
           witnesses: ["garo"],
-          result: "再生銅+1",
-          text: "反復修理で「再生銅」1片を受け取った（船鐘・鈴専用、転売不可）",
+          result: "打ち直した銅板+1",
+          text: "反復修理で「打ち直した銅板」1枚を受け取った（渡し場・指輪専用、売却不可）",
         });
         this.sfx.play("quest");
-        this.notify("反復修理完了！「再生銅」1片を受け取った（転売不可）", 3.4);
+        this.notify("修理完了！「打ち直した銅板」1枚を受け取った（売却不可）", 3.4);
         this.saveNow();
       }
       return { close: true };
@@ -1101,14 +1100,14 @@ export class PixelCombat {
           actorIds: ["player", "nii"],
           place: "litona_market",
           method: "sell",
-          provenance: ({ battle: "川岸の討伐", salvage: "浅瀬の拾得", craft: "ガロの鍋修理" }[p1.firstCopperOrigin]) || "鳴り銅",
+          provenance: ({ battle: "川岸の荷回収", salvage: "浅瀬の拾得", craft: "宿の大鍋修理" }[p1.firstCopperOrigin]) || "細工用の銅板",
           witnesses: ["nii"],
           result: "+40G / 常連注文解放",
-          text: "ニイに鳴り銅を売却（+40G・常連注文解放・買戻し50G）",
+          text: "ニイに細工用の銅板を売却（+40G・常連注文解放・買戻し50G）",
         });
         this.sfx.play("coin");
-        this.lastSummary = "鳴り銅を売却し、常連注文が開いた";
-        this.notify("鳴り銅を売却！ +40G & 噂が広まった（0Gでも再生銅で船鐘可）", 3.6);
+        this.lastSummary = "細工用の銅板を売却し、常連注文が開いた";
+        this.notify("細工用の銅板を売却！ +40G（端材修理でもう1枚用意できます）", 3.6);
         this.saveNow();
       }
       return { close: true };
@@ -1119,7 +1118,7 @@ export class PixelCombat {
         this.gold -= 50;
         p1.ringCopper += 1;
         this.sfx.play("coin");
-        this.notify("ニイから鳴り銅を買い戻した（-50G）", 2.8);
+        this.notify("ニイから細工用の銅板を買い戻した（-50G）", 2.8);
         this.saveNow();
       }
       return { close: true };
@@ -1139,14 +1138,14 @@ export class PixelCombat {
           actorIds: ["player", "garo"],
           place: "litona_workshop",
           method: useReclaimed ? "bell_reclaimed" : "bell",
-          provenance: useReclaimed ? "再生銅" : (({ battle: "川岸の討伐", salvage: "浅瀬の拾得", craft: "ガロの鍋修理" }[p1.firstCopperOrigin]) || "鳴り銅"),
+          provenance: useReclaimed ? "打ち直した銅板" : (({ battle: "川岸の荷回収", salvage: "浅瀬の拾得", craft: "宿の大鍋修理" }[p1.firstCopperOrigin]) || "細工用の銅板"),
           witnesses: ["garo"],
-          result: "寄せ鈴（[B]集敵）",
-          text: "ガロと「寄せ鈴」を作った（[B]で周囲の敵を引き寄せ）",
+          result: "誘い鈴の指輪（[B]集敵）",
+          text: "ガロと「誘い鈴の指輪」を作った（[B]で周囲の敵を引き寄せ）",
         });
         this.sfx.play("quest");
-        this.lastSummary = "寄せ鈴を完成させ、集敵できるようになった";
-        this.notify("「寄せ鈴」完成！ [B] で周囲の敵を引き寄せられる", 3.4);
+        this.lastSummary = "誘い鈴の指輪を完成させ、集敵できるようになった";
+        this.notify("「誘い鈴の指輪」完成！ [B] で周囲の敵を引き寄せられる", 3.4);
         this.saveNow();
       }
       return { close: true };
@@ -1169,20 +1168,20 @@ export class PixelCombat {
           actorIds: ["player", "oru"],
           place: "litona_pier",
           method: useReclaimed ? "reclaimed_copper" : "ring_copper",
-          provenance: bossDefeated ? "鐘喰い討伐と船鐘復旧" : (useReclaimed ? "再生銅" : "鳴り銅"),
+          provenance: useReclaimed ? "打ち直した銅板と灯し火" : "細工用の銅板と灯し火",
           witnesses: ["oru"],
           result: "桟橋点灯 / 第1章完",
-          text: `オルと船鐘を鳴らし、渡し場に灯りと最初のお客さんが戻った（${bossDefeated ? "鐘喰い討伐済み" : (useReclaimed ? "再生銅使用" : "鳴り銅使用")}）`,
+          text: `桟橋のランタンを直し、灯し火を点けた。渡し舟が再開し、最初の客が到着した（${bossDefeated ? "鐘喰い討伐済み" : "第1章完"}）`,
         });
-        // Single clean finale banner + resonant bronze bell toll (NO duplicate corner toast!)
+        // Single clean finale banner — warm harbor lantern lighting (NO fake town bell!)
         this.toast = null;
         this.bannerDur = 4.2;
         this.bannerTitle = "第1章 完 — 渡し場に灯る朝";
-        this.bannerSub = promoted ? "最初の客が到着・Eランク昇格！" : (bossDefeated ? "鐘喰い討伐・最初の客が到着！" : "船鐘が鳴り響き、最初の客が到着！");
+        this.bannerSub = promoted ? "渡し舟が再開・Eランク昇格！" : "桟橋に灯りが戻り、最初のお客さんが到着！";
         this.levelUpFx = 4.2;
-        this.sfx.play("bell");
-        setTimeout(() => { try { this.sfx.play("levelup"); } catch {} }, 650);
-        this.lastSummary = "船鐘が鳴り響き、最初のお客さんがリトナへ到着した";
+        this.sfx.play("quest");
+        setTimeout(() => { try { this.sfx.play("levelup"); } catch {} }, 550);
+        this.lastSummary = "桟橋のランタンが灯り、最初のお客さんがリトナへ到着した";
         if (this.onChapter1Finale) this.onChapter1Finale();
         this.saveNow();
       }
@@ -1207,7 +1206,7 @@ export class PixelCombat {
       return { close: true };
     }
     if (choiceId === "oru_hint") {
-      this.notify("オル「セナと川岸へ行くか、浅瀬の漂着箱、鍛冶屋のガロの鍋仕事で『鳴り銅』が手に入るぞ」", 3.4);
+      this.notify("オル「セナと荷を探すか、浅瀬の漂着箱、ガロの大鍋修理で『細工用の銅板』が手に入るぞ」", 3.4);
       return { close: true };
     }
     if (choiceId === "oru_next") {
@@ -1931,11 +1930,11 @@ export class PixelCombat {
           }
         }
       }
-      this.lastSummary = `${e.name}を討伐し、ボス証を手に入れた`;
+      this.lastSummary = `${e.name}を討伐した。荷捌き場に松明のはぜる音が戻った`;
       this.toast = null;
       this.bannerDur = 3.2;
       this.bannerTitle = e.id === "om_bell_eater" ? "鐘喰い 討伐！" : `${e.name} 討伐！`;
-      this.bannerSub = `+${goldGain}G / +${xpGain}XP ・ 討伐証を入手（オルへ報告しよう）`;
+      this.bannerSub = e.id === "om_bell_eater" ? "荷捌き場に、松明のはぜる音が戻った（討伐証入手）" : `+${goldGain}G / +${xpGain}XP ・ 討伐証を入手`;
       this.levelUpFx = 3.2;
       this.hitStop = 0.085;
       this.shake = 5.0;
@@ -1955,8 +1954,8 @@ export class PixelCombat {
         const { granted, promoted } = grantCopper(this.p1, "battle", ["sena"], "sena_battle", "strength", 0, this);
         if (granted) {
           this.sfx.play("quest");
-          this.lastSummary = "セナと川岸の群れを退け、鳴り銅を得た";
-          this.notify(promoted ? "セナ共闘完了！鳴り銅+1 → Eランク昇格！" : "セナ共闘完了！鳴り銅+1（目撃: セナ）", 3.4);
+          this.lastSummary = "セナとニイの荷を取り戻し、細工用の銅板を得た";
+          this.notify(promoted ? "荷回収完了！細工用の銅板+1 → Eランク昇格！" : "荷回収完了！細工用の銅板+1（目撃: セナ）", 3.4);
         }
       } else {
         this.notify(`+${goldGain}G / +${xpGain}XP（セナ共闘 ${this.p1.senaKills}/${P1_SLIME_TARGET_KILLS}）`, 1.8);
