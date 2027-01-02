@@ -102,8 +102,9 @@ def main(scene, npz, pic=None, passes=None):
     part = np.full(Z.shape, np.nan)
     for l, j, i in np.argwhere(np.isfinite(Z)): part[l, j, i] = seen_part(*pos(j, i), Z[l, j, i])
     shut = np.zeros(Z.shape, bool)
-    for l in range(len(Z)):
-        far = ndi.distance_transform_edt(~(part[l] > .15)) * g; shut[l] = (part[l] <= .15) & (far > C.get('HIDE', .8))
+    if C.get('HIDE_BY_VISIBILITY', True):
+        for l in range(len(Z)):
+            far = ndi.distance_transform_edt(~(part[l] > .15)) * g; shut[l] = (part[l] <= .15) & (far > C.get('HIDE', .8))
     Y, X = np.mgrid[0:Z.shape[1], 0:Z.shape[2]]; X, Y = x0 + X * g, y0 + Y * g
     for r in C.get('CLOSE', []):                                # (x0, y0, x1, y1, lowest, highest)
         lo, hi = (r[4], r[5]) if len(r) > 4 else (-99, 99); shut |= (X >= r[0]) & (X <= r[2]) & (Y >= r[1]) & (Y <= r[3]) & (Z >= lo) & (Z <= hi)

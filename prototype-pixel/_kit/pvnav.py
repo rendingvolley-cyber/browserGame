@@ -42,16 +42,27 @@ def faces(solid):
     return np.concatenate(V), np.concatenate(F), np.concatenate(O), np.concatenate(M), on, mn
 
 
+TREE_TRUNK_R = {'tree_round': 0.16, 'tree_tall': 0.15, 'tree_pink': 0.16, 'sapling': 0.09}
+
+
 def stand(items, cast):
-    """finished sprites of the living picture (pvplace) as blocks: as much ground as the library says they take"""
-    q = np.load(items); out = []
+    """finished sprites of the living picture (pvplace) as blocks: tight trunk cylinders for trees, small posts for lamps"""
+    q = np.load(items); out = []; trunks = []
     for it in json.loads(str(q['items'])):
         if it['cls'] in ('stamp', 'shape') or it.get('mv') or it['plane'] != 'V' or not it['name']: continue      # painted over a 3D shape: that shape stops people, name it in solid=(...)
-        a, b = it.get('base') or (.7, .7); out.append((it['name'], it['x'] - a / 2, it['y'] - b / 2, it['x'] + a / 2, it['y'] + b / 2, it['z']))
+        nm = it['name']
+        if nm in TREE_TRUNK_R:
+            trunks.append((nm, float(it['x']), float(it['y']), float(it['z']), TREE_TRUNK_R[nm]))
+            continue
+        if nm == 'street_lamp':
+            a, b = 0.22, 0.22
+        else:
+            a, b = it.get('base') or (.7, .7)
+        out.append((nm, it['x'] - a / 2, it['y'] - b / 2, it['x'] + a / 2, it['y'] + b / 2, it['z']))
     for c in json.loads(str(q['cast'])):                         # flower beds and hedges
         if c['k'] == 'strip':
             for (ax, ay, *_), (bx, by, *_) in zip(c['pts'], c['pts'][1:]): out.append(('bed', ax, ay, bx, by, c['z0'], c['w'] / 2))
-    return out
+    return out, trunks
 
 
 
@@ -62,10 +73,12 @@ def navcells(V, starts, places, bounds, out, skip=(), wet=(), zmax=60, nofloor=(
     t0 = time.time(); P, F, O, M, on, mn = faces(tuple(solid))
     has = lambda names, keys: np.array([any(k in n for k in keys) for n in names]); begins = lambda names, keys: np.array([n.startswith(tuple(keys)) for n in names])
     unseen = np.array([not bpy.data.objects[n].visible_camera for n in on])[O]
+    trunks = []
     if items:
         for it in json.loads(str(np.load(items)['items'])):    # besides the seats of the 3D model: those of the finished sprites
             pp.SEATS += [(it['x'] + a, it['y'] + b, it['z'], look, h, kind) for a, b, look, h, kind in it.get('seats', [])]
-        for q in stand(items, None):
+        boxes, trunks = stand(items, None)
+        for q in boxes:
             if q[0] == 'bed': a, b, r = Vector((q[1], q[2], 0)), Vector((q[3], q[4], 0)), q[6]; n = (b - a).normalized(); n = Vector((-n.y, n.x, 0)) * r; c = [a + n, a - n, b - n, b + n]; hi = .9
             else: c = [Vector(e) for e in ((q[1], q[2], 0), (q[3], q[2], 0), (q[3], q[4], 0), (q[1], q[4], 0))]; hi = 1.1
             v = [(e.x, e.y, q[5] + h) for h in (-.02, hi) for e in c]; k = len(P); f = [(0, 1, 2), (0, 2, 3), (4, 5, 6), (4, 6, 7)] + [t_ for e in range(4) for t_ in ((e, (e + 1) % 4, 4 + (e + 1) % 4), (e, 4 + (e + 1) % 4, 4 + e))]
@@ -105,6 +118,13 @@ def navcells(V, starts, places, bounds, out, skip=(), wet=(), zmax=60, nofloor=(
         if not (0 <= i < nx and 0 <= j < ny and 10 <= u < V.w - 10 and 54 <= v < V.h - 5): return 'outside the picture'
         if not all(near(i + a, j + b, z) is not None for a, b in ((2, 0), (-2, 0), (0, 2), (0, -2), (1, 1), (1, -1), (-1, 1), (-1, -1))): return 'edge'
         c = Vector((x0 + i * G, y0 + j * G, 0))
+        # Direct circular trunk-only collision matching visible bark width (zero giant canopy boxes!)
+        for nm, tx, ty, tz, tr in trunks:
+            if z + HEAD > tz and z < tz + 1.8:
+                dx, dy = c.x - tx, c.y - ty
+                rr = tr + R
+                if dx * dx + dy * dy < rr * rr:
+                    return 'trunk: %s (r=%.2f)' % (nm, tr)
         for h in BODY:
             p, n, f, d = hard.find_nearest(c + Vector((0, 0, z + h)), R)
             if p is not None and not hw[f]: return 'body: %s at %.2f' % (on[O[hq[f]]], h)

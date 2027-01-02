@@ -92,6 +92,14 @@
       "submissionAllowed": true
     },
     {
+      "assetId": "mist_forest_v5_blender",
+      "paths": ["live/mist_forest_v5/", "mist_forest_v5/*.py"],
+      "generator": "Blender 5.3.1 + _kit/pixelize.py (Astra MIST_FOREST_V5_ASTRA.md cohesive 2240x1260 diorama; circular trunk-only navmesh)",
+      "license": "Original project assets (uses MIT/CC0 _kit components; see LICENSE_nb3_pixel_craft)",
+      "distributionAllowed": true,
+      "submissionAllowed": true
+    },
+    {
       "assetId": "portraits_v1",
       "paths": ["portraits/portrait_towa.png", "portraits/portrait_garo.png", "portraits/portrait_nii.png", "portraits/portrait_isa.png", "portraits/portrait_oru.png", "portraits/portrait_sena.png", "portraits/portrait_hero.png"],
       "generator": "Muse (mossvale_portraits_v1.zip, Drive 1NnJ4_5DZ6N5NQNXAsg9h8Tzutu9d0QoR, ZIP SHA256 031f70110f49b614a162195980ebd73bb50b5c546ae49a8a70237bacc504f31e; 7 original 512x512 RGBA transparent bust-up portraits)",

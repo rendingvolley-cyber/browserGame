@@ -1,0 +1,460 @@
+"""Mist Forest v5 — Cohesive 2240x1260 sunlit cutaway diorama (Astra MIST_FOREST_V5_ASTRA.md!).
+
+Key upgrades over v4:
+- Single organic sculpted island wrapped cleanly in gleaming teal water (ZERO floating Tetris blocks, ZERO black voids!)
+- Natural carved twin-tier waterfall with dark wet backing rock + thin flat foam arcs (ZERO black hole, ZERO snowballs!)
+- Tapered tilted mossy fallen hollow log with dark interior, broken branches & roots (ZERO green sausage!)
+- Cozy woodcutter cottage with stone foundation, timber beams, porch, fence, chimney & glowing lamp!
+- Properly oriented stone mine gate arch (facing +b!) embedded straight into the eastern granite cliff face!
+"""
+import argparse, math, os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.environ.get('PVKIT') or os.path.join(HERE, '..', '_kit'), HERE]
+import bpy
+import numpy as np
+import pvkit
+from pvkit import *
+import pvparts as pp
+from pvparts import *
+import pvnature as pn
+import pvlive
+from plan import *
+
+ap = argparse.ArgumentParser()
+ap.add_argument('--out', required=True)
+ap.add_argument('--name', default='r')
+ap.add_argument('--spp', type=int, default=16)
+ap.add_argument('--mood', default='morning')
+ap.add_argument('--px', action='store_true')
+ap.add_argument('--live', default='')
+ap.add_argument('--jobs', default='')
+ap.add_argument('--walk', action='store_true')
+A = ap.parse_args(sys.argv[sys.argv.index('--') + 1:])
+os.makedirs(A.out, exist_ok=True)
+pvkit.PIXEL[0] = True
+
+V = View(W, H, CX, CY, 0)
+sc = new_scene()
+V.make(sc)
+P = pal()
+
+# Cohesive sunlit emerald-meadow & misty-cedar palette matching riverside_meadow_v2!
+P['stream']    = water('mist_stream', '#146070', '#2aa0ad', '#7ad8d2', rough=.07, wave=.78, glossy=.28)
+P['moss_sun']  = pn.grass('mf5_moss_sun', '#568d46', '#74b054', '#96ca66', s=0.40)
+P['moss_mid']  = pn.grass('mf5_moss_mid', '#3e7246', '#569458', '#78b46e', s=0.42)
+P['moss_shd']  = pn.grass('mf5_moss_shd', '#2e5942', '#427756', '#60986b', s=0.44)
+P['earth_cut'] = flat('mf5_earth', '#6a523c', vary=.12)
+P['cliff_dk']  = pn.rockmat('mf5_cliff_dk', '#3f4850', '#5a666f', '#7d8a91', s=0.60, strata=True)
+P['cliff_ms']  = pn.rockmat('mf5_cliff_ms', '#4c5f55', '#6b8170', '#8fa38f', s=0.56, strata=True)
+P['cliff_wet'] = pn.rockmat('mf5_cliff_wet', '#223840', '#314f58', '#486d74', s=0.58, strata=True)
+P['ashlar']    = bricks('mf5_ashlar', '#7e8380', '#a4a89e', '#4c504e', w=0.46, h=0.24)
+P['ashlar_dk'] = bricks('mf5_ashlar_dk', '#525a5d', '#6d7778', '#33393e', w=0.44, h=0.24)
+P['deck']      = planks('mf5_deck', '#966e4a', '#785638', '#4b3322', .15, 1.3)
+P['wet_deck']  = planks('mf5_wet_deck', '#6e523a', '#543e2c', '#36261a', .15, 1.3)
+P['dirt']      = flat('mf5_dirt', '#9a805c', vary=.10)
+P['stone_stp'] = flat('mf5_stone_stp', '#bebca8', vary=.09)
+P['step_lt']   = flat('mf5_step_lt', '#c4c2b0', vary=.08)
+P['shingle']   = rooftile('mf5_shingle', '#2b5848', '#3c7660', '#56987e', pitch=.20, row=.24)
+P['timber']    = flat('mf5_timber', '#5c402c', vary=.09)
+P['plank_w']   = planks('mf5_plank_w', '#b8946c', '#987652', '#684c34', .18, 1.4)
+P['bark']      = flat('mf5_bark', '#4f3928', vary=.12)
+P['bark_in']   = flat('mf5_bark_in', '#241a14', vary=.08)
+P['moss_cap']  = flat('mf5_moss_cap', '#4f864c', vary=.10)
+P['win_lit']   = litglass('mf5_win_lit', '#c8782c', '#f5b24c', '#ffe8a4', s=2.2, scale=1.8, cam=1.0)
+P['lamp_glow'] = litglass('mf5_lamp_glow', '#d98c32', '#ffc95e', '#fff2be', s=2.8, scale=1.6, cam=1.0)
+P['fire_glow'] = litglass('mf5_fire_glow', '#dc5a20', '#ffa034', '#ffea98', s=3.4, scale=1.4, cam=1.0)
+P['wf_foam']   = flat('mf5_wf_foam', '#d8f4f6', rough=.46, vary=.05)
+P['iron']      = flat('mf5_iron', '#3e444e', rough=.52, metal=.76, vary=.05)
+P['chest_wd']  = flat('mf5_chest_wd', '#7f512e', vary=.08)
+P['gold']      = flat('mf5_gold', '#dfb246', rough=.30, metal=.86, vary=.04)
+P['plaster']   = flat('mf5_plaster', '#e4dcc4', vary=.06)
+P['dark_hole'] = flat('mf5_dark_hole', '#181416', vary=.02)
+P['leaf']      = flat('mf5_leaf', '#3c6e46', vary=.08)
+P['leaf_lt']   = flat('mf5_leaf_lt', '#609858', vary=.08)
+P['leaf_dk']   = flat('mf5_leaf_dk', '#284c36', vary=.08)
+P['blade']     = P['leaf_lt']
+pn.flower_mats(P)
+
+def jitter_poly_ab(ab_pts, amp=0.55, subdiv=1, seed=SEED):
+    rs_ = np.random.RandomState(seed)
+    pts = list(ab_pts)
+    for _ in range(subdiv):
+        nxt = []
+        for i in range(len(pts)):
+            p, q = pts[i], pts[(i + 1) % len(pts)]
+            nxt.append(p)
+            mx, my = (p[0] + q[0]) * 0.5, (p[1] + q[1]) * 0.5
+            dx, dy = q[0] - p[0], q[1] - p[1]
+            ln = math.hypot(dx, dy) + 1e-6
+            off = float(rs_.uniform(-amp, amp))
+            nxt.append((mx - dy / ln * off, my + dx / ln * off))
+        pts = nxt
+    return pts
+
+def ab_slab(name, ab_pts, z_bot, z_top, top_m, side_m, rim_m=None, group='Ground'):
+    xy = [XY(a, b) for a, b in ab_pts]
+    # Thick natural cutaway slab: bedrock + optional moss lip + warm earth band!
+    pn.land(name, xy, z_bot, z_top, top_m, side_m, group=group)
+    if rim_m is not None:
+        pn.land(name + '_Earth', xy, z_top - 0.42, z_top - 0.12, top_m, P['earth_cut'], group=group)
+        pn.land(name + '_Rim', xy, z_top - 0.12, z_top + 0.005, top_m, rim_m, group=group)
+
+def build_stairs_ab(b, a0, b0, a1, b1, z0, z1, steps, axis, mat_top, mat_side):
+    rs_ = np.random.RandomState(SEED + int(a0 * 11 + b0 * 19))
+    for i in range(steps):
+        t0, t1 = i / steps, (i + 1) / steps
+        zt = z0 + (z1 - z0) * t1
+        zb = min(z0, z1) - 0.45
+        jit = float(rs_.uniform(-0.08, 0.08))
+        if axis == 'a':
+            aa0, aa1 = a0 + (a1 - a0) * t0, a0 + (a1 - a0) * t1
+            pts = [XY(aa0, b0 + jit), XY(aa1, b0 + jit), XY(aa1, b1 + jit), XY(aa0, b1 + jit)]
+        else:
+            bb0, bb1 = b0 + (b1 - b0) * t0, b0 + (b1 - b0) * t1
+            pts = [XY(a0 + jit, bb0), XY(a1 + jit, bb0), XY(a1 + jit, bb1), XY(a0 + jit, bb1)]
+        b.face([(p[0], p[1], zt) for p in pts], mat_top)
+        for k in range(4):
+            p, q = pts[k], pts[(k + 1) % 4]
+            b.face([(p[0], p[1], zb), (q[0], q[1], zb), (q[0], q[1], zt), (p[0], p[1], zt)], mat_side)
+
+# 1. Cohesive Cutaway Forest Island — wrapped smoothly by a broad ocean/river diamond!
+# West Bank (Z1 + Z2 + Ferry edge)
+WEST_AB = jitter_poly_ab([
+    (-43.5, 5), (-40.5, -10), (-32, -21), (-19, -29), (-11.5, -30),
+    (-11.5, -20), (-8.5, -10), (-7.8, 0), (-8.0, 10), (-6.2, 20),
+    (-8.2, 28), (-13, 33), (-23, 30), (-35, 24), (-43, 15),
+], amp=0.50, subdiv=1, seed=101)
+ab_slab('WestIsland', WEST_AB, -3.2, FOREST_FLOOR, P['moss_sun'], P['cliff_dk'], P['moss_mid'])
+
+# East Bank (Z4 Deep Cedar + Z5 Wolf Shrine + base of Z6-E Granite Mountain)
+EAST_AB = jitter_poly_ab([
+    (-2.8, -28), (9, -30), (23, -26), (36, -20), (43, -10), (45, 3),
+    (41, 15), (32, 24), (20, 30), (7, 33.5), (-0.8, 32),
+    (-0.8, 22), (-1.4, 14), (-3.8, 6), (-3.4, -2), (-2.6, -12), (-3.5, -20),
+], amp=0.50, subdiv=1, seed=103)
+ab_slab('EastIsland', EAST_AB, -3.2, CEDAR_LEDGE, P['moss_mid'], P['cliff_dk'], P['moss_shd'])
+
+# Z3 Waterfall Viewing Terrace (seamlessly integrated into northwest cliff!)
+Z3_AB = jitter_poly_ab([
+    (-28, -22.5), (-20, -27.5), (-12.5, -23.5), (-12.0, -4.5),
+    (-22.5, -4.0), (-27.0, -10.0),
+], amp=0.35, subdiv=1, seed=107)
+ab_slab('NorthTerrace', Z3_AB, -1.2, HIGH_CEDAR, P['moss_shd'], P['cliff_ms'], P['moss_mid'])
+
+# Z6-E Sculpted Granite Mountain Massif (NO floating Tetris slabs — solid rock mountain integrated into east island!)
+MTN_AB = jitter_poly_ab([
+    (27.0, -23.5), (37.5, -21.5), (42.5, -13.0), (41.0, -8.5), (27.5, -8.5),
+], amp=0.35, subdiv=1, seed=111)
+ab_slab('MineMountainBase', MTN_AB, -1.0, MINE_GATE_Z, P['cliff_ms'], P['cliff_dk'])
+# High craggy rock brow rising behind the mine portal so the arch sits EMBEDDED inside a sculpted mountain!
+MTN_BACK = jitter_poly_ab([
+    (26.5, -24.5), (38.5, -22.5), (43.0, -14.8), (27.5, -14.5),
+], amp=0.45, subdiv=1, seed=113)
+ab_slab('MineMountainTop', MTN_BACK, MINE_GATE_Z - 0.1, MINE_GATE_Z + 3.4, P['moss_shd'], P['cliff_dk'])
+# Sculpted crags softening the corners & top shoulder of the mine mountain!
+mc = MB('MineCrags', 'Ground')
+m_rock = (P['cliff_dk'], P['cliff_ms'], P['cliff_dk'])
+for aa, bb, z0_, z1_, r_, sd_ in (
+    (27.8, -14.5, MINE_GATE_Z, MINE_GATE_Z + 4.3, 2.2, 401),
+    (40.8, -14.6, MINE_GATE_Z, MINE_GATE_Z + 4.1, 2.4, 402),
+    (34.0, -18.5, MINE_GATE_Z + 2.2, MINE_GATE_Z + 4.9, 3.6, 403),
+    (29.8, -15.6, MINE_GATE_Z + 2.0, MINE_GATE_Z + 4.2, 2.5, 404),
+    (38.2, -16.0, MINE_GATE_Z + 2.0, MINE_GATE_Z + 4.2, 2.6, 405),
+    (27.2, -11.0, CEDAR_LEDGE, MINE_GATE_Z + 0.6, 1.8, 406),
+    (41.4, -10.5, CEDAR_LEDGE, MINE_GATE_Z + 0.8, 1.9, 407),
+):
+    cx_, cy_ = XY(aa, bb)
+    pn.crag(mc, m_rock, cx_, cy_, z0_, z1_, r_, sd_)
+# Lush mossy vines hanging over the granite brow above the mine arch
+pn.hang(mc, P, [P3(31.2, -14.2, MINE_GATE_Z + 3.6), P3(36.8, -14.2, MINE_GATE_Z + 3.5), P3(28.5, -13.5, MINE_GATE_Z + 2.8)], 2.2, seed=67, n=14, L=(0.7, 1.5), fl=('fl_white',), pf=.16, out=0.4)
+mc.done()
+
+# Broad gleaming teal stream & surrounding lake wrapping cleanly to the edges of the cutaway diorama!
+wb = MB('WaterSurface', 'Water')
+W_AB = [(-60, -40), (60, -40), (60, 56), (-60, 56)]
+wb.face([P3(a, b, WATER_Z) for a, b in W_AB], P['stream'])
+wb.done()
+
+# Soft sandy-pebble submerged shallow shelves around the island & river mouth
+sh = MB('WaterShallows', 'Ground')
+for aa, bb, rx, ry, sd in (
+    (-10.0, -17.0, 4.2, 3.6, 201), (-5.0, 29.5, 5.2, 4.2, 202), (-18.0, 32.0, 4.5, 2.8, 203),
+):
+    cx_, cy_ = XY(aa, bb)
+    sh.cyl(cx_, cy_, WATER_Z - 0.12, WATER_Z - 0.02, rx, P['cliff_wet'], n=10)
+sh.done()
+
+# 2. Natural Carved Twin-Tier Waterfall (NO black hole! NO snowball spheres!)
+fc = MB('WaterfallGorge', 'Ground')
+# Solid dark wet rock backing spanning the entire drop behind both curtains!
+wf_l, wf_r = XY(-13.8, -24.5), XY(-6.2, -24.5)
+wf_bl, wf_br = XY(-13.8, -21.0), XY(-6.2, -21.0)
+fc.face([(wf_l[0], wf_l[1], WATER_Z - 0.3), (wf_r[0], wf_r[1], WATER_Z - 0.3),
+         (wf_r[0], wf_r[1], FALL_TOP + 0.8), (wf_l[0], wf_l[1], FALL_TOP + 0.8)], P['cliff_wet'])
+# Sculpted mossy cliff crags flanking waterfall seamlessly
+w_rock = (P['cliff_dk'], P['cliff_ms'], P['cliff_wet'])
+for aa, bb, z0_, z1_, r_, sd_ in (
+    (-14.0, -24.0, WATER_Z, 5.6, 2.5, 301), (-5.8, -23.5, WATER_Z, 5.5, 2.6, 302),
+    (-10.0, -26.5, 2.0, 6.2, 3.8, 303), (-14.5, -20.0, WATER_Z, 3.0, 1.9, 304),
+    (-5.2, -19.5, WATER_Z, 2.8, 1.9, 305), (-10.0, -22.2, WATER_Z, FALL_POOL_1 + 0.1, 2.6, 306),
+):
+    cx_, cy_ = XY(aa, bb)
+    pn.crag(fc, w_rock, cx_, cy_, z0_, z1_, r_, sd_)
+# Thin flat white-aqua foam arcs floating smoothly on water surface (0.04m thick!)
+for aa, bb, rx, zf in (
+    (-10.0, -19.2, 2.4, WATER_Z + 0.04), (-9.2, -17.6, 1.7, WATER_Z + 0.03),
+    (-11.2, -17.8, 1.4, WATER_Z + 0.03), (-10.0, -21.8, 1.8, FALL_POOL_1 + 0.04),
+):
+    cx_, cy_ = XY(aa, bb)
+    fc.cyl(cx_, cy_, zf - 0.025, zf + 0.025, rx, P['wf_foam'], n=10)
+# Lush hanging vines draping the wet cliff shoulders
+vine_pts = [P3(-13.2, -21.5, 4.1), P3(-13.0, -18.5, 2.5), P3(-6.6, -21.0, 4.0), P3(-6.8, -18.0, 2.4)]
+pn.hang(fc, P, vine_pts, 2.6, seed=55, n=16, L=(0.8, 1.9), fl=('fl_white', 'fl_pink'), pf=.26, out=0.4)
+fc.done()
+
+# Twin overlapping waterfall veils (overlap +0.15m vertically, foam=0 -> silky painted water with flat foam arcs!)
+pn.waterfall('MF5_Fall_1', XY(-11.2, -22.6), XY(-8.8, -22.6), FALL_TOP + 0.15, FALL_POOL_1 - 0.15, XY(0, 1), n=22, seed=31, veils=2, foam=0)
+pn.waterfall('MF5_Fall_2', XY(-11.6, -20.2), XY(-8.4, -20.2), FALL_POOL_1 + 0.15, WATER_Z - 0.15, XY(0, 1), n=24, seed=43, veils=2, foam=0)
+
+# 3. Grounded Stone Stairs, Curved Individual-Plank Bridge & Ferry Pier!
+st = MB('StairsAndBridges', 'Ground')
+# Z2 -> Z3 mossy stone stairs (climb north into waterfall terrace: b=0.0 -> -4.5)
+build_stairs_ab(st, -22.0, 0.0, -17.5, -4.5, FOREST_FLOOR, HIGH_CEDAR, 5, 'b', P['step_lt'], P['ashlar'])
+# Z5 -> Z6-E carved stone stairs climbing STRAIGHT up the granite massif toward the Mine Gate!
+build_stairs_ab(st, 31.6, 0.5, 36.4, -8.8, CEDAR_LEDGE, MINE_GATE_Z, 10, 'b', P['step_lt'], P['ashlar_dk'])
+# Z2 -> Z6-F wide wooden pier steps descending south to Ferry Landing
+build_stairs_ab(st, -9.8, 24.5, -5.2, 27.6, FOREST_FLOOR, FERRY_Z, 3, 'b', P['wet_deck'], P['timber'])
+
+# Ferry Landing Wooden Pier + Mooring Posts + Lantern!
+fp0, fp1 = XY(-10.5, 27.2), XY(-4.0, 31.2)
+st.box(min(fp0[0], fp1[0]), min(fp0[1], fp1[1]), WATER_Z - 0.6, max(fp0[0], fp1[0]), max(fp0[1], fp1[1]), FERRY_Z, P['wet_deck'])
+for pa, pb in ((-10.2, 27.6), (-4.4, 27.6), (-10.2, 30.8), (-4.4, 30.8)):
+    px_, py_ = XY(pa, pb)
+    st.box(px_ - 0.14, py_ - 0.14, WATER_Z - 0.5, px_ + 0.14, py_ + 0.14, FERRY_Z + 0.72, P['bark'])
+# Warm ferry lantern post
+flx, fly = XY(-4.6, 28.0)
+st.box(flx - 0.12, fly - 0.12, FERRY_Z, flx + 0.12, fly + 0.12, FERRY_Z + 1.35, P['timber'])
+st.box(flx - 0.18, fly - 0.18, FERRY_Z + 1.35, flx + 0.18, fly + 0.18, FERRY_Z + 1.68, P['lamp_glow'])
+
+# Z2 Curved Individual-Plank Wooden Arch Bridge (17 planks + twin rope handrails!)
+for i in range(17):
+    a0 = -9.0 + 6.4 * (i / 17.0)
+    a1 = -9.0 + 6.4 * ((i + 1) / 17.0)
+    zm = bridge_z(0.5 * (a0 + a1))
+    pts = [XY(a0 - 0.08, 4.4), XY(a1 + 0.08, 4.4), XY(a1 + 0.08, 7.6), XY(a0 - 0.08, 7.6)]
+    st.face([(p[0], p[1], zm) for p in pts], P['deck'])
+    st.face([(pts[0][0], pts[0][1], zm - 0.16), (pts[1][0], pts[1][1], zm - 0.16), (pts[1][0], pts[1][1], zm), (pts[0][0], pts[0][1], zm)], P['timber'])
+    st.face([(pts[3][0], pts[3][1], zm - 0.16), (pts[2][0], pts[2][1], zm - 0.16), (pts[2][0], pts[2][1], zm), (pts[3][0], pts[3][1], zm)], P['timber'])
+for b_side in (4.35, 7.65):
+    pts_rail = [P3(-9.0 + 6.4 * (k / 8.0), b_side, bridge_z(-9.0 + 6.4 * (k / 8.0)) + 0.62) for k in range(9)]
+    st.tube(pts_rail, 0.045, P['timber'], n=6)
+    for k in (0, 2, 4, 6, 8):
+        aa = -9.0 + 6.4 * (k / 8.0)
+        zz = bridge_z(aa)
+        px_, py_ = XY(aa, b_side)
+        st.box(px_ - 0.08, py_ - 0.08, zz - 0.85, px_ + 0.08, py_ + 0.08, zz + 0.72, P['bark'])
+st.done()
+
+# 4. Warm Organic Stepping-Stone Dirt Trails (like riverside_meadow_v2!)
+def scatter_trail(b, curve, z_fn, step=0.68, seed=7):
+    rs_ = np.random.RandomState(seed)
+    for i, pt in enumerate(pn.resample(curve, step)):
+        px_, py_ = pt[0], pt[1]
+        aa, bb = ab_of(px_, py_)
+        if -9.0 < aa < -2.4 and 4.0 < bb < 8.0:
+            continue
+        if 31.2 < aa < 36.8 and -9.0 < bb < 0.8:
+            continue
+        z_ = z_fn(aa, bb) + 0.025
+        if i % 2 == 0:
+            b.cyl(px_ + rs_.uniform(-0.18, 0.18), py_ + rs_.uniform(-0.18, 0.18), z_ - 0.04, z_ + 0.015, float(rs_.uniform(0.32, 0.56)), P['dirt'], n=7)
+        if rs_.rand() < 0.78:
+            for _ in range(int(rs_.randint(1, 3))):
+                b.cyl(px_ + rs_.uniform(-0.55, 0.55), py_ + rs_.uniform(-0.55, 0.55), z_ - 0.02, z_ + 0.04, float(rs_.uniform(0.18, 0.34)), P['stone_stp'], n=6)
+
+tr = MB('ForestTrails', 'Ground')
+scatter_trail(tr, pn.catmull(ROAD_WEST, n=12), lambda a, b: FOREST_FLOOR, seed=11)
+scatter_trail(tr, pn.catmull(ROAD_NORTH, n=12), lambda a, b: HIGH_CEDAR if b < -4.0 else FOREST_FLOOR, seed=19)
+scatter_trail(tr, pn.catmull(ROAD_MAIN, n=14), lambda a, b: CEDAR_LEDGE if a > -3.0 else FOREST_FLOOR, seed=23)
+scatter_trail(tr, pn.catmull(ROAD_FERRY, n=12), lambda a, b: FERRY_Z if b > 27.0 else FOREST_FLOOR, seed=29)
+tr.done()
+
+# 5. Handcrafted Story Landmarks!
+lm = MB('Landmarks', 'Ground')
+
+# Z1 Cozy Woodcutter Cottage (stone foundation + timber beams + porch + fence + chimney + glowing window!)
+hx, hy, hz = CAMP_HUT
+# Stone foundation (0.35m)
+lm.box(hx - 2.35, hy - 1.9, hz - 0.25, hx + 2.35, hy + 1.85, hz + 0.35, P['ashlar'])
+# Timber-framed warm plaster cottage
+lm.box(hx - 2.15, hy - 1.7, hz + 0.35, hx + 2.15, hy + 1.65, hz + 2.25, P['plaster'])
+for cx_ in (hx - 2.15, hx + 2.15):
+    for cy_ in (hy - 1.7, hy + 1.65):
+        lm.box(cx_ - 0.13, cy_ - 0.13, hz + 0.3, cx_ + 0.13, cy_ + 0.13, hz + 2.35, P['timber'])
+# Deep emerald pitched shingle roof + overhanging eaves
+lm.face([(hx - 2.65, hy - 2.25, hz + 2.18), (hx + 2.65, hy - 2.25, hz + 2.18), (hx + 2.65, hy, hz + 3.85), (hx - 2.65, hy, hz + 3.85)], P['shingle'])
+lm.face([(hx - 2.65, hy, hz + 3.85), (hx + 2.65, hy, hz + 3.85), (hx + 2.65, hy + 2.20, hz + 2.18), (hx - 2.65, hy + 2.20, hz + 2.18)], P['shingle'])
+lm.face([(hx - 2.15, hy - 1.7, hz + 2.25), (hx - 2.15, hy + 1.65, hz + 2.25), (hx - 2.15, hy, hz + 3.78)], P['plaster'])
+lm.face([(hx + 2.15, hy + 1.65, hz + 2.25), (hx + 2.15, hy - 1.7, hz + 2.25), (hx + 2.15, hy, hz + 3.78)], P['plaster'])
+# Cozy front wooden porch deck + posts + glowing windows & timber beams on BOTH visible walls!
+lm.box(hx - 1.8, hy + 1.65, hz - 0.1, hx + 1.8, hy + 2.85, hz + 0.30, P['deck'])
+lm.box(hx - 0.55, hy + 1.62, hz + 0.90, hx + 0.45, hy + 1.72, hz + 1.65, P['win_lit'])
+lm.box(hx + 0.85, hy + 1.62, hz + 0.30, hx + 1.55, hy + 1.72, hz + 1.80, P['timber'])
+# Camera-facing east gable wall (+x) detail: cozy warm window, timber framing & dark door trim!
+lm.box(hx + 2.12, hy - 0.52, hz + 0.88, hx + 2.22, hy + 0.48, hz + 1.68, P['timber'])
+lm.box(hx + 2.15, hy - 0.40, hz + 0.98, hx + 2.24, hy + 0.36, hz + 1.56, P['win_lit'])
+lm.box(hx + 2.12, hy - 1.72, hz + 1.25, hx + 2.21, hy + 1.68, hz + 1.40, P['timber'])
+lm.box(hx + 2.12, hy - 1.72, hz + 2.12, hx + 2.21, hy + 1.68, hz + 2.28, P['timber'])
+lm.box(hx - 1.45, hy - 0.95, hz + 2.2, hx - 0.72, hy - 0.25, hz + 4.55, P['ashlar'])
+# Short cozy split-rail wooden fence beside the cottage yard
+for p0, p1 in ((P3(-37.0, 9.0, 0), P3(-33.0, 9.2, 0)), (P3(-28.0, 6.2, 0), P3(-25.2, 4.0, 0))):
+    for t_ in (0.0, 0.5, 1.0):
+        px_ = p0[0] + (p1[0] - p0[0]) * t_; py_ = p0[1] + (p1[1] - p0[1]) * t_
+        lm.box(px_ - 0.08, py_ - 0.08, 0.0, px_ + 0.08, py_ + 0.08, 0.82, P['bark'])
+    lm.tube([(p0[0], p0[1], 0.36), (p1[0], p1[1], 0.36)], 0.05, P['timber'], n=5)
+    lm.tube([(p0[0], p0[1], 0.68), (p1[0], p1[1], 0.68)], 0.05, P['timber'], n=5)
+# Campfire ring
+fx_, fy_, fz_ = CAMP_FIRE
+for k in range(8):
+    ang = k * math.tau / 8
+    lm.cyl(fx_ + math.cos(ang) * 0.58, fy_ + math.sin(ang) * 0.58, fz_, fz_ + 0.24, 0.16, P['ashlar_dk'], n=6)
+lm.cyl(fx_, fy_, fz_ + 0.06, fz_ + 0.44, 0.26, P['fire_glow'], n=7)
+
+# Z3 Hidden Treasure Chest overlooking the twin-tier waterfall
+tx_, ty_, tz_ = CHEST_POS
+lm.box(tx_ - 0.54, ty_ - 0.36, tz_, tx_ + 0.54, ty_ + 0.36, tz_ + 0.54, P['chest_wd'])
+lm.box(tx_ - 0.58, ty_ - 0.40, tz_ + 0.50, tx_ + 0.58, ty_ + 0.40, tz_ + 0.74, P['chest_wd'])
+lm.box(tx_ - 0.12, ty_ - 0.43, tz_ + 0.36, tx_ + 0.12, ty_ - 0.35, tz_ + 0.58, P['gold'])
+
+# Z4 Tapered Fallen Mossy Hollow Log (tilted 18°, jagged bark rings, dark interior, broken branches & roots!)
+lx_, ly_, lz_ = HOLLOW_LOG
+ang_l = math.radians(18.0)
+ca_, sa_ = math.cos(ang_l), math.sin(ang_l)
+def lpt(u, v, z):
+    return (lx_ + u * ca_ - v * sa_, ly_ + u * sa_ + v * ca_, lz_ + z)
+segs = 6
+for s_i in range(segs):
+    u0, u1 = -2.1 + 4.2 * (s_i / segs), -2.1 + 4.2 * ((s_i + 1) / segs)
+    r0 = 0.68 - 0.18 * (s_i / segs)
+    r1 = 0.68 - 0.18 * ((s_i + 1) / segs)
+    for k in range(10):
+        a0, a1 = k * math.tau / 10, (k + 1) * math.tau / 10
+        y00, z00 = math.cos(a0) * r0, max(-0.18, math.sin(a0) * r0 + 0.42)
+        y10, z10 = math.cos(a1) * r0, max(-0.18, math.sin(a1) * r0 + 0.42)
+        y01, z01 = math.cos(a0) * r1, max(-0.18, math.sin(a0) * r1 + 0.42)
+        y11, z11 = math.cos(a1) * r1, max(-0.18, math.sin(a1) * r1 + 0.42)
+        is_moss = math.sin((a0 + a1) * 0.5) > 0.32 and (s_i % 2 == 0 or math.sin(a0 * 2.0) > 0.1)
+        lm.face([lpt(u0, y00, z00), lpt(u1, y01, z01), lpt(u1, y11, z11), lpt(u0, y10, z10)], P['moss_cap'] if is_moss else P['bark'])
+# Dark hollow mouth cap + roots at thick end + 3 broken stub branches
+lm.face([lpt(2.08, math.cos(k*math.tau/8)*0.40, math.sin(k*math.tau/8)*0.36+0.42) for k in range(8)], P['dark_hole'])
+for rb in ((-2.15, -0.55, 0.15, -2.75, -0.95, -0.05), (-2.15, 0.45, 0.25, -2.85, 0.85, -0.05), (-0.6, 0.48, 0.65, -0.2, 1.05, 1.08), (0.8, -0.42, 0.55, 1.1, -0.92, 0.92)):
+    lm.tube([lpt(rb[0], rb[1], rb[2]), lpt(rb[3], rb[4], rb[5])], 0.10, P['bark'], n=5)
+
+# Z5 Ancient Wolf Shrine (broken asymmetric mossy stone circle + twin glowing lanterns + open 120° south entrance!)
+wx_, wy_, wz_ = WOLF_SHRINE
+# Weathered broken cobblestone plaza disc
+lm.cyl(wx_, wy_, wz_ - 0.04, wz_ + 0.04, 3.2, P['stone_stp'], n=12)
+# Asymmetric standing stone arch pillars (one tall intact, one weathered shorter!)
+for da, ph in ((-2.3, 2.95), (2.3, 2.45)):
+    sx_, sy_ = XY(26.0 + da, 2.6)
+    lm.box(sx_ - 0.40, sy_ - 0.40, wz_ - 0.1, sx_ + 0.40, sy_ + 0.40, wz_ + ph, P['ashlar'])
+    lm.box(sx_ - 0.48, sy_ - 0.48, wz_ + ph - 0.1, sx_ + 0.48, sy_ + 0.48, wz_ + ph + 0.18, P['ashlar_dk'])
+# Lintel beam resting cleanly on intact left pillar & canted onto right
+sl0, sl1 = XY(23.2, 2.6), XY(28.8, 2.6)
+lm.tube([(sl0[0], sl0[1], wz_ + 3.16), (sl1[0], sl1[1], wz_ + 2.68)], 0.34, P['ashlar'], n=6)
+lm.tube([(sl0[0], sl0[1], wz_ + 3.44), (sl1[0], sl1[1], wz_ + 2.96)], 0.14, P['moss_cap'], n=5)
+# Twin stone lanterns flanking the open front
+for da in (-3.2, 3.2):
+    lx2, ly2 = XY(26.0 + da, 5.4)
+    lm.box(lx2 - 0.22, ly2 - 0.22, wz_, lx2 + 0.22, ly2 + 0.22, wz_ + 1.0, P['ashlar_dk'])
+    lm.box(lx2 - 0.18, ly2 - 0.18, wz_ + 1.0, lx2 + 0.18, ly2 + 0.18, wz_ + 1.38, P['lamp_glow'])
+    lm.box(lx2 - 0.32, ly2 - 0.32, wz_ + 1.38, lx2 + 0.32, ly2 + 0.32, wz_ + 1.60, P['ashlar'])
+
+# Z6-E PROPERLY ORIENTED Stone Mine Gate Arch — facing +b, embedded into MineMountainTop!
+# Pillars lie at identical b=-13.0, arch spans along a ∈ [34-1.85, 34+1.85] -> ZERO sideways rotation!
+mx_, my_, mz_ = MINE_GATE
+for da in (-1.85, 1.85):
+    gx_, gy_ = XY(34.0 + da, -13.0)
+    lm.box(gx_ - 0.46, gy_ - 0.46, mz_ - 0.2, gx_ + 0.46, gy_ + 0.46, mz_ + 3.25, P['ashlar'])
+    lm.box(gx_ - 0.54, gy_ - 0.54, mz_ + 3.10, gx_ + 0.54, gy_ + 0.54, mz_ + 3.38, P['ashlar_dk'])
+    # Iron bracket + glowing warm lantern flanking portal mouth
+    lx3, ly3 = XY(34.0 + da * 1.18, -11.9)
+    lm.box(lx3 - 0.16, ly3 - 0.16, mz_ + 1.48, lx3 + 0.16, ly3 + 0.16, mz_ + 1.86, P['lamp_glow'])
+# 11-stone voussoir arch spanning a-z plane cleanly!
+for k in range(11):
+    ang = math.pi * (k / 10.0)
+    aa = 34.0 - math.cos(ang) * 1.85
+    zz = mz_ + 2.85 + math.sin(ang) * 1.15
+    vx_, vy_ = XY(aa, -13.0)
+    lm.box(vx_ - 0.28, vy_ - 0.28, zz - 0.24, vx_ + 0.28, vy_ + 0.24, zz + 0.24, P['ashlar'] if k % 2 == 0 else P['ashlar_dk'])
+# Heavy timber cross-beam + dark recessed mine interior wall + faint warm lantern deep inside
+gl0, gl1 = XY(34.0 - 2.35, -13.0), XY(34.0 + 2.35, -13.0)
+lm.tube([(gl0[0], gl0[1], mz_ + 3.35), (gl1[0], gl1[1], mz_ + 3.35)], 0.22, P['timber'], n=6)
+mh0, mh1 = XY(34.0 - 1.38, -14.1), XY(34.0 + 1.38, -14.1)
+lm.face([(mh0[0], mh0[1], mz_), (mh1[0], mh1[1], mz_), (mh1[0], mh1[1], mz_ + 3.15), (mh0[0], mh0[1], mz_ + 3.15)], P['dark_hole'])
+
+# Z6-F Moored wooden rowboat at Ferry Pier
+bx_, by_, bz_ = FERRY_BOAT
+lm.box(bx_ - 1.35, by_ - 0.65, bz_ + 0.08, bx_ + 1.35, by_ + 0.65, bz_ + 0.52, P['timber'])
+lm.box(bx_ - 1.12, by_ - 0.45, bz_ + 0.26, bx_ + 1.12, by_ + 0.45, bz_ + 0.58, P['bark'])
+lm.done()
+
+def _set_emit(mat, strength):
+    if not mat or not mat.node_tree:
+        return
+    for n in mat.node_tree.nodes:
+        if n.type == 'EMISSION':
+            n.inputs[1].default_value = strength
+            return
+
+def light(mood):
+    pvlive.clear_lights()
+    if mood == 'morning':
+        _set_emit(P['win_lit'], 0.14)
+        _set_emit(P['lamp_glow'], 0.65)
+        _set_emit(P['fire_glow'], 1.90)
+        world_gradient('#92cde0', '#d8f2ee', .64)
+        sun('Morning_sun', (-.62, -.85, 1.05), '#fff2cd', 4.8, 1.2)
+        sun('Bounce', (.85, -.42, .44), '#bcebd8', .60, 60)
+        point('Camp_fire', (fx_, fy_, fz_ + 0.9), '#ffb050', 26, .35)
+    elif mood == 'sunset':
+        _set_emit(P['win_lit'], 1.20)
+        _set_emit(P['lamp_glow'], 1.95)
+        _set_emit(P['fire_glow'], 2.75)
+        world_gradient('#8278b8', '#f5bc94', .78)
+        sun('Sunset_sun', (.85, -.42, .45), '#ffb268', 4.4, 1.5)
+        sun('Bounce', (-.6, -.7, .52), '#a2a6de', .60, 60)
+        point('Camp_fire', (fx_, fy_, fz_ + 0.9), '#ff9c42', 44, .45)
+        point('Shrine_glow', (wx_, wy_, wz_ + 2.0), '#ffd28a', 48, .50)
+    else:
+        _set_emit(P['win_lit'], 1.65)
+        _set_emit(P['lamp_glow'], 2.95)
+        _set_emit(P['fire_glow'], 3.35)
+        world_gradient('#34529a', '#243c78', .56)
+        sun('Moon', (-.52, -.82, 1.20), '#a8c6ff', 1.48, 1.5)
+        sun('Bounce', (.78, -.55, .36), '#5c7ac8', .40, 60)
+        point('Camp_fire', (fx_, fy_, fz_ + 0.9), '#ff9a3e', 58, .45)
+        point('Shrine_glow', (wx_, wy_, wz_ + 2.0), '#ffd28a', 72, .55)
+        point('Ferry_glow', (flx, fly, FERRY_Z + 1.8), '#ffd088', 44, .40)
+        point('Mine_glow', (mx_, my_, mz_ + 2.4), '#ffbe68', 62, .45)
+
+GONE, CAST = ('Nothing_gone',), ('Nothing_cast',)
+setup_cycles(W, H, A.spp, transparent=True, exposure=-.02)
+if A.live:
+    from pvjobs import run
+    run(A, globals(), dict(
+        gone=GONE, cast=CAST, afloat=(),
+        solo={}, poses={}, houses=(),
+        dark=.2,
+    ))
+if A.walk:
+    from pvwalk import walkcheck
+    pts = {
+        'portal_west': tuple(PORTAL_WEST),
+        'fork': tuple(FORK),
+        'chest': tuple(CHEST_POS),
+        'ferry': tuple(FERRY_LANDING),
+        'portal_east': tuple(PORTAL_EAST),
+        **{k: tuple(v) for k, v in ENEMIES.items()},
+    }
+    walkcheck(V, [tuple(SPAWN)], pts, BOUNDS, os.path.join(A.out, A.name + '_walk.json'), wet=('Water',), items=A.live or None)
