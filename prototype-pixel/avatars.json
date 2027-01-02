@@ -1,0 +1,49 @@
+[
+  {
+    "id": "fox",
+    "name": "白狐剣士",
+    "theme": "ice",
+    "publicPreview": false,
+    "note": "Muse生成・プライベート検討アバター（公開時は要確認/差替）",
+    "walk": "./chars/fox_walk.png",
+    "sit": "./chars/fox_sit.png",
+    "actions": {
+      "slash": "./chars/fox_slash.png",
+      "spin": "./chars/fox_spin.png",
+      "thrust": "./chars/fox_thrust.png"
+    },
+    "seqs": {
+      "slash": "./chars/fox_slash_seq.png",
+      "spin": "./chars/fox_spin_seq.png",
+      "thrust": "./chars/fox_thrust_seq.png",
+      "idle": "./chars/fox_idle_seq.png",
+      "dodge": "./chars/fox_dodge_seq.png",
+      "hurt": "./chars/fox_hurt_seq.png",
+      "victory": "./chars/fox_victory_seq.png"
+    }
+  },
+  {
+    "id": "courier",
+    "name": "配達人",
+    "theme": "classic",
+    "publicPreview": true,
+    "walk": "./chars/courier_walk.png",
+    "sit": "./chars/courier_sit.png",
+    "actions": {
+      "slash": "./chars/courier_slash.png",
+      "spin": "./chars/courier_spin.png",
+      "thrust": "./chars/courier_thrust.png"
+    },
+    "seqs": null
+  },
+  {
+    "id": "knight",
+    "name": "騎士",
+    "theme": "classic",
+    "publicPreview": true,
+    "walk": "./chars/knight_walk.png",
+    "sit": "./chars/knight_sit.png",
+    "actions": null,
+    "seqs": null
+  }
+]

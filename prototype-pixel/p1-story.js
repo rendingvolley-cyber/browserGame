@@ -188,7 +188,7 @@ export function buildNpcDialog(npcId, p1, combat) {
         : (combat?.questStage === "boss_down" ? "（大苔を退けた記録、ちゃんと残ってるよ）" : "");
       return {
         speaker: "トワ（宿主）",
-        line: `${name}、もう名前は宿帳に書いといたよ。冷める前に食べな。広場のイサに会えばF登録できる。紹介状は出しとくよ。${legacyNote}`,
+        line: `${name}、もう名前は宿帳に書いといたよ。冷める前に食べな。広場のイサに [E] で話せばギルド登録（Fランク）できるよ。紹介状は出しとくね。${legacyNote}`,
         choices: [
           { id: "heal_rest", label: "宿で一息つく（HP全回復）" },
           { id: "close", label: "ありがとう、行ってくる" },
@@ -223,7 +223,7 @@ export function buildNpcDialog(npcId, p1, combat) {
         : "（剣士・目利きで仮固定。転職・変更はP2以降で拡張）";
       return {
         speaker: "イサ（ギルド書記）",
-        line: `身元照会、完了。${name}様。トワの保証を確認しました。基本職は剣士、固有能力は目利きとしてF登録を行います。${loanNote}${preNote}`,
+        line: `身元照会、完了。${name}様。トワの保証を確認しました。基本職は剣士、固有能力は目利きとしてギルド登録（Fランク）を行います。${loanNote}${preNote}`,
         choices: [
           { id: "register_f", label: "Fランク登録を確定（貸与武具・作業台解放）" },
           { id: "close", label: "後で登録する" },

@@ -15,9 +15,10 @@ export const AREAS = {
     id: "mossvale_valley", name: "モスヴェール谷", mood: "morning", seamless: true,
     spawn: [1.45, -7.25, 0.03], portalEast: null, portalWest: null,
     enemies: [
-      { id: "mv_slime_jetty", kind: "slime", x: 0.4, y: -7.2, z: 0.0, hp: 60 },
-      { id: "mv_slime_terrace", kind: "slime", x: -7.0, y: 0.8, z: 1.0, hp: 60 },
-      { id: "mv_slime_bridge", kind: "slime", x: 7.4, y: 5.2, z: 0.0, hp: 60 },
+      { id: "mv_slime_terrace", kind: "slime", x: -7.4, y: -5.5, z: 1.03, hp: 60 },
+      { id: "mv_slime_jetty", kind: "slime", x: -8.0, y: -3.5, z: 1.0, hp: 60 },
+      { id: "mv_slime_bridge", kind: "slime", x: 6.0, y: 5.0, z: 0.03, hp: 60 },
+      { id: "mv_slime_east", kind: "slime", x: 9.0, y: 5.2, z: 0.03, hp: 60 },
       { id: "mv_shield_east", kind: "shield", x: 9.2, y: 8.6, z: 0.0, hp: 84 },
       { id: "mv_shooter_east", kind: "shooter", x: 13.4, y: 9.2, z: 0.0, hp: 48 },
       { id: "mv_boss", kind: "boss", x: 11.0, y: 11.6, z: 0.0, hp: 520 },
@@ -167,6 +168,7 @@ export class PixelCombat {
     this.showPopups = false;
     this.showWalkGrid = false;
     this.walkGoal = null;
+    this.invalidClickFx = null;
     this.guidePath = [];
     this.guideTimer = 0;
     this.sc = new OffscreenCanvas(64, 64);
@@ -182,6 +184,8 @@ export class PixelCombat {
     this.loadedLegacyRaw = null;
     this.senaRef = null;
     this.senaAtkCd = 0;
+    this.senaPath = [];
+    this.senaPathTimer = 0;
     this.onDialogOpen = null;
     this.bellPulseT = 0;
     this.resetExpedition(true);
@@ -244,7 +248,7 @@ export class PixelCombat {
     const p1 = this.p1;
     if (p1 && this.areaId === "mossvale_valley") {
       if (!p1.innLit) return "宿の灯芯を調べて点灯";
-      if (p1.rank === "UNREG") return "広場のイサでF登録";
+      if (p1.rank === "UNREG") return "[E] イサと話す（Fランク登録）";
       if (p1.markerCleared) {
         if (p1.pierLit) return `リトナ再訪（${p1.rank}・第1章完）`;
         return `自由行動（${p1.rank}・鳴り銅${p1.ringCopper}/再生${p1.reclaimedCopper}）`;
@@ -445,7 +449,7 @@ export class PixelCombat {
       if (this.onDialogOpen) {
         this.onDialogOpen("wick", {
           speaker: "転生者の手帳（部分鑑定）",
-          line: "濡れた灯芯を調べた。表面は水を含んでいるが、**内側だけ乾いている**！ 裂いてランプに使うか、軒下の予備を探せる。",
+          line: "濡れた灯芯を調べた。表面は水を含んでいるが、「内側だけ乾いている」！ 裂いてランプに使うか、軒下の予備を探せる。",
           choices: [
             { id: "wick_split", label: "灯芯を裂いて宿に点灯（+20G・「灯し火」）", preview: "結果: 宿の窓が灯り、トワが名前を呼ぶ / 費用: 0G" },
             { id: "wick_spare", label: "軒下の予備を使う（+20G・「灯し火」）", preview: "結果: 同じく宿の窓が灯り、「灯し火」習得 / 費用: 0G" },
@@ -703,6 +707,7 @@ export class PixelCombat {
     const sena = this.senaRef;
     if (!sena || !this.p1.senaFollowing || this.areaId !== "mossvale_valley") return;
     this.senaAtkCd = Math.max(0, this.senaAtkCd - dt);
+    this.senaPathTimer -= dt;
     // Find nearest living non-boss enemy within 5.5m of player
     let target = null, bestD = 5.5;
     for (const e of this.enemies) {
@@ -710,13 +715,30 @@ export class PixelCombat {
       const d = Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]);
       if (d < bestD) { bestD = d; target = e; }
     }
-    const goal = target ? [target.x, target.y, target.z] : [this.w.p[0] - 1.1, this.w.p[1] - 0.6, this.w.p[2]];
-    const dx = goal[0] - sena.p[0], dy = goal[1] - sena.p[1], d = Math.hypot(dx, dy);
-    if (d > (target ? 1.15 : 1.35)) {
-      const spd = target ? 2.5 : 2.9;
-      sena.p = this.w.ground.step(sena.p, (dx / d) * spd * dt, (dy / d) * spd * dt);
+    // Catch up gracefully if separated across bridge/obstacles (> 7.5m)
+    const distToPlayer = Math.hypot(this.w.p[0] - sena.p[0], this.w.p[1] - sena.p[1]);
+    if (distToPlayer > 7.5) {
+      const catchCell = this.w.ground.cell([this.w.p[0] - 0.9, this.w.p[1] - 0.5, this.w.p[2]], 1.2);
+      if (catchCell >= 0) sena.p = this.w.ground.pos(catchCell);
+      this.senaPath = [];
     }
-    if (target && d <= 1.55 && this.senaAtkCd <= 0) {
+    const goal = target ? [target.x, target.y, target.z] : [this.w.p[0] - 1.1, this.w.p[1] - 0.6, this.w.p[2]];
+    const dGoal = Math.hypot(goal[0] - sena.p[0], goal[1] - sena.p[1]);
+    if (this.senaPathTimer <= 0 && dGoal > 1.35) {
+      this.senaPathTimer = 0.45;
+      const rawPath = this.w.ground.path(sena.p, goal, 1.2);
+      this.senaPath = rawPath ? rawPath.slice(1) : [];
+    }
+    if (dGoal > (target ? 1.15 : 1.35)) {
+      const wp = this.senaPath[0] || goal;
+      const dx = wp[0] - sena.p[0], dy = wp[1] - sena.p[1], d = Math.hypot(dx, dy);
+      if (d < 0.35 && this.senaPath.length) this.senaPath.shift();
+      if (d > 0.05) {
+        const spd = target ? 2.6 : 3.2;
+        sena.p = this.w.ground.step(sena.p, (dx / d) * spd * dt, (dy / d) * spd * dt);
+      }
+    }
+    if (target && dGoal <= 1.55 && this.senaAtkCd <= 0) {
       this.senaAtkCd = 1.15;
       const [su, sv] = this.w.px([target.x, target.y, target.z]);
       this.spawnSparks(su, sv - 10, 6, "#ffb0a4");
@@ -1212,6 +1234,7 @@ export class PixelCombat {
       this.w.step(dt * 1.25, keys);
     }
     if (this.walkGoal && (!this.w.way.length || this.w.seat)) this.walkGoal = null;
+    if (this.invalidClickFx) { this.invalidClickFx.t -= dt; if (this.invalidClickFx.t <= 0) this.invalidClickFx = null; }
     // Update quest marker global & recompute real A* breadcrumb path periodically
     window.__PIXEL_RPG_QUEST__ = this.questStage;
     window.__PIXEL_RPG_P1__ = this.p1;
@@ -1341,7 +1364,23 @@ export class PixelCombat {
     this.hp = Math.max(0, this.hp - dmg); this.hurtFlash = 0.22; this.invuln = 0.65; this.shake = 2.8;
     this.sfx.play("hurt"); const [hu, hv] = this.w.px(this.w.p);
     this.popup(hu, hv - 38, `-${dmg}`, "#ff7a66", true);
-    if (this.hp <= 0) { this.hp = this.maxHp; this.notify("HP全回復（ベンチでも回復可）", 2.0); }
+    if (this.hp <= 0) {
+      // Proper town defeat return (CHAPTER_01.md / GAME_BLUEPRINT.md):
+      // Keep ALL earned gold/xp/lv/relics/settledIds, reset undefeated boss HP only, return safely to Litna inn plaza!
+      this.hp = this.maxHp;
+      this.action = null; this.buffer = null; this.charging = false; this.chargeT = 0; this.pendingCharge = false;
+      this.projectiles = [];
+      for (const e of this.enemies) {
+        if (e.boss && !e.dead) { e.hp = e.maxHp; e.telegraph = 0; e.vulnT = 0; }
+      }
+      const sp = AREAS[this.areaId].spawn;
+      const sc = this.w.ground.cell(sp, 0.9);
+      if (sc >= 0) this.w.p = this.w.ground.pos(sc);
+      this.w.way = []; this.w.seat = null;
+      this.invuln = 1.6;
+      this.notify("倒れてしまった…宿場へ戻った（報酬保持・未討伐ボスのみ再配置）", 3.4);
+      this.saveNow();
+    }
   }
 
   blitClipped(g, sx, sy, worldP, footY, mood, bias = 0.14, sz = 48, flash = false) {
@@ -1407,12 +1446,13 @@ export class PixelCombat {
       }]);
     }
 
-    // Hero
+    // Hero (with crisp luminous foot ring so player never blends into NPCs!)
     out.push([this.w.near, (g) => {
       const [u, v] = this.w.px(this.w.p);
       g.fillStyle = "rgba(24,18,22,0.34)";
       g.fillRect(Math.round(u) - 7, Math.round(v) - 1, 14, 3);
       g.fillRect(Math.round(u) - 5, Math.round(v) - 2, 10, 5);
+      this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.42, "rgba(182, 248, 255, 0.72)", false);
       if (this.charging) {
         const ch = Math.min(1, this.chargeT / 0.65);
         this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.55 + ch * 0.25, ch >= 1 ? this.weapon.edge : "#f2c46a", false);
@@ -1595,16 +1635,21 @@ export class PixelCombat {
         const sr = e.boss ? 12 : (e.kind === "shield" ? 9 : 7);
         g.fillStyle = "rgba(24,18,22,0.38)"; g.fillRect(ux - sr, vy - 1, sr * 2, 3); g.fillRect(ux - sr + 2, vy - 2, sr * 2 - 4, 5);
         if (e.telegraph > 0) {
-          const col = e.telegraph < 0.28 ? "#ff6854" : "#f4b84a";
+          const urgent = e.telegraph < 0.30;
+          const col = urgent ? "#ff4e42" : "#ffcb48";
           if (e.teleKind === "line") {
-            g.fillStyle = e.telegraph < 0.35 ? "#ff6854" : "#f4b84a";
             for (let k = 1; k <= 12; k++) {
               const [lu, lv] = this.w.px([e.x + Math.cos(e.teleAngle) * k * 0.42, e.y + Math.sin(e.teleAngle) * k * 0.42, e.z]);
-              g.fillRect(Math.round(lu), Math.round(lv), 2, 1);
+              g.fillStyle = "#221210"; g.fillRect(Math.round(lu) - 1, Math.round(lv) - 1, 4, 3);
+              g.fillStyle = col; g.fillRect(Math.round(lu), Math.round(lv), 2, 1);
             }
           } else if (e.teleKind === "cone") {
-            this.drawGroundCone(g, e.x, e.y, e.z, e.teleAngle, e.boss ? (60 * Math.PI) / 180 : (40 * Math.PI) / 180, e.boss ? 2.4 : 1.5, col);
-          } else this.drawGroundCircle(g, e.x, e.y, e.z, e.boss ? 1.55 : 1.1, col, true);
+            this.drawGroundCone(g, e.x, e.y, e.z, e.teleAngle, e.boss ? (60 * Math.PI) / 180 : (40 * Math.PI) / 180, e.boss ? 2.4 : 1.5, "#221210");
+            this.drawGroundCone(g, e.x, e.y, e.z, e.teleAngle, e.boss ? (60 * Math.PI) / 180 : (40 * Math.PI) / 180, (e.boss ? 2.4 : 1.5) - 0.06, col);
+          } else {
+            this.drawGroundCircle(g, e.x, e.y, e.z, (e.boss ? 1.55 : 1.1) + 0.06, "#221210", false);
+            this.drawGroundCircle(g, e.x, e.y, e.z, e.boss ? 1.55 : 1.1, col, false);
+          }
         }
         const hop = Math.sin(this.t * (e.boss ? 2.4 : 3.4) + e.phase) > 0.55 ? -1 : 0;
         const sprKey = e.kind === "boss"
@@ -1640,11 +1685,11 @@ export class PixelCombat {
           if (dVal && dVal / 100 - 64 > own + oy * 0.5 / (32 * S34) + 0.18) occCount++;
         }
         if (occCount >= 2) {
-          const stepFrame = this.w.gone ? Math.floor(this.w.gone / 0.285) % 8 : 2;
+          // Subtle x-ray marker ring & faint silhouette so it clearly reads "BEHIND roof", NOT "standing on roof"!
           g.save();
-          g.globalAlpha = 0.58;
-          g.fillStyle = "rgba(130, 240, 255, 0.45)";
-          g.fillRect(ux - 8, vy - 30, 16, 26);
+          g.globalAlpha = 0.26;
+          this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.45, "#8ef6ff", true);
+          const stepFrame = this.w.gone ? Math.floor(this.w.gone / 0.285) % 8 : 2;
           g.drawImage(this.w.sheet, stepFrame * 64, this.w.dir * 64, 64, 64, ux - 32, vy - 58, 64, 64);
           g.restore();
         }
@@ -1680,6 +1725,21 @@ export class PixelCombat {
     if (this.walkGoal) {
       out.push([(this.walkGoal[0] - this.walkGoal[1]) * Math.SQRT1_2 + 0.01, (g) => {
         this.drawGroundCircle(g, this.walkGoal[0], this.walkGoal[1], this.walkGoal[2], 0.35 + Math.sin(this.t * 7) * 0.06, "#fff2a8", true);
+      }]);
+    }
+    // Unreachable click feedback (crisp red X ripple!)
+    if (this.invalidClickFx) {
+      out.push([995, (g) => {
+        const fx = this.invalidClickFx;
+        const a = Math.max(0, Math.min(1, fx.t / 0.65));
+        const x = Math.round(fx.u), y = Math.round(fx.v);
+        g.save();
+        g.globalAlpha = a;
+        drawLine(g, x - 5, y - 5, x + 5, y + 5, "#261214", 3);
+        drawLine(g, x + 5, y - 5, x - 5, y + 5, "#261214", 3);
+        drawLine(g, x - 4, y - 4, x + 4, y + 4, "#ff685c", 2);
+        drawLine(g, x + 4, y - 4, x - 4, y + 4, "#ff685c", 2);
+        g.restore();
       }]);
     }
     return out;
