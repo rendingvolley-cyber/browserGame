@@ -239,7 +239,7 @@ export function buildNpcDialog(npcId, p1, combat) {
       const preNote = p1.postFJobs.length > 0 ? `（登録前の実績${p1.postFJobs.length}件も算入されます）` : "";
       const loanNote = !p1.innLit
         ? "（未鑑定のため貸与灯芯で鑑定体験を行います）"
-        : "（剣士・目利きで仮固定。転職・変更はP2以降で拡張）";
+        : "（剣士・目利きとして登録を承ります）";
       return {
         speaker: "イサ（ギルド書記）",
         lines: [
