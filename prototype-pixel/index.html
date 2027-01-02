@@ -6,164 +6,281 @@
 <title>MOSSVALE — 水門に風が戻るまで (Pixel RPG)</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='6' width='20' height='20' fill='%235a9a62'/%3E%3C/svg%3E" />
 <style>
+  :root {
+    --ui-paper: #F1E3BD;
+    --ui-paper-light: #FFF3D5;
+    --ui-paper-shadow: #B99B69;
+    --ui-ink: #382F29;
+    --ui-ink-soft: #68533D;
+    --ui-brass: #C99D56;
+    --ui-teal: #23766B;
+    --ui-water: #65ADB0;
+    --ui-water-light: #BCE6D5;
+    --ui-roof: #BC6849;
+    --ui-objective: #D95740;
+    --ui-quest: #E9A936;
+    --ui-moss: #71965D;
+    --ui-focus: #FFF4AC;
+    --ui-danger: #892F28;
+    --ui-track: #493B32;
+    --ui-scrim: rgba(38, 31, 25, 0.50);
+    --ui-shadow: rgba(56, 47, 41, 0.30);
+    --font-ui: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 100%; height: 100%; background: #1a1520; overflow: hidden; font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif; color: #f6eedc; }
+  html, body { width: 100%; height: 100%; background: #261f19; overflow: hidden; font-family: var(--font-ui); color: var(--ui-ink); }
   canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
   .hud-tl {
-    position: fixed; top: 8px; left: 8px;
-    background: rgba(24, 16, 28, 0.78); border: 1px solid rgba(255, 226, 170, 0.36);
-    border-radius: 6px; padding: 4px 8px; display: flex; align-items: center; gap: 7px;
-    font-size: 11px; backdrop-filter: blur(3px);
+    position: fixed; top: 10px; left: 10px; z-index: 12;
+    background: var(--ui-paper); border: 2px solid var(--ui-ink);
+    box-shadow: inset 0 0 0 1px rgba(255,250,234,0.85), 0 3px 0 var(--ui-shadow);
+    border-radius: 12px; padding: 4px 10px 4px 5px; display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--ui-ink); cursor: pointer;
   }
-  .lv { font-weight: 800; color: #ffe278; }
-  .bar { width: 82px; height: 6px; background: rgba(16, 12, 18, 0.85); border: 1px solid rgba(255, 226, 170, 0.32); border-radius: 2px; overflow: hidden; }
-  .bar > i { display: block; height: 100%; background: #6ad178; }
-  .xp-bar { width: 82px; height: 2px; background: rgba(16, 12, 18, 0.78); margin-top: 2px; border-radius: 1px; overflow: hidden; }
-  .xp-bar > i { display: block; height: 100%; background: #78d8ff; }
-  .pips { display: flex; gap: 4px; align-items: center; }
-  .pip-wrap { display: inline-flex; align-items: center; gap: 2px; font-size: 9px; color: #dcd2bc; }
-  .pip { width: 7px; height: 7px; border-radius: 50%; background: #9efae6; border: 1px solid #1b1620; }
-  .pip.cd { background: #3d3444; }
-  .pip.th { background: #ffd25a; }
-  .pip.dg { background: #f8f0dc; }
+  .hud-portrait {
+    width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+    background: radial-gradient(circle at 35% 30%, #fff7e2, #dfcc9f);
+    border: 2px solid var(--ui-ink); box-shadow: inset 0 0 0 2px var(--ui-brass);
+    overflow: hidden; position: relative; image-rendering: pixelated;
+  }
+  .hud-portrait canvas { width: 44px; height: 44px; display: block; image-rendering: pixelated; }
+  .hud-stats { display: flex; flex-direction: column; gap: 2px; min-width: 112px; }
+  .hud-stats-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-variant-numeric: tabular-nums; }
+  .lv { font-weight: 800; color: var(--ui-teal); font-size: 12.5px; }
+  #hp-txt { font-size: 11px; font-weight: 800; color: var(--ui-ink); }
+  .bar { width: 116px; height: 8px; background: var(--ui-track); border: 1.5px solid var(--ui-ink); border-radius: 999px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, #bc6849, #e28658); transition: width 0.14s ease; }
+  .xp-bar { width: 116px; height: 4px; background: var(--ui-track); border: 1px solid var(--ui-ink); border-radius: 999px; overflow: hidden; }
+  .xp-bar > i { display: block; height: 100%; background: linear-gradient(90deg, #4b9499, #7ad3d6); transition: width 0.18s ease; }
+  .hud-gold {
+    background: var(--ui-paper-light); border: 1.5px solid var(--ui-ink); border-radius: 999px;
+    padding: 2px 8px; font-size: 11.5px; font-weight: 800; color: var(--ui-ink);
+    box-shadow: inset 0 -1px 0 var(--ui-brass); font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .hud-gold::before { content: "● "; color: #c98f22; font-size: 10px; }
   .obj-chip {
-    position: fixed; top: 38px; left: 8px;
-    background: rgba(24, 16, 28, 0.72); border: 1px solid rgba(255, 226, 170, 0.28);
-    border-radius: 6px; padding: 2px 8px; font-size: 10px; color: #ffe89a; backdrop-filter: blur(3px);
+    position: fixed; top: 68px; left: 10px; z-index: 12;
+    background: var(--ui-paper-light); border: 2px solid var(--ui-ink);
+    border-left: 5px solid var(--ui-objective);
+    box-shadow: 0 2px 0 var(--ui-shadow);
+    border-radius: 6px; padding: 3px 10px; font-size: 11.5px; font-weight: 800; color: var(--ui-ink);
+    max-width: 300px;
   }
-  .hud-gold { font-size: 10px; font-weight: 700; color: #ffd978; margin-left: 2px; }
+  .rumor-chip {
+    position: fixed; top: 96px; left: 10px; max-width: 310px; display: none; z-index: 12;
+    background: #eef6ef; border: 1.5px solid var(--ui-ink-soft); border-left: 4px solid var(--ui-teal);
+    border-radius: 6px; padding: 2px 9px; font-size: 10.5px; font-weight: 700; color: var(--ui-ink);
+    box-shadow: 0 2px 0 rgba(56,47,41,0.18);
+  }
+  .rumor-chip.show { display: block; }
   .compass {
-    position: fixed; display: none; align-items: center; gap: 3px; pointer-events: none; z-index: 10;
-    background: rgba(24, 16, 28, 0.86); border: 1px solid rgba(255, 226, 170, 0.58);
-    border-radius: 999px; padding: 2px 8px; font-size: 10.5px; font-weight: 800; color: #ffe89a;
-    backdrop-filter: blur(3px);
+    position: fixed; display: none; align-items: center; gap: 3px; pointer-events: none; z-index: 14;
+    background: var(--ui-paper-light); border: 2px solid var(--ui-ink);
+    border-radius: 999px; padding: 2px 10px; font-size: 11px; font-weight: 800; color: var(--ui-ink);
+    box-shadow: 0 2px 0 var(--ui-shadow);
   }
   .compass.show { display: flex; }
   .boss-bar {
-    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
-    display: none; flex-direction: column; align-items: center; gap: 2px;
-    background: rgba(24, 16, 28, 0.84); border: 1px solid rgba(255, 196, 110, 0.55);
-    border-radius: 6px; padding: 3px 12px 5px; min-width: 240px; backdrop-filter: blur(3px);
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 16;
+    display: none; flex-direction: column; align-items: center; gap: 3px;
+    background: var(--ui-paper); border: 2px solid var(--ui-ink);
+    box-shadow: inset 0 0 0 1.5px var(--ui-brass), 0 3px 0 var(--ui-shadow);
+    border-radius: 10px; padding: 4px 14px 6px; min-width: 280px;
   }
   .boss-bar.show { display: flex; }
-  .boss-bar span { font-size: 10.5px; font-weight: 800; color: #ffd478; letter-spacing: 0.04em; }
-  .boss-bar .bar { width: 216px; height: 7px; }
-  .boss-bar .bar > i { background: linear-gradient(90deg, #e86b3a, #f5b942); }
-  .menu-sep { border-top: 1px solid rgba(255,226,170,0.18); margin: 2px 0; padding-top: 4px; font-size: 9.5px; color: #c8bea8; }
+  .boss-bar span { font-size: 12px; font-weight: 800; color: var(--ui-danger); letter-spacing: 0.03em; font-variant-numeric: tabular-nums; }
+  .boss-bar .bar { width: 248px; height: 9px; }
+  .boss-bar .bar > i { background: linear-gradient(90deg, #9e3326, #df7042, #f1b44c); }
+  .menu-sep { border-top: 1.5px dashed var(--ui-paper-shadow); margin: 3px 0; padding-top: 5px; font-size: 10.5px; font-weight: 800; color: var(--ui-ink-soft); }
   .hud-tr {
-    position: fixed; top: 8px; right: 8px; display: flex; gap: 6px; align-items: center; z-index: 15;
+    position: fixed; top: 10px; right: 10px; display: flex; gap: 6px; align-items: center; z-index: 15;
   }
   .menu-btn, .build-btn, .map-btn {
-    background: rgba(24, 16, 28, 0.78); border: 1px solid rgba(255, 226, 170, 0.36);
-    color: #f6eedc; border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
-    backdrop-filter: blur(3px); white-space: nowrap;
+    background: var(--ui-paper-light); border: 2px solid var(--ui-ink);
+    color: var(--ui-ink); border-radius: 8px; padding: 5px 11px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+    box-shadow: inset 0 -2px 0 var(--ui-paper-shadow), 0 2px 0 var(--ui-shadow); white-space: nowrap;
+    transition: transform 0.08s ease, background 0.1s ease;
   }
-  .build-btn { border-color: rgba(158, 250, 230, 0.42); color: #b8f6ff; }
-  .map-btn { background: rgba(34, 24, 18, 0.84); border-color: rgba(255, 214, 130, 0.56); color: #ffe69a; }
+  .menu-btn:hover, .build-btn:hover, .map-btn:hover { background: var(--ui-water-light); transform: translateY(-1px); }
+  .map-btn { border-bottom-color: var(--ui-brass); }
+  .build-btn { background: #e8f5f1; border-color: var(--ui-teal); color: var(--ui-ink); }
   .menu-panel {
-    position: fixed; top: 38px; right: 8px; display: none; flex-direction: column; gap: 6px;
-    background: rgba(24, 16, 28, 0.94); border: 1px solid rgba(255, 226, 170, 0.42);
-    border-radius: 8px; padding: 9px 11px; font-size: 11px; min-width: 222px; backdrop-filter: blur(6px);
+    position: fixed; top: 48px; right: 10px; display: none; flex-direction: column; gap: 6px; z-index: 22;
+    background: var(--ui-paper); border: 2px solid var(--ui-ink);
+    box-shadow: inset 0 0 0 1px rgba(255,250,234,0.85), 0 8px 20px var(--ui-shadow);
+    border-radius: 12px; padding: 10px 12px; font-size: 11.5px; min-width: 248px; color: var(--ui-ink);
   }
   .menu-panel.open { display: flex; }
-  .menu-row { display: flex; gap: 4px; align-items: center; justify-content: space-between; }
+  .menu-row { display: flex; gap: 5px; align-items: center; justify-content: space-between; }
   .menu-row button {
-    border: 1px solid rgba(255,226,170,0.28); background: rgba(255,255,255,0.08); color: #f6eedc;
-    border-radius: 4px; padding: 2px 7px; font: inherit; font-size: 10.5px; cursor: pointer; font-weight: 700;
+    border: 1.5px solid var(--ui-ink-soft); background: var(--ui-paper-light); color: var(--ui-ink);
+    border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 11px; cursor: pointer; font-weight: 800;
   }
-  .menu-row button[aria-pressed=true] { background: #f4cc72; color: #2a1d26; }
-  .menu-row button:disabled { opacity: 0.45; cursor: default; }
+  .menu-row button[aria-pressed=true] { background: var(--ui-teal); color: var(--ui-paper-light); border-color: var(--ui-ink); }
+  .menu-row button:disabled { opacity: 0.48; cursor: default; }
   .pause-overlay {
     position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
-    background: rgba(14, 10, 18, 0.56); backdrop-filter: blur(3px); z-index: 20;
+    background: var(--ui-scrim); backdrop-filter: blur(2px); z-index: 25;
   }
   .pause-overlay.open { display: flex; }
   .pause-card {
-    background: rgba(26, 18, 30, 0.96); border: 1.5px solid rgba(255, 226, 170, 0.50);
-    border-radius: 10px; padding: 16px 22px; min-width: 260px; text-align: center; line-height: 1.65;
+    background: var(--ui-paper); border: 2.5px solid var(--ui-ink);
+    box-shadow: inset 0 0 0 2px var(--ui-brass), 0 12px 28px rgba(30,22,16,0.45);
+    border-radius: 14px; padding: 20px 26px; min-width: 290px; text-align: center; line-height: 1.6; color: var(--ui-ink);
   }
-  .pause-card h2 { font-size: 15px; color: #ffe278; margin-bottom: 4px; }
-  .pause-card p { font-size: 11.5px; color: #e8dec8; margin-bottom: 10px; }
+  .pause-card h2 { font-size: 19px; font-weight: 800; color: var(--ui-ink); margin-bottom: 4px; }
+  .pause-card p { font-size: 12px; color: var(--ui-ink-soft); margin-bottom: 12px; }
   .pause-card button {
-    background: #f4cc72; color: #2a1d26; border: 0; border-radius: 6px; padding: 5px 14px;
-    font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; margin: 0 4px;
+    background: linear-gradient(180deg, #ffd975 0%, #dca43f 100%); color: #24180e;
+    border: 2px solid var(--ui-ink); border-radius: 8px; padding: 7px 18px;
+    font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; margin: 0 4px;
+    box-shadow: 0 2px 0 var(--ui-shadow);
   }
+  .pause-card button.sec { background: var(--ui-paper-light); color: var(--ui-ink); }
   .p1-overlay {
     position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
-    background: rgba(12, 10, 18, 0.62); backdrop-filter: blur(2px); z-index: 25; padding: 14px;
+    background: rgba(38, 31, 25, 0.56); backdrop-filter: blur(2px); z-index: 27; padding: 14px;
   }
   .p1-overlay.open { display: flex; }
   .p1-card {
-    background: rgba(24, 18, 30, 0.96); border: 1.5px solid rgba(255, 226, 170, 0.55);
-    border-radius: 10px; padding: 14px 18px; width: min(440px, 94vw); color: #f6eedc; line-height: 1.55;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    background: linear-gradient(180deg, #fff5dc 0%, #f1e3bd 100%);
+    border: 2.5px solid var(--ui-ink); border-radius: 16px; padding: 18px 22px;
+    width: min(460px, 94vw); color: var(--ui-ink); line-height: 1.6; text-align: center;
+    box-shadow: inset 0 0 0 2px var(--ui-brass), 0 14px 36px rgba(30,22,16,0.48);
   }
-  .p1-card h2 { font-size: 14px; color: #ffe278; margin-bottom: 6px; }
-  .p1-card p { font-size: 12px; color: #efe4cc; margin-bottom: 10px; white-space: pre-line; }
-  .p1-input-row { display: flex; gap: 6px; margin-bottom: 8px; }
+  .p1-intro-hero {
+    width: 82px; height: 82px; margin: 0 auto 8px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fffaf0, #e1cda0);
+    border: 2.5px solid var(--ui-ink); box-shadow: inset 0 0 0 3px var(--ui-brass);
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .p1-intro-hero canvas { width: 76px; height: 76px; image-rendering: pixelated; }
+  .p1-card h2 { font-size: 18px; font-weight: 800; color: var(--ui-ink); margin-bottom: 6px; letter-spacing: 0.04em; }
+  .p1-card p { font-size: 12.5px; color: var(--ui-ink-soft); margin-bottom: 12px; white-space: pre-line; text-align: left; }
+  .p1-input-row { display: flex; gap: 8px; margin-bottom: 10px; }
   .p1-input-row input {
-    flex: 1; padding: 6px 9px; border-radius: 6px; border: 1px solid rgba(255,226,170,0.42);
-    background: rgba(14,10,18,0.85); color: #fff8e0; font: inherit; font-size: 12px;
+    flex: 1; padding: 8px 11px; border-radius: 8px; border: 2px solid var(--ui-ink);
+    background: #fffaf0; color: var(--ui-ink); font: inherit; font-size: 13px; font-weight: 700;
   }
   .p1-btn-primary {
-    background: #f4cc72; color: #2a1d26; border: 0; border-radius: 6px; padding: 6px 13px;
-    font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+    background: linear-gradient(180deg, #ffd975 0%, #dca43f 100%); color: #24180e;
+    border: 2px solid var(--ui-ink); border-radius: 8px; padding: 8px 16px;
+    font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap;
   }
   .p1-btn-sub {
-    background: rgba(255,255,255,0.09); color: #f6eedc; border: 1px solid rgba(255,226,170,0.32);
-    border-radius: 6px; padding: 6px 11px; font: inherit; font-size: 11.5px; cursor: pointer;
+    background: var(--ui-paper-light); color: var(--ui-ink-soft); border: 1.5px solid var(--ui-ink-soft);
+    border-radius: 8px; padding: 6px 14px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
   }
+  /* Cozy Atlas NPC Dialogue Box with Live Cute Portrait Frame! */
   .p1-dialog {
-    position: fixed; left: 50%; bottom: 42px; transform: translateX(-50%);
-    display: none; flex-direction: column; gap: 6px; width: min(560px, 94vw);
-    background: rgba(22, 16, 28, 0.96); border: 1.5px solid rgba(255, 226, 170, 0.52);
-    border-radius: 10px; padding: 11px 14px; z-index: 24; box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+    display: none; flex-direction: row; align-items: flex-start; gap: 12px; width: min(740px, 95vw);
+    background: linear-gradient(180deg, #fff5dc 0%, #f1e3bd 100%);
+    border: 2.5px solid var(--ui-ink); border-radius: 14px; padding: 12px 15px; z-index: 26;
+    box-shadow: inset 0 0 0 2px var(--ui-brass), 0 10px 28px rgba(32,24,18,0.45);
+    color: var(--ui-ink);
   }
   .p1-dialog.open { display: flex; }
-  .p1-dialog-speaker { font-size: 12px; font-weight: 800; color: #ffe278; }
-  .p1-dialog-line { font-size: 12px; color: #f6eedc; line-height: 1.55; white-space: pre-line; }
+  .p1-portrait-frame {
+    width: 108px; height: 108px; border-radius: 12px; flex-shrink: 0;
+    background: radial-gradient(circle at 40% 28%, #fffaf0, #dfd0a8);
+    border: 2.5px solid var(--ui-ink); box-shadow: inset 0 0 0 2px var(--ui-brass), 0 3px 0 rgba(56,47,41,0.22);
+    overflow: hidden; display: flex; align-items: center; justify-content: center;
+  }
+  .p1-portrait-frame.hidden { display: none; }
+  .p1-portrait-frame canvas { width: 108px; height: 108px; display: block; image-rendering: pixelated; }
+  .p1-dialog-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .p1-dialog-speaker {
+    display: inline-block; align-self: flex-start; font-size: 13px; font-weight: 800;
+    background: var(--ui-teal); color: var(--ui-paper-light); padding: 2px 11px; border-radius: 999px;
+    border: 1.5px solid var(--ui-ink);
+  }
+  .p1-dialog-line { font-size: 14px; font-weight: 600; color: var(--ui-ink); line-height: 1.6; white-space: pre-line; }
   .p1-choices { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
   .p1-choice-btn {
-    text-align: left; background: rgba(255,255,255,0.08); color: #fff8e4;
-    border: 1px solid rgba(255,226,170,0.34); border-radius: 6px; padding: 6px 10px;
-    font: inherit; font-size: 11.5px; cursor: pointer; display: flex; flex-direction: column; gap: 2px;
+    text-align: left; background: var(--ui-paper-light); color: var(--ui-ink);
+    border: 1.5px solid var(--ui-ink-soft); border-radius: 8px; padding: 7px 11px;
+    font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; gap: 2px;
+    box-shadow: 0 2px 0 rgba(56,47,41,0.16);
   }
-  .p1-choice-btn:hover:not(:disabled) { background: rgba(244,204,114,0.22); border-color: #ffe278; }
-  .p1-choice-btn:disabled { opacity: 0.52; cursor: not-allowed; }
-  .p1-choice-preview { font-size: 10px; color: #9efae6; }
-  .p1-log { max-height: 92px; overflow-y: auto; font-size: 9.5px; color: #dcd2bc; line-height: 1.45; border-top: 1px solid rgba(255,226,170,0.16); padding-top: 4px; }
-  .rumor-chip {
-    position: fixed; top: 68px; left: 8px; max-width: 340px; display: none;
-    background: rgba(24, 18, 30, 0.80); border: 1px solid rgba(158, 250, 230, 0.42);
-    border-radius: 6px; padding: 3px 8px; font-size: 10px; color: #b8f6ff;
-  }
-  .rumor-chip.show { display: block; }
+  .p1-choice-btn:hover:not(:disabled) { background: var(--ui-water-light); border-color: var(--ui-teal); }
+  .p1-choice-btn:disabled { opacity: 0.54; cursor: not-allowed; }
+  .p1-choice-preview { font-size: 10.5px; color: var(--ui-teal); font-weight: 700; }
+  .p1-log { max-height: 160px; overflow-y: auto; font-size: 11px; color: var(--ui-ink); line-height: 1.5; border-top: 1.5px dashed var(--ui-paper-shadow); padding-top: 6px; }
   .boot-loader {
     position: fixed; inset: 0; display: flex; flex-direction: column; gap: 8px;
-    align-items: center; justify-content: center; background: #1a1520; color: #ffe278;
-    font-size: 13px; font-weight: 700; z-index: 50; transition: opacity 0.25s ease;
+    align-items: center; justify-content: center; background: #261f19; color: #ffe69a;
+    font-size: 14px; font-weight: 800; z-index: 50; transition: opacity 0.25s ease;
   }
   .boot-loader.hidden { opacity: 0; pointer-events: none; }
-  .dev-details summary { cursor: pointer; font-size: 9.5px; color: #c8bea8; border-top: 1px solid rgba(255,226,170,0.18); padding-top: 4px; margin-top: 2px; list-style: none; }
+  .dev-details summary { cursor: pointer; font-size: 10.5px; font-weight: 700; color: var(--ui-ink-soft); border-top: 1.5px dashed var(--ui-paper-shadow); padding-top: 5px; margin-top: 3px; list-style: none; }
   .dev-details summary::-webkit-details-marker { display: none; }
   .dev-details .menu-row { margin-top: 5px; }
+  /* Tabbed Traveler's Ledger ([K] 旅人の手帳) */
   .p2-panel {
-    position: fixed; top: 38px; left: 50%; transform: translateX(-50%);
-    display: none; flex-direction: column; gap: 6px; width: min(560px, 95vw); max-height: calc(100vh - 90px);
-    overflow-y: auto; background: rgba(22, 16, 28, 0.96); border: 1.5px solid rgba(158, 250, 230, 0.48);
-    border-radius: 10px; padding: 11px 14px; font-size: 11px; z-index: 26;
-    box-shadow: 0 12px 30px rgba(0,0,0,0.48);
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    display: none; flex-direction: column; gap: 8px; width: min(760px, 95vw); max-height: min(560px, calc(100vh - 28px));
+    background: linear-gradient(180deg, #fff5dc 0%, #f1e3bd 100%); border: 2.5px solid var(--ui-ink);
+    box-shadow: inset 0 0 0 2px var(--ui-brass), 0 16px 40px rgba(30,22,16,0.52);
+    border-radius: 14px; padding: 12px 15px; font-size: 12px; z-index: 26; color: var(--ui-ink);
   }
   .p2-panel.open { display: flex; }
-  .p2-sec { border-top: 1px solid rgba(255,226,170,0.16); padding-top: 5px; display: flex; flex-direction: column; gap: 4px; }
-  .p2-sec-title { font-size: 10.5px; font-weight: 800; color: #9efae6; }
-  .p2-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-  .p2-btn {
-    border: 1px solid rgba(255,226,170,0.28); background: rgba(255,255,255,0.08); color: #f6eedc;
-    border-radius: 5px; padding: 3px 8px; font: inherit; font-size: 10.5px; cursor: pointer; font-weight: 700;
+  .p2-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1.5px solid var(--ui-paper-shadow); padding-bottom: 6px; }
+  .p2-title { font-size: 15px; font-weight: 800; color: var(--ui-ink); }
+  .p2-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
+  .p2-tab {
+    border: 1.5px solid var(--ui-ink-soft); background: var(--ui-paper-light); color: var(--ui-ink);
+    border-radius: 8px 8px 4px 4px; padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
   }
-  .p2-btn[aria-pressed=true] { background: #9efae6; color: #1b1620; }
-  .p2-btn:disabled { opacity: 0.45; cursor: default; }
+  .p2-tab[aria-selected=true] { background: var(--ui-teal); color: var(--ui-paper-light); border-color: var(--ui-ink); }
+  .p2-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+  .p2-sec { background: rgba(255,249,232,0.72); border: 1.5px solid var(--ui-paper-shadow); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .p2-sec-title { font-size: 11.5px; font-weight: 800; color: var(--ui-teal); }
+  .p2-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .p2-btn {
+    border: 1.5px solid var(--ui-ink-soft); background: var(--ui-paper-light); color: var(--ui-ink);
+    border-radius: 7px; padding: 4px 10px; font: inherit; font-size: 11.5px; cursor: pointer; font-weight: 800;
+    box-shadow: 0 1px 0 rgba(56,47,41,0.18);
+  }
+  .p2-btn:hover:not(:disabled) { background: var(--ui-water-light); border-color: var(--ui-teal); }
+  .p2-btn[aria-pressed=true] { background: var(--ui-teal); color: var(--ui-paper-light); border-color: var(--ui-ink); }
+  .p2-btn:disabled { opacity: 0.48; cursor: default; }
+  /* Bottom Cozy Skill Dock (unifies Keyboard / Gamepad, replaces 回・突・避 & #keys wall!) */
+  .skill-dock {
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 12;
+    display: flex; gap: 5px; align-items: flex-end; pointer-events: auto;
+  }
+  .sd-slot {
+    min-width: 66px; height: 54px; padding: 3px 6px; border-radius: 10px;
+    background: var(--ui-paper); border: 2px solid var(--ui-ink);
+    box-shadow: inset 0 0 0 1px rgba(255,250,234,0.85), 0 3px 0 var(--ui-shadow);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    cursor: pointer; position: relative; color: var(--ui-ink); font: inherit; overflow: hidden;
+  }
+  .sd-slot.primary { background: linear-gradient(180deg, #fff5d8 0%, #f1d99a 100%); }
+  .sd-slot:hover { background: var(--ui-water-light); }
+  .sd-slot:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ui-shadow); }
+  .sd-slot.on-cd { filter: saturate(0.45) brightness(0.92); }
+  .sd-key { font-size: 9.5px; font-weight: 800; color: var(--ui-ink-soft); line-height: 1; }
+  .sd-name { font-size: 11px; font-weight: 800; color: var(--ui-ink); line-height: 1.15; white-space: nowrap; }
+  .sd-cd {
+    position: absolute; inset: 0; background: rgba(56, 47, 41, 0.72); color: #fff3d5;
+    display: none; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums;
+  }
+  .sd-slot.on-cd .sd-cd { display: flex; }
+  .sd-ctx { background: #e8f5f1; border-color: var(--ui-teal); }
+  .p1-dialog.open ~ .skill-dock, .wm-overlay.open ~ .skill-dock, .p1-overlay.open ~ .skill-dock { display: none !important; }
+  @media (pointer: coarse) and (orientation: landscape) { .skill-dock { display: none; } }
+  @media (max-height: 500px), (max-width: 900px) {
+    .hud-portrait { width: 34px; height: 34px; }
+    .hud-portrait canvas { width: 34px; height: 34px; }
+    .bar, .xp-bar { width: 84px; }
+    .obj-chip { top: 58px; font-size: 10.5px; }
+    .p1-portrait-frame { width: 74px; height: 74px; }
+    .p1-portrait-frame canvas { width: 74px; height: 74px; }
+    .p1-dialog { bottom: 8px; padding: 8px 10px; gap: 8px; }
+    .p1-dialog-line { font-size: 12.5px; }
+  }
   /* FF12-style Interactive Hybrid World Map Overlay (Astra WORLD_MAP_DESIGN_ASTRA.md) */
   .wm-overlay {
     position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
@@ -288,47 +405,36 @@
   .touch-hud { display: none; pointer-events: none; position: fixed; inset: 0; z-index: 18; }
   @media (pointer: coarse) and (orientation: landscape) { .touch-hud { display: block; } .keys { display: none; } }
   .touch-stick {
-    position: fixed; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom));
-    width: 112px; height: 112px; border-radius: 50%; pointer-events: auto; touch-action: none;
-    background: rgba(24,18,30,0.42); border: 1.5px solid rgba(255,226,170,0.38);
+    position: fixed; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom));
+    width: 104px; height: 104px; border-radius: 50%; pointer-events: auto; touch-action: none;
+    background: rgba(241, 227, 189, 0.48); border: 2px solid var(--ui-ink);
+    box-shadow: inset 0 0 0 2px rgba(201,157,86,0.65);
     display: flex; align-items: center; justify-content: center;
   }
-  .touch-knob { width: 42px; height: 42px; border-radius: 50%; background: rgba(158,250,230,0.58); border: 1px solid #fff8dc; }
+  .touch-knob { width: 42px; height: 42px; border-radius: 50%; background: var(--ui-paper-light); border: 2px solid var(--ui-ink); box-shadow: 0 2px 0 var(--ui-shadow); }
   .touch-btn {
     position: fixed; border-radius: 50%; pointer-events: auto; touch-action: none;
-    background: rgba(24,18,30,0.68); border: 1.5px solid rgba(255,226,170,0.48); color: #fff8e0;
+    background: var(--ui-paper-light); border: 2px solid var(--ui-ink); color: var(--ui-ink);
     font: inherit; font-weight: 800; display: flex; align-items: center; justify-content: center; user-select: none;
+    box-shadow: inset 0 -2px 0 var(--ui-paper-shadow), 0 2px 0 var(--ui-shadow);
   }
-  .touch-btn:active { background: rgba(244,204,114,0.65); color: #22161c; }
-  .tb-atk { width: 64px; height: 64px; right: max(20px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); font-size: 13px; border-color: #ffe278; }
-  .tb-dodge { width: 56px; height: 56px; right: max(94px, calc(env(safe-area-inset-right) + 74px)); bottom: max(20px, env(safe-area-inset-bottom)); font-size: 11px; }
-  .tb-ctx { width: 48px; height: 48px; right: max(18px, env(safe-area-inset-right)); bottom: max(100px, calc(env(safe-area-inset-bottom) + 78px)); font-size: 11px; border-color: #9efae6; }
-  .tb-s1 { width: 46px; height: 46px; right: max(84px, calc(env(safe-area-inset-right) + 64px)); bottom: max(88px, calc(env(safe-area-inset-bottom) + 66px)); font-size: 10px; }
-  .tb-s2 { width: 46px; height: 46px; right: max(136px, calc(env(safe-area-inset-right) + 116px)); bottom: max(80px, calc(env(safe-area-inset-bottom) + 58px)); font-size: 10px; }
-  .tb-s3 { width: 46px; height: 46px; right: max(156px, calc(env(safe-area-inset-right) + 136px)); bottom: max(28px, calc(env(safe-area-inset-bottom) + 6px)); font-size: 10px; }
-  @media (min-width: 1600px) {
-    .hud-tl { padding: 6px 12px; gap: 9px; font-size: 13px; }
-    .hud-tl .bar { width: 108px; height: 8px; }
-    .xp-bar { width: 108px; height: 3px; }
-    .hud-gold, .pip-wrap { font-size: 12px; }
-    .obj-chip { top: 48px; font-size: 12px; padding: 3px 10px; }
-    .menu-btn { font-size: 13px; padding: 6px 12px; }
-    .compass { font-size: 13px; padding: 4px 11px; }
-    .toast { font-size: 13px; bottom: 42px; }
-    .keys { font-size: 13px; padding: 4px 15px; }
-  }
+  .touch-btn:active { background: var(--ui-water-light); transform: translateY(1px); }
+  .tb-atk { width: 60px; height: 60px; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); font-size: 13px; background: linear-gradient(180deg, #fff2c6 0%, #ecc468 100%); }
+  .tb-dodge { width: 52px; height: 52px; right: max(86px, calc(env(safe-area-inset-right) + 68px)); bottom: max(18px, env(safe-area-inset-bottom)); font-size: 11px; }
+  .tb-ctx { width: 46px; height: 46px; right: max(18px, env(safe-area-inset-right)); bottom: max(88px, calc(env(safe-area-inset-bottom) + 70px)); font-size: 11px; background: #e8f5f1; border-color: var(--ui-teal); }
+  .tb-s1 { width: 44px; height: 44px; right: max(74px, calc(env(safe-area-inset-right) + 56px)); bottom: max(84px, calc(env(safe-area-inset-bottom) + 66px)); font-size: 10px; }
+  .tb-s2 { width: 44px; height: 44px; right: max(124px, calc(env(safe-area-inset-right) + 106px)); bottom: max(84px, calc(env(safe-area-inset-bottom) + 66px)); font-size: 10px; }
+  .tb-s3 { width: 44px; height: 44px; right: max(174px, calc(env(safe-area-inset-right) + 156px)); bottom: max(84px, calc(env(safe-area-inset-bottom) + 66px)); font-size: 10px; }
+  .tb-s4 { width: 44px; height: 44px; right: max(146px, calc(env(safe-area-inset-right) + 128px)); bottom: max(22px, calc(env(safe-area-inset-bottom) + 4px)); font-size: 10px; }
   .toast {
-    position: fixed; bottom: 36px; left: 50%; transform: translateX(-50%);
-    background: rgba(24, 16, 28, 0.88); border: 1px solid rgba(255, 226, 170, 0.42);
-    border-radius: 999px; padding: 3px 12px; font-size: 11px; color: #ffe89a; display: none; white-space: nowrap;
+    position: fixed; top: 52px; right: 12px; z-index: 19;
+    background: var(--ui-paper-light); border: 2px solid var(--ui-ink);
+    border-left: 5px solid var(--ui-quest);
+    border-radius: 8px; padding: 4px 12px; font-size: 11.5px; font-weight: 800; color: var(--ui-ink);
+    display: none; white-space: nowrap; box-shadow: 0 3px 0 var(--ui-shadow);
   }
-  .keys {
-    position: fixed; bottom: 7px; left: 50%; transform: translateX(-50%);
-    background: rgba(24, 16, 28, 0.80); border: 1px solid rgba(255, 226, 170, 0.30);
-    border-radius: 999px; padding: 2px 12px;
-    font-size: 11px; color: #f6eedc; white-space: nowrap; backdrop-filter: blur(4px);
-  }
-  .p1-choices button:focus-visible, .p2-btn:focus-visible, .p1-choices button:focus, .p2-btn:focus { outline: 2px solid #ffe278; outline-offset: 2px; background: rgba(255,226,120,0.20) !important; }
+  .keys { display: none; }
+  .p1-choices button:focus-visible, .p2-btn:focus-visible, .p2-tab:focus-visible, .p1-choices button:focus, .p2-btn:focus, .sd-slot:focus-visible { outline: 2.5px solid var(--ui-ink); outline-offset: 1px; box-shadow: 0 0 0 4px var(--ui-focus) !important; background: var(--ui-water-light) !important; color: var(--ui-ink) !important; }
 </style>
 </head>
 <body>
@@ -337,19 +443,14 @@
   <div style="font-size:11px;color:#e8dec8;font-weight:400">リトナの川岸を読み込み中…</div>
 </div>
 <canvas id="view" tabindex="0"></canvas>
-<div class="hud-tl" id="hud-tl">
-  <span class="lv" id="lv">Lv.1</span>
-  <div>
+<div class="hud-tl" id="hud-tl" title="旅人の手帳を開く [K]">
+  <div class="hud-portrait"><canvas id="hero-portrait-cv" width="64" height="64"></canvas></div>
+  <div class="hud-stats">
+    <div class="hud-stats-top"><span class="lv" id="lv">Lv.1</span><span id="hp-txt">100/100</span></div>
     <div class="bar"><i id="hp-fill" style="width:100%"></i></div>
     <div class="xp-bar"><i id="xp-fill" style="width:0%"></i></div>
   </div>
-  <span id="hp-txt" style="font-size:10px;min-width:22px;text-align:right">100</span>
   <span class="hud-gold" id="hud-gold">0G</span>
-  <div class="pips" title="回転 / 突き / 回避">
-    <span class="pip-wrap"><i class="pip" id="pip-spin"></i>回</span>
-    <span class="pip-wrap"><i class="pip th" id="pip-thrust"></i>突</span>
-    <span class="pip-wrap"><i class="pip dg" id="pip-dodge"></i>避</span>
-  </div>
 </div>
 <div class="obj-chip" id="obj-chip">宿の灯芯を調べて点灯</div>
 <div class="rumor-chip" id="rumor-chip"></div>
@@ -357,7 +458,7 @@
 <div class="boss-bar" id="boss-bar"><span id="boss-name">大苔スライム</span><div class="bar"><i id="boss-fill" style="width:100%"></i></div></div>
 <div class="hud-tr" id="hud-tr">
   <button class="map-btn" id="btn-map" aria-expanded="false">地図[M]</button>
-  <button class="build-btn" id="btn-build" aria-expanded="false">育成[K]</button>
+  <button class="build-btn" id="btn-build" aria-expanded="false">手帳[K]</button>
   <button class="menu-btn" id="btn-menu" aria-expanded="false">メニュー</button>
 </div>
 <div class="wm-overlay" id="world-map" role="dialog" aria-modal="true" aria-label="旅人の地図">
@@ -447,16 +548,17 @@
 </div>
 <div class="pause-overlay" id="pause-overlay">
   <div class="pause-card">
-    <h2>一時停止</h2>
+    <h2>ひとやすみ</h2>
     <p id="pause-reason">ポーズ中</p>
-    <p id="pause-summary" style="font-size:10.5px;color:#ffe29a"></p>
-    <button id="btn-resume">再開</button>
-    <button id="btn-pause-menu" style="background:#463850;color:#f6eedc">メニュー</button>
+    <p id="pause-summary" style="font-size:11.5px;color:var(--ui-teal);font-weight:800"></p>
+    <button id="btn-resume">再開する</button>
+    <button id="btn-pause-menu" class="sec">メニュー</button>
   </div>
 </div>
 <div class="p1-overlay" id="p1-intro">
   <div class="p1-card">
-    <h2>渡し場に灯る朝 — リトナの川岸</h2>
+    <div class="p1-intro-hero"><canvas id="intro-portrait-cv" width="64" height="64"></canvas></div>
+    <h2>渡し場に灯る朝</h2>
     <p>停電の夜、対岸に並んだ灯りを見つめていたはずが、気づけば見知らぬ川岸で目を覚ました。
 所持金 0G、身分証も仕事もない。宿の窓は暗く、宿主トワが困っている。</p>
     <div class="p1-input-row">
@@ -467,21 +569,35 @@
   </div>
 </div>
 <div class="p1-dialog" id="p1-dialog">
-  <div class="p1-dialog-speaker" id="p1-dialog-speaker"></div>
-  <div class="p1-dialog-line" id="p1-dialog-line"></div>
-  <div class="p1-choices" id="p1-choices"></div>
+  <div class="p1-portrait-frame hidden" id="p1-portrait-frame"><canvas id="npc-portrait-cv" width="64" height="64"></canvas></div>
+  <div class="p1-dialog-body">
+    <div class="p1-dialog-speaker" id="p1-dialog-speaker"></div>
+    <div class="p1-dialog-line" id="p1-dialog-line"></div>
+    <div class="p1-choices" id="p1-choices"></div>
+  </div>
+</div>
+<div class="skill-dock" id="skill-dock" aria-label="スキルと操作">
+  <button class="sd-slot primary" id="sd-atk" type="button"><span class="sd-key" id="sdk-atk">1</span><span class="sd-name" id="sdn-atk">斬</span><span class="sd-cd" id="sdc-atk"></span></button>
+  <button class="sd-slot" id="sd-s0" type="button"><span class="sd-key" id="sdk-s0">2</span><span class="sd-name" id="sdn-s0">技1</span><span class="sd-cd" id="sdc-s0"></span></button>
+  <button class="sd-slot" id="sd-s1" type="button"><span class="sd-key" id="sdk-s1">3</span><span class="sd-name" id="sdn-s1">技2</span><span class="sd-cd" id="sdc-s1"></span></button>
+  <button class="sd-slot" id="sd-s2" type="button"><span class="sd-key" id="sdk-s2">4</span><span class="sd-name" id="sdn-s2">技3</span><span class="sd-cd" id="sdc-s2"></span></button>
+  <button class="sd-slot" id="sd-s3" type="button"><span class="sd-key" id="sdk-s3">5</span><span class="sd-name" id="sdn-s3">技4</span><span class="sd-cd" id="sdc-s3"></span></button>
+  <button class="sd-slot" id="sd-dg" type="button"><span class="sd-key" id="sdk-dg">Space</span><span class="sd-name">回避</span><span class="sd-cd" id="sdc-dg"></span></button>
+  <button class="sd-slot" id="sd-bell" type="button"><span class="sd-key" id="sdk-bell">B</span><span class="sd-name">寄せ鈴</span><span class="sd-cd" id="sdc-bell"></span></button>
+  <button class="sd-slot sd-ctx" id="sd-ctx" type="button"><span class="sd-key" id="sdk-ctx">E</span><span class="sd-name" id="sdn-ctx">話す</span></button>
 </div>
 <div class="touch-hud" id="touch-hud">
   <div class="touch-stick" id="touch-stick"><div class="touch-knob" id="touch-knob"></div></div>
   <button class="touch-btn tb-atk" id="tb-atk">斬</button>
-  <button class="touch-btn tb-dodge" id="tb-dodge">避</button>
-  <button class="touch-btn tb-ctx" id="tb-ctx">E</button>
-  <button class="touch-btn tb-s1" id="tb-s1">技2</button>
-  <button class="touch-btn tb-s2" id="tb-s2">技3</button>
-  <button class="touch-btn tb-s3" id="tb-s3">技4</button>
+  <button class="touch-btn tb-dodge" id="tb-dodge">回避</button>
+  <button class="touch-btn tb-ctx" id="tb-ctx">話</button>
+  <button class="touch-btn tb-s1" id="tb-s1">技1</button>
+  <button class="touch-btn tb-s2" id="tb-s2">技2</button>
+  <button class="touch-btn tb-s3" id="tb-s3">技3</button>
+  <button class="touch-btn tb-s4" id="tb-s4">技4</button>
 </div>
 <div class="toast" id="toast"></div>
-<div class="keys" id="keys">[WASD/クリック] 移動　[1] 斬　[2〜5] 技4枠　[Space] 回避　[B] 寄せ鈴　[M] 地図　[K] 育成・装備　[E] 会話　[P] 停止</div>
+<div class="keys" id="keys"></div>
 
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
@@ -515,25 +631,52 @@ function getAttackLabel() {
   const jb = JOBS[jobIdx];
   return jb?.attackLabel || '斬';
 }
+const NPC_PORTRAIT_Y = { towa: 9, garo: 11, nii: 11, isa: 10, oru: 7, sena: 7, first_guest: 5 };
+function drawFacePortrait(cvId, bmp, cropY = 8, cropSz = 36) {
+  const cv = document.getElementById(cvId);
+  if (!cv || !bmp) return;
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const sx = Math.max(0, Math.round((64 - cropSz) / 2));
+  ctx.drawImage(bmp, sx, cropY, cropSz, cropSz, 0, 0, cv.width, cv.height);
+}
+function syncHeroPortraits(walkBmp) {
+  if (!walkBmp) return;
+  drawFacePortrait('hero-portrait-cv', walkBmp, 7, 36);
+  drawFacePortrait('intro-portrait-cv', walkBmp, 6, 40);
+}
 function syncInputPrompts() {
   const atkL = getAttackLabel();
+  const isPad = inputMode === 'gamepad';
   const tbAtk = document.getElementById('tb-atk');
   if (tbAtk) tbAtk.textContent = atkL;
   const tbCtx = document.getElementById('tb-ctx');
-  if (tbCtx) tbCtx.textContent = inputMode === 'touch' ? '調' : (inputMode === 'gamepad' ? 'A' : 'E');
+  if (tbCtx) tbCtx.textContent = inputMode === 'touch' ? '調' : (isPad ? 'A' : '話');
   if (typeof buildBtn !== 'undefined' && buildBtn) {
-    buildBtn.textContent = inputMode === 'gamepad' ? '育成[View]' : (inputMode === 'touch' ? '育成' : '育成[K]');
+    buildBtn.textContent = isPad ? '手帳[View]' : (inputMode === 'touch' ? '手帳' : '手帳[K]');
   }
   const mapBtnEl = document.getElementById('btn-map');
   if (mapBtnEl) {
-    mapBtnEl.textContent = inputMode === 'gamepad' ? '地図[出口]' : (inputMode === 'touch' ? '地図' : '地図[M]');
+    mapBtnEl.textContent = isPad ? '地図[出口]' : (inputMode === 'touch' ? '地図' : '地図[M]');
   }
-  const keysEl = document.getElementById('keys');
-  if (!keysEl) return;
-  if (inputMode === 'gamepad') {
-    keysEl.textContent = `[Lスティック/十字] 移動　[A] 決定/会話/${atkL}　[X] ${atkL}　[B] 回避/戻る　[Y] 鈴　[LB/RB/LT/RT] 技　[View] 育成　[Menu] 停止`;
-  } else {
-    keysEl.textContent = `[WASD/クリック] 移動　[1] ${atkL}　[2〜5] 技4枠　[Space] 回避　[B] 寄せ鈴　[M] 地図　[K] 育成・装備　[E] 会話　[P] 停止`;
+  const sdk = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
+  sdk('sdk-atk', isPad ? 'X' : '1');
+  sdk('sdn-atk', atkL);
+  sdk('sdk-s0', isPad ? 'LB' : '2');
+  sdk('sdk-s1', isPad ? 'RB' : '3');
+  sdk('sdk-s2', isPad ? 'LT' : '4');
+  sdk('sdk-s3', isPad ? 'RT' : '5');
+  sdk('sdk-dg', isPad ? 'B' : 'Space');
+  sdk('sdk-bell', isPad ? 'Y' : 'B');
+  sdk('sdk-ctx', isPad ? 'A' : 'E');
+  if (combat?.p2?.equippedSkills) {
+    combat.p2.equippedSkills.forEach((sid, i) => {
+      const sk = SKILLS_P2[sid];
+      sdk(`sdn-s${i}`, sk ? sk.name.slice(0, 4) : `技${i + 1}`);
+      const tb = document.getElementById(`tb-s${i + 1}`);
+      if (tb && sk) tb.textContent = sk.name.slice(0, 3);
+    });
   }
 }
 function moveUiFocus(selector, delta) {
@@ -659,6 +802,7 @@ async function setJob(idx) {
   combat.seqSprites = seqBmps || {};
   combat.notify(`姿: ${jb.name}（${jb.attackLabel || '斬'}）`);
   combat.saveNow();
+  syncHeroPortraits(w);
   syncMenuLabels();
   syncInputPrompts();
 }
@@ -701,6 +845,24 @@ function openDialog(ownerId, dlg) {
   if (walker) walker.way = [];
   document.getElementById('p1-dialog-speaker').textContent = dlg.speaker;
   document.getElementById('p1-dialog-line').textContent = dlg.line;
+  const pFrame = document.getElementById('p1-portrait-frame');
+  if (pFrame) {
+    let bmp = null;
+    if (ownerId === 'first_guest' && roster?.pierGuestBmp) bmp = roster.pierGuestBmp;
+    else if (roster?.npcs) {
+      const npc = roster.npcs.find(n => n.id === ownerId);
+      if (npc?.bmp) bmp = npc.bmp;
+    }
+    if (bmp) {
+      pFrame.classList.remove('hidden');
+      drawFacePortrait('npc-portrait-cv', bmp, NPC_PORTRAIT_Y[ownerId] ?? 8, 36);
+    } else if (ownerId === 'hero' && walker?.sheet) {
+      pFrame.classList.remove('hidden');
+      drawFacePortrait('npc-portrait-cv', walker.sheet, 7, 36);
+    } else {
+      pFrame.classList.add('hidden');
+    }
+  }
   const wrap = document.getElementById('p1-choices');
   wrap.innerHTML = '';
   for (const ch of dlg.choices || []) {
@@ -1052,9 +1214,23 @@ const menuPanel = document.getElementById('menu-panel');
 menuBtn.onclick = () => { const open = menuPanel.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', open); };
 const buildBtn = document.getElementById('btn-build');
 const p2Panel = document.getElementById('p2-panel');
+let p2ActiveTab = 'char';
+const P2_TABS = [
+  { id: 'char', label: '人物' },
+  { id: 'gear', label: '装備' },
+  { id: 'skill', label: 'スキル' },
+  { id: 'ally', label: '仲間' },
+  { id: 'guild', label: 'ギルド' },
+];
+function switchP2Tab(delta) {
+  const i = P2_TABS.findIndex(t => t.id === p2ActiveTab);
+  p2ActiveTab = P2_TABS[(i + delta + P2_TABS.length) % P2_TABS.length].id;
+  renderP2Panel();
+}
 function renderP2Panel() {
   if (!combat?.p2) return;
   const p2 = combat.p2;
+  const p3 = combat.p3;
   const st = getCombatStats(combat.lv, p2, 'melee');
   const rst = getCombatStats(combat.lv, p2, 'ranged');
   const gear = getActiveLoadout(p2);
@@ -1063,133 +1239,148 @@ function renderP2Panel() {
     b.className = 'p2-btn'; b.textContent = txt;
     if (pressed !== null) b.setAttribute('aria-pressed', Boolean(pressed));
     if (dis) b.disabled = true;
-    b.onclick = () => { fn(); renderP2Panel(); syncMenuLabels(); };
+    b.onclick = () => { fn(); renderP2Panel(); syncMenuLabels(); syncInputPrompts(); };
     return b;
   };
   p2Panel.innerHTML = '';
-  const hdr = document.createElement('div');
-  hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;font-weight:800;color:#ffe278';
-  hdr.innerHTML = `<span>育成・装備（近接ATK ${st.atk} / 射撃ATK ${rst.atk} / DEF ${st.def} / 最大HP ${st.maxHp}）</span>`;
-  const closeB = mk('閉じる', null, false, () => { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); });
-  hdr.appendChild(closeB); p2Panel.appendChild(hdr);
 
-  // Jobs
-  const js = document.createElement('div'); js.className = 'p2-sec';
-  js.innerHTML = '<div class="p2-sec-title">ジョブ（戦闘外・無料・既習技保持・CD維持）</div>';
-  const jr = document.createElement('div'); jr.className = 'p2-row';
-  for (const j of Object.values(JOBS_P2)) {
-    const ok = p2.unlockedJobs.includes(j.id);
-    jr.appendChild(mk(ok ? j.name : `${j.name}(未解放)`, p2.job === j.id, !ok, () => combat.setP2Job(j.id)));
-  }
-  if (checkSpellbladeEligible(p2) && isTownArea(combat.areaId)) {
-    jr.appendChild(mk('ガロ試練「鋼に宿る灯」', null, false, () => combat.unlockSpellbladeTrial()));
-  }
-  js.appendChild(jr); p2Panel.appendChild(js);
+  const hdr = document.createElement('div'); hdr.className = 'p2-hdr';
+  const title = document.createElement('span'); title.className = 'p2-title';
+  title.textContent = `旅人の手帳  ·  ${combat.gold}G`;
+  const closeB = mk('閉じる [B]', null, false, () => { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); });
+  hdr.append(title, closeB);
+  p2Panel.appendChild(hdr);
 
-  // Active Skills & Micro-Trees
-  const ss = document.createElement('div'); ss.className = 'p2-sec';
-  ss.innerHTML = '<div class="p2-sec-title">技スロット [2][3][4][5] ＆ 主力分岐（2勝で解放・無料変更）</div>';
-  const sr = document.createElement('div'); sr.className = 'p2-row';
-  p2.equippedSkills.forEach((sid, idx) => {
-    const sk = SKILLS_P2[sid];
-    sr.appendChild(mk(`[${idx + 2}] ${sk ? sk.name : sid}`, true, false, () => {
-      const others = new Set(p2.equippedSkills.filter((_, i) => i !== idx));
-      const candidates = p2.learnedSkills.filter(id => !others.has(id));
-      if (!candidates.length) return;
-      const nextIdx = (candidates.indexOf(sid) + 1) % candidates.length;
-      p2.equippedSkills[idx] = candidates[nextIdx];
-      combat.saveNow();
-    }));
-  });
-  ss.appendChild(sr);
-  const br = document.createElement('div'); br.className = 'p2-row';
-  const spPts = getSkillPoints(p2, 'spin');
-  const fbPts = getSkillPoints(p2, 'fireball');
-  br.appendChild(mk(`回転:引き寄せ(${spPts}pt)`, p2.skillBranches.spin === 'pull', spPts < 1, () => combat.setSkillBranch('spin', 'pull')));
-  br.appendChild(mk(`回転:吹き飛ばし(${spPts}pt)`, p2.skillBranches.spin === 'push', spPts < 1, () => combat.setSkillBranch('spin', 'push')));
-  br.appendChild(mk(`火球:着弾爆発(${fbPts}pt)`, p2.skillBranches.fireball === 'explode', fbPts < 1, () => combat.setSkillBranch('fireball', 'explode')));
-  br.appendChild(mk(`火球:貫通弾(${fbPts}pt)`, p2.skillBranches.fireball === 'pierce', fbPts < 1, () => combat.setSkillBranch('fireball', 'pierce')));
-  ss.appendChild(br); p2Panel.appendChild(ss);
-
-  // Passives & Gifts
-  const ps = document.createElement('div'); ps.className = 'p2-sec';
-  ps.innerHTML = `<div class="p2-sec-title">行動パッシブ（戦闘${p2.equippedPassives.length}/3枠・情報は常時）＆ 固有能力(1枠)</div>`;
-  const pr = document.createElement('div'); pr.className = 'p2-row';
-  for (const pv of PASSIVES_P2) {
-    const un = p2.unlockedPassives.includes(pv.id);
-    const eq = pv.infoOnly ? un : p2.equippedPassives.includes(pv.id);
-    pr.appendChild(mk(un ? (pv.infoOnly ? `★${pv.name}` : pv.name) : `？${pv.name}`, eq, !un, () => combat.togglePassiveSlot(pv.id)));
+  const tabs = document.createElement('div'); tabs.className = 'p2-tabs'; tabs.setAttribute('role', 'tablist');
+  for (const t of P2_TABS) {
+    const tb = document.createElement('button');
+    tb.type = 'button'; tb.className = 'p2-tab'; tb.setAttribute('role', 'tab');
+    tb.setAttribute('aria-selected', String(p2ActiveTab === t.id));
+    tb.textContent = t.label;
+    tb.onclick = () => { p2ActiveTab = t.id; renderP2Panel(); };
+    tabs.appendChild(tb);
   }
-  ps.appendChild(pr);
-  const gr = document.createElement('div'); gr.className = 'p2-row';
-  for (const gf of GIFTS_P2) {
-    const un = p2.unlockedGifts.includes(gf.id);
-    gr.appendChild(mk(un ? `固有:${gf.name}` : `固有:?`, p2.activeGift === gf.id, !un, () => combat.setGift(gf.id)));
-  }
-  ps.appendChild(gr); p2Panel.appendChild(ps);
+  p2Panel.appendChild(tabs);
 
-  // Loadouts & Gear
-  const gs = document.createElement('div'); gs.className = 'p2-sec';
-  gs.innerHTML = '<div class="p2-sec-title">装備セット（攻撃武器のみ参照・裏装備加算なし）</div>';
-  const lr = document.createElement('div'); lr.className = 'p2-row';
-  lr.appendChild(mk('セットA', p2.activeLoadout === 0, false, () => combat.switchLoadout(0)));
-  lr.appendChild(mk('セットB', p2.activeLoadout === 1, false, () => combat.switchLoadout(1)));
-  for (const sl of ['sword', 'bow', 'coat', 'boots', 'ring']) {
-    const cur = ITEM_BY_ID[gear[sl]];
-    lr.appendChild(mk(`${cur ? cur.name : sl}`, false, false, () => {
-      const owned = ITEMS_P2.filter(x => x.slot === sl && p2.ownedItems.includes(x.id));
-      const nx = owned[(owned.indexOf(cur) + 1) % owned.length];
-      if (nx) combat.equipItem(nx.id);
-    }));
-  }
-  gs.appendChild(lr);
-  const shopR = document.createElement('div'); shopR.className = 'p2-row';
-  for (const sid of ['sword_good', 'bow_good', 'coat_good', 'boots_good', 'ring_good']) {
-    const it = ITEM_BY_ID[sid];
-    const owned = p2.ownedItems.includes(sid);
-    shopR.appendChild(mk(owned ? `${it.name}(所持)` : `${it.name} ${it.cost}G`, owned, owned || combat.gold < it.cost, () => combat.buyGoodGear(sid)));
-  }
-  gs.appendChild(shopR); p2Panel.appendChild(gs);
+  const body = document.createElement('div'); body.className = 'p2-body';
+  const addSec = (secTitle, rows) => {
+    const s = document.createElement('div'); s.className = 'p2-sec';
+    const tt = document.createElement('div'); tt.className = 'p2-sec-title'; tt.textContent = secTitle;
+    s.appendChild(tt);
+    for (const r of rows) s.appendChild(r);
+    body.appendChild(s);
+  };
+  const mkRow = () => { const r = document.createElement('div'); r.className = 'p2-row'; return r; };
 
-  // World Map shortcut (replaces duplicate area-teleport button clutter!)
-  const fs = document.createElement('div'); fs.className = 'p2-sec';
-  fs.innerHTML = '<div class="p2-sec-title">ワールドマップ・再遠征（隣接エリア移動・初回記録は保持）</div>';
-  const fr = document.createElement('div'); fr.className = 'p2-row';
-  fr.appendChild(mk('ワールドマップを開く [M]', null, false, () => { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); openWorldMap(); }));
-  fr.appendChild(mk('再遠征（敵・ボス再配置）', null, false, () => combat.reExpedition()));
-  fr.appendChild(mk('第2章の河港（未提供）', null, false, () => combat.notify('第2章「対岸の河港」は未提供です（セーブはそのまま継続可）', 3.0)));
-  fs.appendChild(fr); p2Panel.appendChild(fs);
-
-  const p3 = combat.p3;
-  if (p3) {
-    const as = document.createElement('div'); as.className = 'p2-sec';
-    as.innerHTML = `<div class="p2-sec-title">同行候補4人（損失なし切替）＆ 名品交換（証 ${getTotalCerts(p3)}/4：ボス${p3.bossCerts}・加工${p3.craftCerts}・製作Lv.${p3.craftLv}）</div>`;
-    const ar = document.createElement('div'); ar.className = 'p2-row';
-    for (const al of Object.values(ALLIES_P3)) {
-      ar.appendChild(mk(`${al.name}(${al.role})`, p3.activeAlly === al.id, false, () => combat.setActiveAlly(al.id)));
+  if (p2ActiveTab === 'char') {
+    const statLine = document.createElement('div');
+    statLine.style.cssText = 'font-weight:800;font-size:12.5px;color:#382F29';
+    statLine.textContent = `${JOBS[jobIdx]?.name || '旅人'}  Lv.${combat.lv}  ｜  HP ${combat.hp}/${st.maxHp}  ｜  近接ATK ${st.atk}  /  射撃ATK ${rst.atk}  /  DEF ${st.def}`;
+    const jr = mkRow();
+    for (const j of Object.values(JOBS_P2)) {
+      const ok = p2.unlockedJobs.includes(j.id);
+      jr.appendChild(mk(ok ? j.name : `${j.name}(未解放)`, p2.job === j.id, !ok, () => combat.setP2Job(j.id)));
     }
-    ar.appendChild(mk('単独', p3.activeAlly === null, false, () => combat.setActiveAlly(null)));
-    as.appendChild(ar);
-    const mr = document.createElement('div'); mr.className = 'p2-row';
-    const certs = getTotalCerts(p3);
-    for (const mid of MASTERWORK_IDS) {
-      const it = ITEM_BY_ID[mid];
-      const own = combat.p2.ownedItems.includes(mid);
-      mr.appendChild(mk(own ? `${it.name}(済)` : `交換:${it.name}`, own, own || certs < 4, () => combat.exchangeMasterwork(mid)));
+    if (checkSpellbladeEligible(p2) && isTownArea(combat.areaId)) {
+      jr.appendChild(mk('ガロ試練「鋼に宿る灯」', null, false, () => combat.unlockSpellbladeTrial()));
     }
-    as.appendChild(mr); p2Panel.appendChild(as);
+    const ar = mkRow();
+    ar.appendChild(mk(`姿を変える: ${JOBS[jobIdx]?.name || ''}`, null, false, () => setJob(jobIdx + 1)));
+    addSec('能力・ジョブ（戦闘外・無料・既習技保持）', [statLine, jr, ar]);
 
-    const qs = document.createElement('div'); qs.className = 'p2-sec';
+    const pr = mkRow();
+    for (const pv of PASSIVES_P2) {
+      const un = p2.unlockedPassives.includes(pv.id);
+      const eq = pv.infoOnly ? un : p2.equippedPassives.includes(pv.id);
+      pr.appendChild(mk(un ? (pv.infoOnly ? `★${pv.name}` : pv.name) : `？${pv.name}`, eq, !un, () => combat.togglePassiveSlot(pv.id)));
+    }
+    const gr = mkRow();
+    for (const gf of GIFTS_P2) {
+      const un = p2.unlockedGifts.includes(gf.id);
+      gr.appendChild(mk(un ? `固有:${gf.name}` : '固有:?', p2.activeGift === gf.id, !un, () => combat.setGift(gf.id)));
+    }
+    addSec(`行動パッシブ（${p2.equippedPassives.length}/3枠）＆ 固有能力`, [pr, gr]);
+  } else if (p2ActiveTab === 'skill') {
+    const sr = mkRow();
+    p2.equippedSkills.forEach((sid, idx) => {
+      const sk = SKILLS_P2[sid];
+      sr.appendChild(mk(`[${idx + 2}] ${sk ? sk.name : sid}`, true, false, () => {
+        const others = new Set(p2.equippedSkills.filter((_, i) => i !== idx));
+        const candidates = p2.learnedSkills.filter(id => !others.has(id));
+        if (!candidates.length) return;
+        const nextIdx = (candidates.indexOf(sid) + 1) % candidates.length;
+        p2.equippedSkills[idx] = candidates[nextIdx];
+        combat.saveNow();
+      }));
+    });
+    const br = mkRow();
+    const spPts = getSkillPoints(p2, 'spin'), fbPts = getSkillPoints(p2, 'fireball');
+    br.appendChild(mk(`回転:引き寄せ(${spPts}pt)`, p2.skillBranches.spin === 'pull', spPts < 1, () => combat.setSkillBranch('spin', 'pull')));
+    br.appendChild(mk(`回転:吹き飛ばし(${spPts}pt)`, p2.skillBranches.spin === 'push', spPts < 1, () => combat.setSkillBranch('spin', 'push')));
+    br.appendChild(mk(`火球:着弾爆発(${fbPts}pt)`, p2.skillBranches.fireball === 'explode', fbPts < 1, () => combat.setSkillBranch('fireball', 'explode')));
+    br.appendChild(mk(`火球:貫通弾(${fbPts}pt)`, p2.skillBranches.fireball === 'pierce', fbPts < 1, () => combat.setSkillBranch('fireball', 'pierce')));
+    addSec('技スロット [2〜5 / LB/RB/LT/RT] ＆ 主力分岐', [sr, br]);
+  } else if (p2ActiveTab === 'gear') {
+    const lr = mkRow();
+    lr.appendChild(mk('セットA', p2.activeLoadout === 0, false, () => combat.switchLoadout(0)));
+    lr.appendChild(mk('セットB', p2.activeLoadout === 1, false, () => combat.switchLoadout(1)));
+    for (const sl of ['sword', 'bow', 'coat', 'boots', 'ring']) {
+      const cur = ITEM_BY_ID[gear[sl]];
+      lr.appendChild(mk(`${cur ? cur.name : sl}`, false, false, () => {
+        const owned = ITEMS_P2.filter(x => x.slot === sl && p2.ownedItems.includes(x.id));
+        const nx = owned[(owned.indexOf(cur) + 1) % owned.length];
+        if (nx) combat.equipItem(nx.id);
+      }));
+    }
+    addSec('装備セット（クリックで切替）', [lr]);
+    const shopR = mkRow();
+    for (const sid of ['sword_good', 'bow_good', 'coat_good', 'boots_good', 'ring_good']) {
+      const it = ITEM_BY_ID[sid];
+      const owned = p2.ownedItems.includes(sid);
+      shopR.appendChild(mk(owned ? `${it.name}(所持)` : `${it.name} ${it.cost}G`, owned, owned || combat.gold < it.cost, () => combat.buyGoodGear(sid)));
+    }
+    addSec('工房の装備購入', [shopR]);
+    if (p3) {
+      const mr = mkRow();
+      const certs = getTotalCerts(p3);
+      for (const mid of MASTERWORK_IDS) {
+        const it = ITEM_BY_ID[mid];
+        const own = p2.ownedItems.includes(mid);
+        mr.appendChild(mk(own ? `${it.name}(済)` : `交換:${it.name}`, own, own || certs < 4, () => combat.exchangeMasterwork(mid)));
+      }
+      addSec(`名品交換（証 ${certs}/4：ボス${p3.bossCerts}・加工${p3.craftCerts}・製作Lv.${p3.craftLv}）`, [mr]);
+    }
+  } else if (p2ActiveTab === 'ally') {
+    if (p3) {
+      const ar = mkRow();
+      for (const al of Object.values(ALLIES_P3)) {
+        ar.appendChild(mk(`${al.name}（${al.role}）`, p3.activeAlly === al.id, false, () => combat.setActiveAlly(al.id)));
+      }
+      ar.appendChild(mk('単独で行動', p3.activeAlly === null, false, () => combat.setActiveAlly(null)));
+      addSec('同行候補（損失なしで切替）', [ar]);
+    }
+    const fr = mkRow();
+    fr.appendChild(mk('ワールドマップを開く [M]', null, false, () => { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); openWorldMap(); }));
+    fr.appendChild(mk('再遠征（敵・ボス再配置）', null, false, () => combat.reExpedition()));
+    addSec('旅の移動・遠征', [fr]);
+  } else if (p2ActiveTab === 'guild' && p3) {
     const jobs6 = getSixJobsSummary(combat.p1, p3);
     const doneCount = jobs6.filter(j => j.done).length;
     const ranks = getGuildRanking(combat.p1, p3);
     const me = ranks.find(r => r.isPlayer);
     const top5 = ranks.slice(0, 5).map(r => `${r.rank}位 ${r.name}(${r.score}点)`).join(' / ');
-    qs.innerHTML = `<div class="p2-sec-title">第1章 困りごと ${doneCount}/6件 ・ ギルド順位 ${me?.rank ?? '-'}位/21人（${p3.title || '称号なし'}）</div>` +
-      `<div style="font-size:9.5px;color:#e8dec8;line-height:1.45">${jobs6.map(j => (j.done ? '✓' : '・') + j.name).join('　')}</div>` +
-      `<div style="font-size:9.5px;color:#b8f6ff;line-height:1.45">上位: ${top5}</div>`;
-    p2Panel.appendChild(qs);
+    const d1 = document.createElement('div'); d1.style.cssText = 'font-size:12px;line-height:1.6';
+    d1.textContent = jobs6.map(j => (j.done ? '✓ ' : '・ ') + j.name).join('　');
+    const d2 = document.createElement('div'); d2.style.cssText = 'font-size:11.5px;color:#23766B;font-weight:700';
+    d2.textContent = `上位: ${top5}`;
+    addSec(`第1章 困りごと ${doneCount}/6件 ・ ギルド順位 ${me?.rank ?? '-'}位/21人（${p3.title || '称号なし'}）`, [d1, d2]);
+    if (combat.p1) {
+      const log = document.createElement('div'); log.className = 'p1-log';
+      log.innerHTML = combat.p1.commonLog.slice(-10).reverse().map(e => `<div>・${e.text.replace(/</g, '&lt;')}</div>`).join('') || '<div>記録はまだありません</div>';
+      addSec('最近の冒険記録', [log]);
+    }
   }
+  p2Panel.appendChild(body);
 }
 buildBtn.onclick = () => {
   const open = p2Panel.classList.toggle('open');
@@ -1367,7 +1558,7 @@ async function boot() {
       syncMenuLabels(); syncIntroModal();
     },
     getHudAreaPct: () => {
-      const rects = ['hud-tl', 'obj-chip', 'btn-menu', 'keys'].map(id => document.getElementById(id).getBoundingClientRect());
+      const rects = ['hud-tl', 'obj-chip', 'hud-tr', 'skill-dock'].map(id => document.getElementById(id)?.getBoundingClientRect()).filter(Boolean);
       return Number(((rects.reduce((s, r) => s + r.width * r.height, 0) / (innerWidth * innerHeight)) * 100).toFixed(2));
     },
     getCameraPos: () => ({ x: Math.round(S.x), y: Math.round(S.y), zoom: Number(zoom().toFixed(2)), w: scene?.w, h: scene?.h }),
@@ -1496,7 +1687,9 @@ function pollPad() {
   }
 
   if (p2Panel.classList.contains('open')) {
-    if (upEdge || leftEdge) moveUiFocus('#p2-panel button', -1);
+    if (lb && !padPrev.lb) switchP2Tab(-1);
+    else if (rb && !padPrev.rb) switchP2Tab(1);
+    else if (upEdge || leftEdge) moveUiFocus('#p2-panel button', -1);
     else if (downEdge || rightEdge) moveUiFocus('#p2-panel button', 1);
     else if (bEdge) { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); }
     else if (aEdge) {
@@ -1532,7 +1725,7 @@ function pollPad() {
 }
 function updateHud() {
   document.getElementById('lv').textContent = `Lv.${combat.lv}`;
-  document.getElementById('hp-txt').textContent = `${combat.hp}`;
+  document.getElementById('hp-txt').textContent = `${combat.hp}/${combat.maxHp}`;
   document.getElementById('hp-fill').style.width = `${Math.round((combat.hp / combat.maxHp) * 100)}%`;
   document.getElementById('xp-fill').style.width = `${Math.min(100, Math.round((combat.xp / Math.max(1, combat.nextXp)) * 100))}%`;
   document.getElementById('hud-gold').textContent = `${combat.gold}G`;
@@ -1556,9 +1749,25 @@ function updateHud() {
       cp.classList.add('show');
     } else cp.classList.remove('show');
   } else cp.classList.remove('show');
-  document.getElementById('pip-spin').classList.toggle('cd', combat.cooldowns.spin > 0);
-  document.getElementById('pip-thrust').classList.toggle('cd', combat.cooldowns.thrust > 0);
-  document.getElementById('pip-dodge').classList.toggle('cd', combat.cooldowns.dodge > 0);
+  // Bottom Skill Dock cooldown masks & dynamic context button label
+  const setCd = (slotId, cdId, sec) => {
+    const sl = document.getElementById(slotId), cd = document.getElementById(cdId);
+    if (!sl || !cd) return;
+    const active = sec > 0.05;
+    sl.classList.toggle('on-cd', active);
+    if (active) cd.textContent = sec >= 1 ? Math.ceil(sec) : sec.toFixed(1);
+  };
+  if (combat.p2?.equippedSkills) {
+    combat.p2.equippedSkills.forEach((sid, i) => {
+      const v = combat.p2.skillCds?.[sid] ?? combat.cooldowns?.[sid] ?? 0;
+      setCd(`sd-s${i}`, `sdc-s${i}`, v);
+    });
+  }
+  setCd('sd-dg', 'sdc-dg', combat.cooldowns.dodge || 0);
+  setCd('sd-bell', 'sdc-bell', combat.p1?.bellCooldown || 0);
+  const ctxT = getNearestInteractTarget();
+  const sdnCtx = document.getElementById('sdn-ctx');
+  if (sdnCtx) sdnCtx.textContent = !ctxT ? '話す' : (ctxT.kind === 'prop' ? '調べる' : (ctxT.kind === 'npc' ? '話す' : '地図'));
   document.getElementById('obj-chip').textContent = combat.objectiveText;
   const boss = combat.activeBoss;
   const bb = document.getElementById('boss-bar');
@@ -1640,6 +1849,17 @@ bindTB('tb-ctx', () => tryInteract());
 bindTB('tb-s1', () => combat?.castSkillSlot(0));
 bindTB('tb-s2', () => combat?.castSkillSlot(1));
 bindTB('tb-s3', () => combat?.castSkillSlot(2));
+bindTB('tb-s4', () => combat?.castSkillSlot(3));
+document.getElementById('hud-tl').onclick = () => { p2ActiveTab = 'char'; if (!p2Panel.classList.contains('open')) buildBtn.click(); else renderP2Panel(); };
+const bindSD = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
+bindSD('sd-atk', () => combat?.queueAction('slash'));
+bindSD('sd-s0', () => combat?.castSkillSlot(0));
+bindSD('sd-s1', () => combat?.castSkillSlot(1));
+bindSD('sd-s2', () => combat?.castSkillSlot(2));
+bindSD('sd-s3', () => combat?.castSkillSlot(3));
+bindSD('sd-dg', () => combat?.queueAction('dodge'));
+bindSD('sd-bell', () => combat?.useBellRing());
+bindSD('sd-ctx', () => tryInteract());
 
 function tick(now) {
   const rawDt = now - last; last = now;
