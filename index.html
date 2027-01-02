@@ -86,9 +86,10 @@
   }
   .rumor-chip.show { display: block; }
   .compass {
-    position: fixed; display: none; align-items: center; gap: 3px; pointer-events: none; z-index: 14;
-    background: var(--ui-paper-light); border: 2px solid var(--ui-ink);
-    border-radius: 999px; padding: 2px 10px; font-size: 11px; font-weight: 800; color: var(--ui-ink);
+    position: fixed; display: none; align-items: center; gap: 4px; pointer-events: none; z-index: 14;
+    background: linear-gradient(180deg, #fff6de 0%, #ead8ae 100%); border: 2px solid var(--ui-ink);
+    border-radius: 999px; padding: 3px 11px; font-size: 11px; font-weight: 800; color: var(--ui-ink);
+    white-space: nowrap; width: max-content; max-width: 180px;
     box-shadow: 0 2px 0 var(--ui-shadow);
   }
   .compass.show { display: flex; }
@@ -316,7 +317,9 @@
     display: none; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums;
   }
   .sd-slot.on-cd .sd-cd { display: flex; }
-  .sd-ctx { background: #e8f5f1; border-color: var(--ui-teal); }
+  .sd-ctx {
+    background: url("./assets/ui/cozy_v1/ui_slot_skill.png") center/100% 100% no-repeat, linear-gradient(180deg, #f3faf5 0%, #d4eadc 100%);
+  }
   .p1-dialog.open ~ .skill-dock, .wm-overlay.open ~ .skill-dock, .p1-overlay.open ~ .skill-dock { display: none !important; }
   @media (pointer: coarse) and (orientation: landscape) { .skill-dock { display: none; } }
   @media (max-height: 500px), (max-width: 900px) {
@@ -632,9 +635,9 @@
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v15';
-import { CharacterRoster } from './character-composer.js?v=ch1v13';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v13';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=ch1v16';
+import { CharacterRoster } from './character-composer.js?v=ch1v16';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=ch1v16';
 import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=v3litna';
 import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=v3litna';
 
@@ -1120,8 +1123,15 @@ function getNearestInteractTarget() {
       if (d < bestPD && Math.abs(walker.p[2] - pr.pos[2]) < 0.75) { bestPD = d; bestProp = pr; }
     }
   }
+  let bestChest = null, bestCD = 2.2;
+  for (const ch of combat.area.chests || []) {
+    if (combat.p1?.settledIds?.[ch.id]) continue;
+    const d = Math.hypot(walker.p[0] - ch.pos[0], walker.p[1] - ch.pos[1]);
+    if (d < bestCD && Math.abs(walker.p[2] - ch.pos[2]) < 0.85) { bestCD = d; bestChest = ch; }
+  }
   const npc = (isTownArea(combat.areaId) || combat.areaId === 'heron_mill') && roster ? roster.nearNpc(walker.p, 2.65) : null;
   const npcD = npc ? Math.hypot(walker.p[0] - npc.p[0], walker.p[1] - npc.p[1]) : 99;
+  if (bestChest) return { kind: 'chest', chest: bestChest };
   if (bestProp && bestPD <= npcD) return { kind: 'prop', prop: bestProp };
   if (npc) return { kind: 'npc', npc };
   if (pe && Math.hypot(walker.p[0] - pe[0], walker.p[1] - pe[1]) < 2.2) return { kind: 'portalEast', pos: pe };
@@ -1133,6 +1143,7 @@ function tryInteract() {
   if (combat.p1 && !combat.p1.named) return;
   const t = getNearestInteractTarget();
   if (!t) return;
+  if (t.kind === 'chest') { combat.openChest(t.chest.id); syncMenuLabels(); return; }
   if (t.kind === 'prop') { combat.interactP1Prop(t.prop.id); syncMenuLabels(); return; }
   if (t.kind === 'npc') { combat.interactNpc(t.npc); syncMenuLabels(); return; }
   if (t.kind === 'portalEast' || t.kind === 'portalWest') {
@@ -2100,7 +2111,7 @@ function updateHud() {
   setCd('sd-bell', 'sdc-bell', combat.p1?.bellCooldown || 0);
   const ctxT = getNearestInteractTarget();
   const sdnCtx = document.getElementById('sdn-ctx');
-  if (sdnCtx) sdnCtx.textContent = !ctxT ? '話す' : (ctxT.kind === 'prop' ? '調べる' : (ctxT.kind === 'npc' ? '話す' : '地図'));
+  if (sdnCtx) sdnCtx.textContent = !ctxT ? '話す' : (ctxT.kind === 'chest' ? '開ける' : (ctxT.kind === 'prop' ? '調べる' : (ctxT.kind === 'npc' ? '話す' : '地図')));
   document.getElementById('obj-chip').textContent = combat.objectiveText;
   const boss = combat.activeBoss;
   const bb = document.getElementById('boss-bar');
@@ -2157,6 +2168,22 @@ function put() {
   paintCrispScreenLabels(out, x, y, z);
   view.at = (u, v) => [u * view.width / view.clientWidth / z + x, v * view.height / view.clientHeight / z + y];
 }
+const EMBLEM_SPRITES = {};
+const EMBLEM_FALLBACKS = {
+  main_quest: './assets/ui/cozy_v1/ic_objective.png',
+  sub_quest: './assets/ui/cozy_v1/ic_rumor.png',
+  turn_in: './assets/ui/cozy_v1/ic_check.png',
+  shop: './assets/ui/cozy_v1/ic_gold.png',
+  smith: './assets/ui/cozy_v1/ic_atk_strike.png',
+  guild: './assets/ui/cozy_v1/ic_ledger.png',
+  ferry: './assets/ui/cozy_v1/ic_map.png',
+};
+for (const [k, fb] of Object.entries(EMBLEM_FALLBACKS)) {
+  const im = new Image();
+  im.onerror = () => { im.onerror = null; im.src = fb; };
+  im.src = `./assets/ui/markers_v1/mk_${k}.png?v=m1`;
+  EMBLEM_SPRITES[k] = im;
+}
 function paintCrispScreenLabels(ctx, camX, camY, z) {
   const items = window.__OVERLAY_LABELS__;
   if (!items || !items.length) return;
@@ -2170,15 +2197,25 @@ function paintCrispScreenLabels(ctx, camX, camY, z) {
     const sx = (it.u - camX) * z;
     const sy = (it.v - camY) * z;
     if (sx < -260 || sy < -140 || sx > view.width + 260 || sy > view.height + 140) continue;
-    if (it.kind === 'badge') {
-      const r = Math.round(11 * dpr);
-      ctx.fillStyle = '#221814';
-      ctx.beginPath(); ctx.arc(sx, sy, r + Math.round(2 * dpr), 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = it.col || '#ffcb38';
-      ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#221814';
-      ctx.font = `900 ${Math.round(14 * dpr)}px ${fontFam}`;
-      ctx.fillText(it.text, sx, sy + Math.round(0.5 * dpr));
+    if (it.kind === 'emblem') {
+      const spr = EMBLEM_SPRITES[it.key];
+      const sz = Math.round((it.pulse ? 33 : 27) * dpr);
+      if (spr && spr.complete && spr.naturalWidth > 0) {
+        if (it.pulse) {
+          ctx.save();
+          ctx.shadowColor = it.key === 'turn_in' ? 'rgba(232,132,101,0.70)' : 'rgba(230,182,83,0.72)';
+          ctx.shadowBlur = Math.round(9 * dpr);
+          ctx.drawImage(spr, sx - sz / 2, sy - sz / 2, sz, sz);
+          ctx.restore();
+        } else {
+          ctx.save();
+          ctx.shadowColor = 'rgba(28,18,12,0.55)';
+          ctx.shadowBlur = Math.round(4 * dpr);
+          ctx.shadowOffsetY = Math.round(2 * dpr);
+          ctx.drawImage(spr, sx - sz / 2, sy - sz / 2, sz, sz);
+          ctx.restore();
+        }
+      }
     } else if (it.kind === 'tag') {
       const fs = Math.round(12.5 * dpr);
       ctx.font = `800 ${fs}px ${fontFam}`;
@@ -2379,6 +2416,20 @@ view.addEventListener('pointerdown', (e) => {
   if (combat.p1 && !combat.p1.named) return;
   if (activeDialogOpen || p2Panel.classList.contains('open') || worldMapOpen) return;
   const p = view.at(e.clientX, e.clientY);
+  for (const ch of combat.area.chests || []) {
+    if (combat.p1?.settledIds?.[ch.id]) continue;
+    const [cu, cv] = walker.px(ch.pos);
+    if (Math.hypot(cu - p[0], cv - 12 - p[1]) < 24) {
+      const dist = Math.hypot(walker.p[0] - ch.pos[0], walker.p[1] - ch.pos[1]);
+      if (dist <= 2.3) { combat.openChest(ch.id); syncMenuLabels(); }
+      else {
+        const ok = walker.go(ch.pos);
+        combat.walkGoal = ok ? [...ch.pos] : null;
+        if (!ok) { combat.invalidClickFx = { u: p[0], v: p[1], t: 0.65 }; combat.notify('ここへは行けません', 1.2); }
+      }
+      return;
+    }
+  }
   if (isTownArea(combat.areaId)) {
     for (const pr of P1_PROPS) {
       if ((pr.id === 'wick' || pr.id === 'spare_wick') && combat.p1.innLit) continue;

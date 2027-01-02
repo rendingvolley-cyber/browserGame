@@ -47,6 +47,9 @@ export const AREAS = {
     sceneId: "mist_forest_v5",
     spawn: [-3.5, -15.5, 0.0], portalWest: [-14.0, -26.0, 0.0], portalEast: [11.3, 22.7, 2.24],
     ferryLanding: [10.2, -17.2, -0.56],
+    chests: [
+      { id: "mf_waterfall_chest", name: "白糸の宝箱", pos: [-17.0, -2.0, 1.0], gold: 30, potions: 1 },
+    ],
     enemies: [
       { id: "mf_wolf_1", kind: "slime", x: 6.5, y: -1.5, z: 0.44, hp: 59, def: 6, atk: 12, name: "霧狼" },
       { id: "mf_wolf_2", kind: "slime", x: 10.0, y: 0.0, z: 0.44, hp: 59, def: 6, atk: 12, name: "霧狼" },
@@ -219,6 +222,14 @@ export class PixelCombat {
     this.w = walker;
     this.onAreaChange = onAreaChange;
     this.sfx = new PixelAudio();
+    this.chestsSprites = {};
+    if (typeof Image !== "undefined") {
+      for (const k of ["closed", "open"]) {
+        const im = new Image();
+        im.src = `./assets/ui/markers_v1/chest_${k}.png?v=m1`;
+        this.chestsSprites[k] = im;
+      }
+    }
     this.baseWalkSheet = walker.sheet;
     this.baseSitSheet = walker.seats;
     this.walkMask = buildCapeMask(walker.sheet);
@@ -439,6 +450,32 @@ export class PixelCombat {
     const [hu, hv] = this.w.px(this.w.p);
     this.popup(hu, hv - 40, `+${amt}`, "#8bf8a6", true);
     this.notify(`回復薬を使った（+${amt} HP・残り ${this.potions} 本）`, 2.4);
+    this.saveNow();
+    return true;
+  }
+
+  openChest(chestId) {
+    const ch = (this.area.chests || []).find(c => c.id === chestId);
+    if (!ch || !this.p1) return false;
+    if (this.p1.settledIds[ch.id]) {
+      this.notify("宝箱はもう空だ", 1.4);
+      return false;
+    }
+    const dist = Math.hypot(this.w.p[0] - ch.pos[0], this.w.p[1] - ch.pos[1]);
+    if (dist > 2.3 || Math.abs(this.w.p[2] - ch.pos[2]) > 0.9) return false;
+    this.p1.settledIds[ch.id] = true;
+    const gAmt = ch.gold || 30;
+    const pAmt = ch.potions || 0;
+    this.gold += gAmt;
+    this.potions = (this.potions || 0) + pAmt;
+    const [cu, cv] = this.w.px(ch.pos);
+    this.popups.push({ x: cu, y: cv - 32, text: `+${gAmt}G${pAmt ? ` / 回復薬+${pAmt}` : ""}`, color: "#ffe49a", life: 1.6, maxLife: 1.6 });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      this.sparks.push({ x: cu, y: cv - 16, vx: Math.cos(a) * 32, vy: Math.sin(a) * 20 - 24, life: 0.65, color: i % 2 === 0 ? "#ffe49a" : "#ffffff" });
+    }
+    this.sfx.play("coin");
+    this.notify(`${ch.name}を開けた！ +${gAmt}G${pAmt ? `・回復薬×${pAmt}` : ""}`, 2.8);
     this.saveNow();
     return true;
   }
@@ -2250,7 +2287,7 @@ export class PixelCombat {
         const nudge = Math.sin(this.t * 3.8) * 1.8 * (isEast ? 1 : -1);
         const ox = isEast ? 16 : -20;
         const bx = pu + ox + nudge;
-        const by = pv - (near ? 44 : 36) + bob;
+        const by = pv - (near ? 62 : 46) + bob;
         if (typeof window !== "undefined") {
           window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
           window.__OVERLAY_LABELS__.push({
@@ -2508,6 +2545,78 @@ export class PixelCombat {
           g.beginPath(); g.arc(-1, -1, 1.6, 0, Math.PI * 2); g.fill();
         }
         g.restore();
+      }]);
+    }
+    // Interactive Treasure Chests (ornate domed brass-bound sprite or crisp painted fallback, closed/open!)
+    for (const ch of this.area.chests || []) {
+      const opened = Boolean(this.p1?.settledIds?.[ch.id]);
+      const [cu, cv] = this.w.px(ch.pos);
+      const near = !opened && Math.hypot(this.w.p[0] - ch.pos[0], this.w.p[1] - ch.pos[1]) < 2.2 && Math.abs(this.w.p[2] - ch.pos[2]) < 0.85;
+      out.push([(ch.pos[0] - ch.pos[1]) * Math.SQRT1_2 + 0.06, (g) => {
+        const x = Math.round(cu), y = Math.round(cv);
+        g.fillStyle = "rgba(22,16,12,0.40)";
+        g.beginPath(); g.ellipse(x, y + 1, 13, 5, 0, 0, Math.PI * 2); g.fill();
+        const spr = this.chestsSprites?.[opened ? "open" : "closed"];
+        if (spr && spr.complete && spr.naturalWidth > 0) {
+          g.save(); g.imageSmoothingEnabled = false;
+          g.drawImage(spr, x - 20, y - 34, 40, 40);
+          g.restore();
+        } else {
+          g.save();
+          g.fillStyle = "#382419";
+          g.fillRect(x - 13, y - 13, 26, 15);
+          g.fillStyle = "#a65332";
+          g.fillRect(x - 12, y - 11, 24, 12);
+          g.fillStyle = "#7e3a21";
+          g.fillRect(x - 12, y - 5, 24, 2);
+          if (!opened) {
+            g.fillStyle = "#382419";
+            g.fillRect(x - 14, y - 20, 28, 9);
+            g.fillRect(x - 12, y - 22, 24, 3);
+            g.fillStyle = "#be633c";
+            g.fillRect(x - 13, y - 19, 26, 7);
+            g.fillStyle = "#d97b4f";
+            g.fillRect(x - 11, y - 21, 22, 3);
+            g.fillStyle = "#d6a34d";
+            g.fillRect(x - 9, y - 21, 3, 22);
+            g.fillRect(x + 6, y - 21, 3, 22);
+            g.fillRect(x - 13, y - 13, 26, 2);
+            g.fillStyle = "#ffe49a";
+            g.fillRect(x - 3, y - 15, 6, 7);
+            g.fillStyle = "#382419";
+            g.fillRect(x - 1, y - 12, 2, 3);
+          } else {
+            g.fillStyle = "#201410";
+            g.fillRect(x - 11, y - 13, 22, 6);
+            g.fillStyle = "#382419";
+            g.fillRect(x - 14, y - 25, 28, 12);
+            g.fillStyle = "#8a4126";
+            g.fillRect(x - 13, y - 24, 26, 10);
+            g.fillStyle = "#d6a34d";
+            g.fillRect(x - 9, y - 24, 3, 10);
+            g.fillRect(x + 6, y - 24, 3, 10);
+            g.fillRect(x - 9, y - 11, 3, 12);
+            g.fillRect(x + 6, y - 11, 3, 12);
+          }
+          g.restore();
+        }
+        if (!opened) {
+          const gp = (this.t % 3.6);
+          if (gp < 0.55) {
+            const ga = Math.sin((gp / 0.55) * Math.PI);
+            g.save(); g.globalAlpha = ga;
+            g.fillStyle = "#fff6c2";
+            g.fillRect(x + 4, y - 20, 1, 7);
+            g.fillRect(x + 1, y - 17, 7, 1);
+            g.restore();
+          }
+        }
+        if (near && typeof window !== "undefined") {
+          const im = (typeof window !== "undefined" && window.__PIXEL_RPG_INPUT_MODE__) || "keyboard";
+          const kTag = im === "gamepad" ? "[A]" : (im === "touch" ? "タップ" : "[E]");
+          window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
+          window.__OVERLAY_LABELS__.push({ kind: "tag", u: cu, v: cv - 38, text: `${kTag} 開ける`, col: "#ffe49a" });
+        }
       }]);
     }
     for (const pr of this.projectiles) {

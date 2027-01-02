@@ -164,49 +164,40 @@ export class CharacterRoster {
         }
         this.sg.putImageData(im, 0, 0);
         g.drawImage(this.sc, X, Y);
-        // Always-clear JRPG quest & shop overhead markers (never disappear silently after markerCleared!)
+        // Cozy Atlas hand-painted cutout emblem markers (ZERO flat yellow circles or !/? text!)
         const p1 = window.__PIXEL_RPG_P1__;
-        let marker = null, mCol = "#ffe25a", roleTag = null, roleCol = "#f6e7c4";
+        let emblemKey = null, pulse = false, roleLabel = null, roleCol = "#f6e7c4";
         if (n.id === "towa") {
-          if (p1 && !p1.innLit) { marker = "!"; mCol = "#ffe25a"; }
-          else { roleTag = "宿屋"; roleCol = "#f5cc6c"; }
+          if (p1 && !p1.innLit) { emblemKey = "main_quest"; pulse = true; }
+          else { roleLabel = "宿屋"; roleCol = "#f5cc6c"; }
         } else if (n.id === "isa") {
-          if (p1 && p1.innLit && p1.rank === "UNREG") { marker = "!"; mCol = "#78d8ff"; }
-          else if (p1 && p1.rank === "F" && (p1.postFJobs?.length || 0) >= 2) { marker = "?"; mCol = "#8bf8cc"; }
-          else { roleTag = "ギルド"; roleCol = "#8cd8ff"; }
+          if (p1 && p1.innLit && p1.rank === "UNREG") { emblemKey = "main_quest"; pulse = true; }
+          else if (p1 && p1.rank === "F" && (p1.postFJobs?.length || 0) >= 2) { emblemKey = "turn_in"; pulse = true; }
+          else { emblemKey = "guild"; roleLabel = "ギルド"; roleCol = "#8cd8ff"; }
         } else if (n.id === "oru") {
-          if (p1 && !p1.pierLit && (p1.ringCopper > 0 || p1.reclaimedCopper > 0)) { marker = "?"; mCol = "#8bf8cc"; }
-          else { roleTag = "渡し船"; roleCol = "#7fe6d2"; }
+          if (p1 && !p1.pierLit && (p1.ringCopper > 0 || p1.reclaimedCopper > 0)) { emblemKey = "turn_in"; pulse = true; }
+          else { emblemKey = "ferry"; roleLabel = "渡し船"; roleCol = "#7fe6d2"; }
         } else if (n.id === "garo") {
-          if (p1 && !p1.settledIds?.["garo_pot"] && p1.innLit) { marker = "!"; mCol = "#ffb84d"; }
-          else { roleTag = "武器・防具"; roleCol = "#ff9f78"; }
+          if (p1 && !p1.settledIds?.["garo_pot"] && p1.innLit) { emblemKey = "sub_quest"; pulse = true; }
+          else { emblemKey = "smith"; roleLabel = "武器・防具"; roleCol = "#ff9f78"; }
         } else if (n.id === "nii") {
-          roleTag = "道具屋"; roleCol = "#9ef2a6";
+          emblemKey = "shop"; roleLabel = "道具屋"; roleCol = "#9ef2a6";
         } else if (n.id === "sena") {
-          if (p1?.senaFollowing) { roleTag = "同行中"; roleCol = "#ff9ea0"; }
-          else if (p1 && !p1.settledIds?.["sena_battle"] && p1.innLit) { marker = "!"; mCol = "#ff9e80"; }
+          if (p1?.senaFollowing) { roleLabel = "同行中"; roleCol = "#ff9ea0"; }
+          else if (p1 && !p1.settledIds?.["sena_battle"] && p1.innLit) { emblemKey = "sub_quest"; pulse = true; }
         }
-        const bob = Math.round(Math.sin(this.t * 4 + n.phase) * 1.4);
-        if (marker) {
-          const by = v - 49 + bob;
-          if (typeof window !== "undefined") {
-            window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
-            window.__OVERLAY_LABELS__.push({ kind: "badge", u, v: by, text: marker, col: mCol });
-          }
-        } else if (this.nearNpc(this.w.p, 2.65) === n) {
+        const isNear = this.nearNpc(this.w.p, 2.65) === n;
+        const bob = pulse ? Math.sin(this.t * 2.6 + n.phase) * 2.0 : 0;
+        if (emblemKey && typeof window !== "undefined") {
+          window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
+          window.__OVERLAY_LABELS__.push({ kind: "emblem", key: emblemKey, u, v: v - (isNear ? 66 : 51) + bob, pulse });
+        }
+        if (isNear && typeof window !== "undefined") {
           const im = (typeof window !== "undefined" && window.__PIXEL_RPG_INPUT_MODE__) || "keyboard";
           const kTag = im === "gamepad" ? "[A]" : (im === "touch" ? "タップ" : "[E]");
-          const by = v - 49 + breathe;
-          if (typeof window !== "undefined") {
-            window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
-            window.__OVERLAY_LABELS__.push({ kind: "tag", u, v: by, text: `${kTag} ${n.name}`, col: "#ffe89a" });
-          }
-        } else if (roleTag) {
-          const by = v - 47 + breathe;
-          if (typeof window !== "undefined") {
-            window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
-            window.__OVERLAY_LABELS__.push({ kind: "tag", u, v: by, text: roleTag, col: roleCol });
-          }
+          const nmText = roleLabel ? `${kTag} ${n.name}（${roleLabel}）` : `${kTag} ${n.name}`;
+          window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
+          window.__OVERLAY_LABELS__.push({ kind: "tag", u, v: v - 45 + breathe, text: nmText, col: roleCol });
         }
       }]);
     }
