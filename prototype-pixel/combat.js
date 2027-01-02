@@ -66,7 +66,7 @@ export const AREAS = {
     enemies: [
       { id: "om_iron_bud", kind: "shield", x: -2.0, y: 0.8, z: 0.0, hp: 140, def: 12, atk: 16, elite: "iron_bud", name: "精鋭・鉄蕾" },
       { id: "om_soot_lamp", kind: "shooter", x: 2.4, y: -1.8, z: 0.0, hp: 72, def: 8, atk: 16, name: "煤灯" },
-      { id: "om_bell_eater", kind: "boss", x: 0.6, y: 1.8, z: 0.0, hp: 460, def: 10, atk: 18, name: "鐘喰い" },
+      { id: "om_bell_eater", kind: "boss", x: 0.6, y: 1.8, z: 0.0, hp: 980, def: 10, atk: 18, name: "鐘喰い" },
     ],
   },
   heron_mill: {
@@ -492,7 +492,7 @@ export class PixelCombat {
     if (p1 && (this.areaId === "litna_town" || this.areaId === "mossvale_valley")) {
       if (!p1.innLit) {
         if (p1.arrivalStep === "pier" && !p1.pierBellHeard) return `${keyTag} 桟橋のオルと話す`;
-        if (!p1.named) return `${keyTag} 赤いひさしの宿でトワと話す`;
+        if (!p1.named) return `${keyTag} 宿屋の扉を開けて、トワに会う`;
         return "宿の灯芯を調べて点灯";
       }
       if (p1.rank === "UNREG") return `${keyTag} ギルドのイサと話す（Fランク登録）`;
