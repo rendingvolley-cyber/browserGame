@@ -18,37 +18,19 @@ const picture = async (url) => {
   return createImageBitmap(await r.blob());
 };
 
-// One-time exterior corner flood-fill: converts ONLY border-connected pure-black (#000) voids
-// to alpha=0 so a cohesive mood gradient replaces harsh black cutout triangles without touching interior shadows!
-function keyOutExteriorBlack(bmp) {
+// One-time pure-black void remover: converts ALL exact pure-black (#000000, rgb <= 3) pixels
+// to alpha=0 on outdoor cutaway maps so BOTH outer borders AND trapped pockets behind trees/bridges
+// show the seamless mood gradient backdrop. Real pixel-art outlines/shadows are rgb mean >= 16.
+function keyOutVoidBlack(bmp, dir) {
+  if (dir && dir.includes('old_mine')) return bmp;
   const W = bmp.width, H = bmp.height;
   const oc = new OffscreenCanvas(W, H);
   const ctx = oc.getContext('2d');
   ctx.drawImage(bmp, 0, 0);
   const img = ctx.getImageData(0, 0, W, H);
   const d = img.data;
-  const seen = new Uint8Array(W * H);
-  const q = [];
-  const tryPush = (x, y) => {
-    const i = y * W + x;
-    if (seen[i]) return;
-    const p = i * 4;
-    if (d[p] <= 3 && d[p + 1] <= 3 && d[p + 2] <= 3) {
-      seen[i] = 1;
-      q.push(i);
-    }
-  };
-  for (let x = 0; x < W; x += 2) { tryPush(x, 0); tryPush(x, H - 1); }
-  for (let y = 0; y < H; y += 2) { tryPush(0, y); tryPush(W - 1, y); }
-  let head = 0;
-  while (head < q.length) {
-    const i = q[head++];
-    d[i * 4 + 3] = 0;
-    const x = i % W, y = (i - x) / W;
-    if (x > 0) tryPush(x - 1, y);
-    if (x + 1 < W) tryPush(x + 1, y);
-    if (y > 0) tryPush(x, y - 1);
-    if (y + 1 < H) tryPush(x, y + 1);
+  for (let p = 0; p < d.length; p += 4) {
+    if (d[p] <= 3 && d[p + 1] <= 3 && d[p + 2] <= 3) d[p + 3] = 0;
   }
   ctx.putImageData(img, 0, 0);
   return oc;
@@ -70,7 +52,7 @@ export class Scene {
     return this.lights[mood] ??= (async () => {
       const sheets = Array.from({ length: this.meta.sheets }, (_, i) => picture(`${this.dir}move_${mood}_${i}.webp`));
       const rawStill = await picture(`${this.dir}still_${mood}.webp`);
-      const still = keyOutExteriorBlack(rawStill);
+      const still = keyOutVoidBlack(rawStill, this.dir);
       return (this.lights[mood] = { mood, still, sheets: await Promise.all(sheets) });
     })();
   }

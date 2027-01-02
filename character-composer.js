@@ -229,13 +229,10 @@ export class CharacterRoster {
         }
         this.sg.putImageData(im, 0, 0);
         g.drawImage(this.sc, X, Y);
-        const label = "最初の客";
-        g.font = "bold 7px sans-serif";
-        const tw = Math.ceil(g.measureText(label).width) + 8;
-        const by = Math.round(v) - 48 + breathe;
-        g.fillStyle = "rgba(24,16,28,0.90)"; g.fillRect(Math.round(u) - Math.floor(tw / 2), by - 6, tw, 10);
-        g.fillStyle = "#ffe278"; g.textAlign = "center";
-        g.fillText(label, Math.round(u), by + 2);
+        if (typeof window !== "undefined") {
+          window.__OVERLAY_LABELS__ = window.__OVERLAY_LABELS__ || [];
+          window.__OVERLAY_LABELS__.push({ kind: "tag", u, v: v - 48 + breathe, text: "最初の客", col: "#ffe278" });
+        }
       }]);
     }
     return out;
