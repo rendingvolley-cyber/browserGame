@@ -1,0 +1,2814 @@
+// MOSSVALE Pixel Combat & Vertical Slice Engine (M2/M3/M4 — Astra Architecture)
+// - Ground-coordinate (x, y, z + LOS) hitboxes matching drawn telegraphs 1:1
+// - 3-area loop: heron_mill (morning hub) -> canal_ridge (sunset choice) -> sluice_gate (night boss)
+// - Letter delivery quest, 30G workshop upgrades, 2 non-chaining relics (渡り鈴 / 留め金)
+// - Strict schemaVersion:2 save snapshot (v1 migration, .backup fallback, JSON export/import, seeded RNG)
+// - True pause on [P]/[Esc], visibilitychange, and gamepaddisconnected
+// - Muse studio_64 production sprites for hero, 3 NPCs, 3 enemies, boss, and hero actions
+
+export const SAVE_KEY = "mossvale.pixel.slice.save";
+export const BACKUP_KEY = "mossvale.pixel.slice.save.backup";
+export const SAVE_SCHEMA = 2;
+
+export const AREAS = {
+  litna_town: {
+    id: "litna_town", name: "リトナ宿場町", mood: "morning", seamless: true,
+    sceneId: "litna_town_v3",
+    spawn: [-7.0, -9.2, -0.9], portalEast: [19.5, 1.0, 0.42], portalWest: null,
+    enemies: [],
+  },
+  riverside_meadow: {
+    id: "riverside_meadow", name: "川縁の草原", mood: "morning", seamless: true,
+    sceneId: "riverside_meadow_v2",
+    spawn: [-14.0, 1.0, 0.0], portalWest: [-19.4, 1.0, 0.21], portalEast: [18.0, 8.5, 1.0],
+    enemies: [
+      { id: "rm_slime_solo", kind: "slime", x: -8.75, y: 1.0, z: 0.0, hp: 35, def: 0, atk: 8, name: "苔スライム" },
+      { id: "rm_slime_p1", kind: "slime", x: -1.75, y: -2.25, z: 0.0, hp: 43, def: 2, atk: 10, name: "苔スライム" },
+      { id: "rm_slime_p2", kind: "slime", x: 0.75, y: -3.25, z: 0.0, hp: 43, def: 2, atk: 10, name: "苔スライム" },
+      { id: "rm_shooter_p3", kind: "shooter", x: 2.25, y: -0.5, z: 0.0, hp: 48, def: 2, atk: 10, name: "莢射ち虫" },
+      { id: "rm_shield_c1", kind: "shield", x: 9.5, y: 7.0, z: 1.0, hp: 64, def: 5, atk: 11, name: "盾蕾" },
+    ],
+  },
+  mossvale_valley: {
+    id: "mossvale_valley", name: "モスヴェール谷", mood: "morning", seamless: true,
+    spawn: [1.45, -7.25, 0.03], portalEast: [6.0, 5.0, 0.03], portalWest: null,
+    enemies: [
+      { id: "mv_slime_terrace", kind: "slime", x: -7.4, y: -5.5, z: 1.03, hp: 35, def: 0, atk: 8, name: "苔スライム" },
+      { id: "mv_slime_jetty", kind: "slime", x: -8.0, y: -3.5, z: 1.0, hp: 35, def: 0, atk: 8, name: "苔スライム" },
+      { id: "mv_slime_bridge", kind: "slime", x: 6.0, y: 5.0, z: 0.03, hp: 43, def: 2, atk: 10, name: "苔スライム" },
+      { id: "mv_slime_east", kind: "slime", x: 9.0, y: 5.2, z: 0.03, hp: 43, def: 2, atk: 10, name: "苔スライム" },
+      { id: "mv_shield_east", kind: "shield", x: 9.2, y: 8.6, z: 0.0, hp: 74, def: 6, atk: 12, name: "盾蕾" },
+      { id: "mv_shooter_east", kind: "shooter", x: 13.4, y: 9.2, z: 0.0, hp: 48, def: 2, atk: 10, name: "莢射ち虫" },
+      { id: "mv_boss", kind: "boss", x: 11.0, y: 11.6, z: 0.0, hp: 520, def: 6, atk: 16, name: "大苔スライム" },
+    ],
+  },
+  mist_forest: {
+    id: "mist_forest", name: "霧杉の森（大渓谷）", mood: "morning", seamless: true,
+    sceneId: "mist_forest_v4",
+    spawn: [-12.0, -32.0, 0.0], portalWest: [-14.5, -34.5, 0.0], portalEast: [18.0, 30.0, 2.60],
+    ferryLanding: [14.5, -25.5, -0.55],
+    enemies: [
+      { id: "mf_wolf_1", kind: "slime", x: 5.5, y: -1.5, z: 0.44, hp: 59, def: 6, atk: 12, name: "霧狼" },
+      { id: "mf_wolf_2", kind: "slime", x: 7.5, y: -0.5, z: 0.44, hp: 59, def: 6, atk: 12, name: "霧狼" },
+      { id: "mf_wolf_3", kind: "slime", x: 1.5, y: 15.5, z: 0.44, hp: 59, def: 6, atk: 12, name: "霧狼" },
+      { id: "mf_wolf_4", kind: "slime", x: 17.0, y: 11.0, z: 0.44, hp: 59, def: 6, atk: 12, name: "霧狼" },
+      { id: "mf_bee_1", kind: "shooter", x: -16.0, y: -2.0, z: 1.0, hp: 52, def: 4, atk: 13, name: "蜜羽" },
+      { id: "mf_vine_1", kind: "shield", x: 16.0, y: 14.0, z: 0.44, hp: 112, def: 10, atk: 15, elite: "white_wolf", name: "精鋭・白霧狼" },
+    ],
+  },
+  old_mine: {
+    id: "old_mine", name: "旧鉱山（荷捌き場）", mood: "night", seamless: false,
+    sceneId: "old_mine_v2",
+    spawn: [-1.4, -6.6, 0.03], portalWest: [-1.4, -8.2, 0.03], portalEast: null,
+    enemies: [
+      { id: "om_iron_bud", kind: "shield", x: -2.0, y: 0.8, z: 0.0, hp: 140, def: 12, atk: 16, elite: "iron_bud", name: "精鋭・鉄蕾" },
+      { id: "om_soot_lamp", kind: "shooter", x: 2.4, y: -1.8, z: 0.0, hp: 72, def: 8, atk: 16, name: "煤灯" },
+      { id: "om_bell_eater", kind: "boss", x: 0.6, y: 1.8, z: 0.0, hp: 460, def: 10, atk: 18, name: "鐘喰い" },
+    ],
+  },
+  heron_mill: {
+    id: "heron_mill", name: "水車村 Heron Mill", mood: "morning",
+    spawn: [1.45, -7.25, 0.03], portalEast: [3.95, 4.95, 0.48], portalWest: null,
+    enemies: [
+      { id: "hm_slime_jetty", kind: "slime", x: 3.35, y: -6.45, z: -0.18, hp: 60 },
+      { id: "hm_slime_terrace", kind: "slime", x: -5.15, y: -2.85, z: 0.0, hp: 60 },
+    ],
+  },
+  canal_ridge: {
+    id: "canal_ridge", name: "水路と尾根", mood: "sunset",
+    spawn: [-1.8, -6.5, 0.0], portalWest: [-1.8, -9.8, 0.0], portalEast: [-0.8, 6.2, 0.0],
+    enemies: [
+      { id: "cr_slime_1", kind: "slime", x: 3.6, y: -1.8, z: 0.4, hp: 60 },
+      { id: "cr_shooter_1", kind: "shooter", x: -8.6, y: -2.0, z: 1.0, hp: 48 },
+      { id: "cr_shield_1", kind: "shield", x: 3.4, y: 4.4, z: 0.4, hp: 84 },
+      { id: "cr_slime_2", kind: "slime", x: -0.8, y: 1.2, z: 0.0, hp: 60 },
+    ],
+  },
+  sluice_gate: {
+    id: "sluice_gate", name: "水門前", mood: "night",
+    spawn: [-2.6, -3.6, 0.0], portalWest: [-2.2, -6.4, 0.0], portalEast: null,
+    enemies: [
+      { id: "sg_shield_guard", kind: "shield", x: -2.0, y: 0.8, z: 0.0, hp: 84 },
+      { id: "sg_shooter_guard", kind: "shooter", x: 2.4, y: -1.8, z: 0.0, hp: 48 },
+      { id: "sg_boss", kind: "boss", x: 0.6, y: 1.8, z: 0.0, hp: 520 },
+    ],
+  },
+};
+
+export const WEAPONS = [
+  { id: "fox_frost", name: "氷の剣", atk: 4, reachM: 0.15, core: "#f6fcff", edge: "#58dcff", spin: "#b8f6ff", spark: "#a8f0ff", blade: "#e8f8ff", bladeOut: "#2a567a" },
+  { id: "iron", name: "鉄剣", atk: 0, reachM: 0.0, core: "#fff8d6", edge: "#ffd25a", spin: "#9efae6", spark: "#ffe88a", blade: "#e8f2ff", bladeOut: "#4c5a6c" },
+  { id: "gold", name: "黄金大剣", atk: 16, reachM: 0.45, core: "#fffef0", edge: "#ffaa2b", spin: "#ffe46a", spark: "#ffd64a", blade: "#fff0a8", bladeOut: "#7a4d12" },
+];
+
+export const CAPES = [
+  { id: "ice", name: "標準外套", tint: null },
+  { id: "moss", name: "森マント", tint: [0.34, 1.05, 0.52] },
+  { id: "cobalt", name: "蒼マント", tint: [0.32, 0.68, 1.24] },
+];
+
+export const RELICS = {
+  bell: { id: "bell", name: "渡り鈴", desc: "回避時に風撃(14 dmg)" },
+  clasp: { id: "clasp", name: "留め金", desc: "回転斬り0.8s後に追撃(22 dmg)" },
+};
+
+import { buildCapeMask, applyPaletteWithMask } from "./character-composer.js";
+import {
+  PRE_P1_BACKUP_KEY, P1_PROPS, P1_SLIME_TARGET_KILLS,
+  createDefaultP1, normalizeP1, addLog, recordSettlement, checkERankPromotion,
+  grantCopper, getRumorSummary, buildNpcDialog,
+} from "./p1-story.js";
+import {
+  LEVEL_CAP_CH1, nextXpForLevel, calcDamage,
+  JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID,
+  createDefaultP2, normalizeP2, getActiveLoadout, getCombatStats,
+  unlockPassive, unlockGift, checkSpellbladeEligible, syncP2History,
+  grantJobAchievement, getSkillPoints,
+} from "./p2-progression.js";
+import {
+  ALLIES_P3, MASTERWORK_IDS,
+  createDefaultP3, normalizeP3, pushFeed, recordCraftProgress, getTotalCerts,
+} from "./p3-chapter.js";
+
+const S38 = Math.sqrt(3 / 8);
+const S34 = Math.sqrt(0.75);
+
+export class PixelAudio {
+  constructor() { this.ctx = null; this.muted = false; }
+  ensure() {
+    if (this.muted) return null;
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    return this.ctx;
+  }
+  play(kind) {
+    const c = this.ensure();
+    if (!c) return;
+    const t = c.currentTime;
+    if (kind === "levelup" || kind === "quest") {
+      const notes = kind === "quest" ? [587.33, 739.99, 880, 1174.66] : [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((hz, idx) => {
+        const osc = c.createOscillator(), gn = c.createGain();
+        osc.type = idx === 3 ? "square" : "triangle";
+        osc.frequency.setValueAtTime(hz, t + idx * 0.075);
+        gn.gain.setValueAtTime(0.0001, t + idx * 0.075);
+        gn.gain.linearRampToValueAtTime(idx === 3 ? 0.09 : 0.08, t + idx * 0.075 + 0.015);
+        gn.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (idx === 3 ? 0.52 : 0.20));
+        osc.connect(gn); gn.connect(c.destination);
+        osc.start(t + idx * 0.075); osc.stop(t + idx * 0.075 + (idx === 3 ? 0.55 : 0.22));
+      });
+      return;
+    }
+    const o = c.createOscillator(), g = c.createGain();
+    o.connect(g); g.connect(c.destination);
+    const map = {
+      swing: ["triangle", 360, 125, 0.08, 0.095],
+      hit: ["square", 240, 88, 0.10, 0.11],
+      guard: ["triangle", 520, 280, 0.08, 0.08],
+      bigHit: ["sawtooth", 290, 52, 0.14, 0.24],
+      kill: ["square", 330, 659, 0.09, 0.20],
+      hurt: ["sawtooth", 155, 68, 0.10, 0.15],
+      dodge: ["sine", 420, 230, 0.06, 0.11],
+      shoot: ["sawtooth", 460, 220, 0.06, 0.10],
+      coin: ["triangle", 784, 1046, 0.07, 0.18],
+      heal: ["sine", 523, 784, 0.06, 0.24],
+      echo: ["triangle", 620, 980, 0.08, 0.18],
+    };
+    const p = map[kind] || map.hit;
+    o.type = p[0]; o.frequency.setValueAtTime(p[1], t); o.frequency.exponentialRampToValueAtTime(p[2], t + p[4]);
+    g.gain.setValueAtTime(p[3], t); g.gain.exponentialRampToValueAtTime(0.001, t + p[4]);
+    o.start(t); o.stop(t + p[4] + 0.01);
+  }
+}
+
+function pixelArc(g, cx, cy, rx, ry, a0, a1, thickness, color) {
+  g.fillStyle = color;
+  const steps = Math.max(12, Math.round(Math.abs(a1 - a0) * Math.max(rx, ry) * 1.4));
+  for (let i = 0; i <= steps; i++) {
+    const a = a0 + (a1 - a0) * (i / steps);
+    for (let t = 0; t < thickness; t++) {
+      g.fillRect(Math.round(cx + Math.cos(a) * (rx - t)), Math.round(cy + Math.sin(a) * (ry - t * 0.55)), 1, 1);
+    }
+  }
+}
+
+function drawLine(g, x0, y0, x1, y1, col, sz = 1) {
+  const n = Math.max(4, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+  g.fillStyle = col;
+  for (let k = 0; k <= n; k++) g.fillRect(Math.round(x0 + (x1 - x0) * k / n), Math.round(y0 + (y1 - y0) * k / n), sz, sz);
+}
+
+function simpleChecksum(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16);
+}
+
+// Seeded Mulberry32 PRNG (deterministic state saved in schemaVersion:2!)
+function nextRand(state) {
+  let t = (state.rngState += 0x6D2B79F5);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+export class PixelCombat {
+  constructor(walker, onAreaChange = null) {
+    this.w = walker;
+    this.onAreaChange = onAreaChange;
+    this.sfx = new PixelAudio();
+    this.baseWalkSheet = walker.sheet;
+    this.baseSitSheet = walker.seats;
+    this.walkMask = buildCapeMask(walker.sheet);
+    this.sitMask = buildCapeMask(walker.seats);
+    this.capeCache = { walk: new Map([["base", walker.sheet]]), sit: new Map([["base", walker.seats]]) };
+    this.showPopups = false;
+    this.showWalkGrid = false;
+    this.walkGoal = null;
+    this.invalidClickFx = null;
+    this.guidePath = [];
+    this.guideTimer = 0;
+    this.sc = new OffscreenCanvas(64, 64);
+    this.sg = this.sc.getContext("2d", { willReadFrequently: true });
+    this.sprites = {};
+    this.actionSprites = {};
+    this.seqSprites = {};
+    this.afterimages = [];
+    this.slashCombo = 0; this.comboTimer = 0; this.victoryT = 0;
+    this.paused = false; this.pauseReason = "";
+    this.saveFailed = false;
+    this.p1 = createDefaultP1();
+    this.p2 = createDefaultP2();
+    this.p3 = createDefaultP3();
+    this.playerProjectiles = [];
+    this.traps = [];
+    this.lastMasteryWinT = -999;
+    this.loadedLegacyRaw = null;
+    this.senaRef = null;
+    this.senaAtkCd = 0;
+    this.senaPath = [];
+    this.senaPathTimer = 0;
+    this.onDialogOpen = null;
+    this.bellPulseT = 0;
+    this.resetExpedition(true);
+  }
+
+  async loadSprites() {
+    const names = ["slime_idle", "slime_tele", "shooter_idle", "shooter_tele", "shield_closed", "shield_open", "boss_idle", "boss_stomp", "boss_sweep"];
+    await Promise.all(names.map(async (n) => {
+      try {
+        const r = await fetch(`./enemies/${n}.png`);
+        if (r.ok) this.sprites[n] = await createImageBitmap(await r.blob());
+      } catch {}
+    }));
+    const acts = [["slash", "courier_slash"], ["spin", "courier_spin"], ["thrust", "courier_thrust"], ["sit", "courier_sit_pose"]];
+    await Promise.all(acts.map(async ([k, f]) => {
+      try {
+        const r = await fetch(`./chars/${f}.png`);
+        if (r.ok) this.actionSprites[k] = await createImageBitmap(await r.blob());
+      } catch {}
+    }));
+  }
+
+  resetExpedition(tryLoad = false) {
+    this.areaId = "litna_town";
+    this.questStage = "intro"; // intro -> carry -> boss_down -> delivered
+    this.route = "canal"; // canal (渡り鈴) | ridge (留め金)
+    this.relics = [];
+    this.activeRelic = null;
+    this.upgrades = { reach: false, hp: false };
+    this.lastSummary = "大苔を倒し、水門へ手紙を届ける";
+    this.rngState = 20270101;
+    this.hp = 100; this.maxHp = 100; this.xp = 0; this.nextXp = 80; this.lv = 1; this.atk = 24; this.gold = 0;
+    this.gold = 0; this.kills = 0; this.weaponIdx = 0; this.capeIdx = 0; this.potions = 0;
+    this.defeatedIds = new Set();
+    this.visitedAreas = new Set(["litna_town", this.areaId]);
+    this.action = null; this.buffer = null;
+    this.cooldowns = { spin: 0, thrust: 0, dodge: 0 };
+    this.charging = false; this.chargeT = 0; this.pendingCharge = false;
+    this.invuln = 0; this.hurtFlash = 0; this.hitStop = 0; this.shake = 0;
+    this.levelUpFx = 0; this.bannerTitle = null; this.bannerSub = null; this.healTick = 0; this.globalTeleCd = 0.6;
+    this.toast = null; this.sparks = []; this.popups = []; this.drops = []; this.projectiles = []; this.echoes = [];
+    this.t = 0; this.revision = 0; this.paused = false; this.pauseReason = "";
+    this.p1 = createDefaultP1();
+    this.p2 = createDefaultP2();
+    this.p3 = createDefaultP3();
+    this.weaponKind = "sword";
+    this.playerProjectiles = []; this.traps = [];
+    this.senaAtkCd = 0; this.bellPulseT = 0;
+    const baseSt = getCombatStats(1, this.p2, "melee");
+    this.maxHp = baseSt.maxHp; this.hp = this.maxHp; this.atk = baseSt.atk;
+    const defSpawn = AREAS[this.areaId].spawn;
+    const hc = this.w.ground.cell(defSpawn, 0.85);
+    if (hc >= 0) { this.w.p = this.w.ground.pos(hc); this.w.dir = 2; }
+    this.w.way = []; this.w.seat = null;
+    this.applyCapeVisual();
+    let loadedEnemies = null;
+    if (tryLoad) loadedEnemies = this.loadSave();
+    if (loadedEnemies) this.enemies = loadedEnemies;
+    else this.spawnAreaEnemies();
+    if (this.onAreaChange) this.onAreaChange(AREAS[this.areaId].mood, true);
+  }
+
+  get weapon() { return WEAPONS[this.weaponIdx]; }
+  get cape() { return CAPES[this.capeIdx]; }
+  get area() { return AREAS[this.areaId] || AREAS.litna_town; }
+  get objectiveText() {
+    const imode = (typeof window !== "undefined" && window.__PIXEL_RPG_INPUT_MODE__) || "keyboard";
+    const keyTag = imode === "gamepad" ? "[A]" : (imode === "touch" ? "タップ" : "[E]");
+    if (this.areaId === "old_mine") {
+      const bossAlive = this.enemies.some(e => e.boss && !e.dead);
+      return bossAlive ? "旧鉱山：鐘喰いを討伐（溜め突きで妨害可）" : "旧鉱山制圧（[K]で再遠征）";
+    }
+    if (this.areaId === "riverside_meadow") {
+      const alive = this.enemies.filter(e => !e.dead).length;
+      return alive > 0 ? `川縁の草原（残${alive}体）` : "川縁の草原制圧（東の石門から霧杉の森へ）";
+    }
+    if (this.areaId === "mist_forest") {
+      const alive = this.enemies.filter(e => !e.dead).length;
+      if (this.p1?.pierLit) return alive > 0 ? `霧杉の森・再訪（残${alive}体）` : "霧杉の森・再訪制圧（[K]で再配置）";
+      return alive > 0 ? `霧杉の森（残${alive}体）` : "霧杉の森制圧（[K]で再配置）";
+    }
+    const p1 = this.p1;
+    if (p1 && (this.areaId === "litna_town" || this.areaId === "mossvale_valley")) {
+      if (!p1.innLit) return "宿の灯芯を調べて点灯";
+      if (p1.rank === "UNREG") return `${keyTag} イサと話す（Fランク登録）`;
+      if (p1.markerCleared) {
+        if (p1.pierLit) return `リトナ再訪（${p1.rank}・第1章完）`;
+        return `自由行動（${p1.rank}・鳴り銅${p1.ringCopper}／再生${p1.reclaimedCopper}）`;
+      }
+      if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return "鳴り銅を届ける（オル／ガロ／ニイ）";
+      return "鳴り銅を探す（川岸討伐／漂着箱／鍋修理）";
+    }
+    if (this.questStage === "intro") return "ミエルと話す";
+    if (this.questStage === "carry") return "大苔を倒し水門へ";
+    if (this.questStage === "boss_down") return "ミエルへ報告";
+    return "配達完了！自由探索";
+  }
+  get objectiveTarget() {
+    if (this.areaId === "riverside_meadow") {
+      const first = this.enemies.find(e => !e.dead);
+      return first ? { pos: [first.x, first.y, first.z], label: first.name } : { pos: [16.122, 13.294, 0.0], label: "霧杉の森" };
+    }
+    const p1 = this.p1;
+    if (p1 && (this.areaId === "litna_town" || this.areaId === "mossvale_valley")) {
+      if (p1.markerCleared) return null; // Clear guidance markers after first choice!
+      if (this.areaId === "litna_town") {
+        if (!p1.innLit) return { pos: [-6.4, -4.2, 0.0], label: "灯芯" };
+        if (p1.rank === "UNREG") return { pos: [3.4, 1.8, 1.0], label: "イサ" };
+        if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return { pos: [-0.2, -11.4, -0.9], label: "オル・ニイ" };
+        return { pos: [19.5, 1.0, 0.42], label: "東橋・草原" };
+      }
+      if (!p1.innLit) return { pos: [-0.55, -5.25, 0.03], label: "灯芯" };
+      if (p1.rank === "UNREG") return { pos: [-0.65, -8.55, 0.0], label: "イサ" };
+      if (p1.ringCopper > 0 || p1.reclaimedCopper > 0) return { pos: [2.95, -6.85, -0.18], label: "オル・ニイ" };
+      return { pos: [0.85, -6.25, 0.03], label: "セナ・浅瀬・ガロ" };
+    }
+    if (this.areaId === "mist_forest") {
+      const alive = this.enemies.filter(e => !e.dead);
+      if (alive.length > 0) return { pos: [alive[0].x, alive[0].y, alive[0].z], label: alive[0].name };
+      return { pos: [18.0, 30.0, 2.6], label: "旧鉱山" };
+    }
+    if (this.areaId !== "heron_mill") return null;
+    if (this.questStage === "intro" || this.questStage === "boss_down") return { pos: [-1.45, -7.25, 0.03], label: "ミエル" };
+    if (this.questStage === "carry") return { pos: [11.0, 11.6, 0.0], label: "大苔・水門" };
+    return null;
+  }
+  get activeBoss() {
+    const b = this.enemies.find(e => e.boss && !e.dead);
+    if (!b) return null;
+    const dist = Math.hypot(this.w.p[0] - b.x, this.w.p[1] - b.y);
+    return (dist < 11.5 || b.hp < b.maxHp) ? b : null;
+  }
+
+  notify(text, dur = 1.8) { this.toast = { text, life: dur, max: dur }; }
+
+  setPaused(flag, reason = "") {
+    this.paused = flag;
+    this.pauseReason = flag ? reason : "";
+    if (flag) { this.buffer = null; this.charging = false; this.chargeT = 0; }
+  }
+
+  swapBaseSheets(walkBmp, sitBmp) {
+    this.baseWalkSheet = walkBmp; this.baseSitSheet = sitBmp;
+    this.walkMask = buildCapeMask(walkBmp); this.sitMask = buildCapeMask(sitBmp);
+    this.capeCache = { walk: new Map([["base", walkBmp]]), sit: new Map([["base", sitBmp]]) };
+    this.applyCapeVisual();
+    const [hu, hv] = this.w.px(this.w.p);
+    this.spawnSparks(hu, hv - 16, 8, "#fff2b0");
+  }
+
+  applyCapeVisual() {
+    const cp = this.cape;
+    if (!this.capeCache.walk.has(cp.id)) {
+      this.capeCache.walk.set(cp.id, cp.tint ? applyPaletteWithMask(this.baseWalkSheet, this.walkMask, cp.tint) : this.baseWalkSheet);
+      this.capeCache.sit.set(cp.id, cp.tint ? applyPaletteWithMask(this.baseSitSheet, this.sitMask, cp.tint) : this.baseSitSheet);
+    }
+    this.w.sheet = this.capeCache.walk.get(cp.id);
+    this.w.seats = this.capeCache.sit.get(cp.id);
+  }
+
+  setWeapon(idx) {
+    this.weaponIdx = (idx + WEAPONS.length) % WEAPONS.length;
+    const [hu, hv] = this.w.px(this.w.p);
+    this.spawnSparks(hu, hv - 14, 6, this.weapon.edge);
+    this.notify(`武器: ${this.weapon.name}`);
+    this.saveNow();
+  }
+
+  setCape(idx) {
+    this.capeIdx = (idx + CAPES.length) % CAPES.length;
+    this.applyCapeVisual();
+    const cp = this.cape;
+    const [hu, hv] = this.w.px(this.w.p);
+    this.spawnSparks(hu, hv - 16, 6, cp.id === "moss" ? "#98f49a" : (cp.id === "cobalt" ? "#7cd0ff" : "#ff8878"));
+    this.notify(`外套: ${cp.name}`);
+    this.saveNow();
+  }
+
+  usePotion() {
+    if ((this.potions || 0) <= 0) { this.notify("回復薬がない（リトナの道具屋ニイで購入可）", 2.2); return false; }
+    if (this.hp >= this.maxHp) { this.notify("HPはすでに満タンだ", 1.8); return false; }
+    this.potions -= 1;
+    const bonus = this.p2?.equippedPassives?.includes("frugal_trade") ? 1.25 : 1.0;
+    const amt = Math.round(50 * bonus);
+    this.hp = Math.min(this.maxHp, this.hp + amt);
+    this.sfx.play("heal");
+    const [hu, hv] = this.w.px(this.w.p);
+    this.popup(hu, hv - 40, `+${amt}`, "#8bf8a6", true);
+    this.notify(`回復薬を使った（+${amt} HP・残り ${this.potions} 本）`, 2.4);
+    this.saveNow();
+    return true;
+  }
+
+  buyUpgrade(kind) {
+    if (this.upgrades[kind]) { this.notify("強化済み"); return false; }
+    if (this.gold < 30) { this.notify("30G 必要"); return false; }
+    this.gold -= 30;
+    this.upgrades[kind] = true;
+    if (kind === "hp") { this.maxHp += 10; this.hp = Math.min(this.maxHp, this.hp + 10); this.notify("革補強: 最大HP+10"); this.lastSummary = "工房で革を補強した"; }
+    else { this.notify("刃鍛錬: 間合い+0.15m"); this.lastSummary = "工房で刃を鍛えた"; }
+    this.sfx.play("quest");
+    this.saveNow();
+    return true;
+  }
+
+  enterArea(targetId, fromDir = "west") {
+    const next = AREAS[targetId];
+    if (!next) return;
+    this.areaId = targetId;
+    this.projectiles = []; this.drops = []; this.echoes = [];
+    const pos = fromDir === "ferry"
+      ? (next.ferryLanding || next.spawn)
+      : (fromDir === "east" ? (next.portalEast || next.spawn) : next.spawn);
+    const c = this.w.ground.cell(pos, 1.4);
+    if (c >= 0) this.w.p = this.w.ground.pos(c);
+    this.w.way = []; this.w.seat = null;
+    this.spawnAreaEnemies();
+    this.lastSummary = fromDir === "ferry" ? `${next.name} に渡し船で到着` : `${next.name} に入った`;
+    this.notify(fromDir === "ferry" ? `渡し船で${next.name}に着いた` : next.name, 2.0);
+    if (this.onAreaChange) this.onAreaChange(next.mood, true);
+    this.saveNow();
+  }
+
+  interactNpc(npc) {
+    if (this.p1 && (this.areaId === "litna_town" || this.areaId === "mossvale_valley")) {
+      const dlg = buildNpcDialog(npc.id, this.p1, this);
+      if (dlg && this.onDialogOpen) {
+        this.onDialogOpen(npc.id, dlg);
+        return;
+      }
+    }
+    if (npc.id === "miel") {
+      if (this.questStage === "intro") {
+        this.questStage = "carry";
+        this.sfx.play("quest");
+        this.lastSummary = "大苔を倒し、水門へ手紙を届ける";
+        this.notify("ミエル「大苔を倒して、水門へ手紙を届けてね！（階段→上の道→橋の先）」", 3.6);
+        this.saveNow();
+        return;
+      }
+      if (this.questStage === "boss_down") {
+        this.questStage = "delivered";
+        this.hp = this.maxHp;
+        this.gold += 40;
+        this.sfx.play("levelup");
+        this.levelUpFx = 1.6;
+        this.lastSummary = "水門配達を完了し、粉挽き小屋が活気を取り戻した";
+        this.notify("配達完了！ +40G & 街が復旧した！", 3.4);
+        this.saveNow();
+        return;
+      }
+      this.hp = this.maxHp;
+      this.sfx.play("heal");
+      this.notify(this.questStage === "delivered" ? "ミエル「おかえり！別ルートも試せるよ」" : "ミエル「HP回復したよ。橋の東へどうぞ」", 2.6);
+      this.saveNow();
+    } else if (npc.id === "mill-worker") {
+      this.notify("トマ「メニュー→工房強化(30G)で間合いかHPを強化できるぞ」", 3.0);
+    } else {
+      this.notify(`${npc.name}「${npc.line}」`, 2.8);
+    }
+  }
+
+  setPlayerName(rawName, skipped = false) {
+    const clean = String(rawName || "").trim().slice(0, 12) || "旅人";
+    this.p1.playerName = clean;
+    this.p1.named = true;
+    this.p1.introSkipped = Boolean(skipped);
+    addLog(this.p1, {
+      id: "arrived_litona",
+      kind: "intro",
+      actorIds: ["player"],
+      place: "litona",
+      method: skipped ? "skip" : "name",
+      provenance: "0Gの新住民",
+      witnesses: [],
+      result: clean,
+      text: `${clean}として川岸のリトナで目を覚ました（0G・無登録）`,
+    });
+    this.lastSummary = `${clean}としてリトナの宿場に到着`;
+    this.notify(`ようこそ、${clean}。まずは暗い宿の「灯芯」を調べよう`, 3.2);
+    this.saveNow();
+  }
+
+  lightInn(method = "split") {
+    if (this.p1.innLit) { this.notify("宿の窓はすでに灯っている"); return false; }
+    this.p1.innLit = true;
+    this.p1.wickClueSeen = true;
+    this.p1.wickUsed = method;
+    if (!this.p1.skills.includes("灯し火")) this.p1.skills.push("灯し火");
+    const ok = recordSettlement(this.p1, "towa_lamp", "trust", false);
+    if (ok) this.gold += 20;
+    addLog(this.p1, {
+      id: "towa_lamp",
+      kind: "inn_lit",
+      actorIds: ["player", "towa"],
+      place: "litona_inn",
+      method,
+      provenance: method === "spare" ? "軒下の予備灯芯" : (method === "loan" ? "貸与灯芯の鑑定" : "濡れた灯芯を裂いた"),
+      witnesses: ["towa"],
+      result: ok ? "+20G / 灯し火 / 窓点灯" : "灯し火 / 窓点灯",
+      text: `トワの宿の厨房が灯った。トワが初めて「${this.p1.playerName}」と呼んだ（+20G）`,
+    });
+    const [hu, hv] = this.w.px(this.w.p);
+    this.spawnSparks(hu, hv - 14, 16, "#ffe87a");
+    this.sfx.play("quest");
+    this.lastSummary = "宿の窓が点灯し、トワが名前を呼んだ";
+    this.notify(`${this.p1.playerName}、宿に灯りが戻ったよ！（+20G・「灯し火」習得）`, 3.6);
+    this.saveNow();
+    return true;
+  }
+
+  interactP1Prop(propId) {
+    if (propId === "wick") {
+      if (this.p1.innLit) { this.notify("灯芯はもう灯っている"); return; }
+      this.p1.wickClueSeen = true;
+      if (this.onDialogOpen) {
+        this.onDialogOpen("wick", {
+          speaker: "転生者の手帳（部分鑑定）",
+          line: "濡れた灯芯を調べた。表面は水を含んでいるが、「内側だけ乾いている」！ 裂いてランプに使うか、軒下の予備を探せる。",
+          choices: [
+            { id: "wick_split", label: "灯芯を裂いて宿に点灯（+20G・「灯し火」）", preview: "結果: 宿の窓が灯り、トワが名前を呼ぶ / 費用: 0G" },
+            { id: "wick_spare", label: "軒下の予備を使う（+20G・「灯し火」）", preview: "結果: 同じく宿の窓が灯り、「灯し火」習得 / 費用: 0G" },
+            { id: "close", label: "今は閉じとく" },
+          ],
+        });
+      }
+      this.saveNow();
+      return;
+    }
+    if (propId === "spare_wick") {
+      if (this.p1.innLit) { this.notify("予備はもう使った"); return; }
+      this.lightInn("spare");
+      return;
+    }
+    if (propId === "drift_crate") {
+      if (this.p1.settledIds["shallow_crate"]) { this.notify("漂着箱は空だ"); return; }
+      const { granted, promoted } = grantCopper(this.p1, "salvage", [], "shallow_crate", "trust", 0, this);
+      if (granted) {
+        this.sfx.play("quest");
+        this.lastSummary = "浅瀬の漂着箱から鳴り銅を見つけた（目撃者なし）";
+        this.notify(promoted ? "浅瀬から鳴り銅を入手！ → Eランク昇格！" : "浅瀬の漂着箱から「鳴り銅」を入手！（非戦闘・信頼印）", 3.4);
+        this.saveNow();
+      }
+      return;
+    }
+    if (propId === "guild_board") {
+      if (this.onDialogOpen) {
+        this.onDialogOpen("board", {
+          speaker: "ギルド掲示板（受注不要）",
+          line: `登録後、異なる2件を達成するとEランクへ自動昇格します（現在 ${this.p1.postFJobs.length}/2件）。\n・セナと川岸のスライム2体（実力）\n・浅瀬の漂着箱を調べる（信頼）\n・ガロの鍋を直す（生活）\n※渡し場の船鐘復旧はランクと別判定です。`,
+          choices: [{ id: "close", label: "閉じる" }],
+        });
+      }
+    }
+  }
+
+  handleP1Choice(choiceId) {
+    const p1 = this.p1;
+    if (choiceId === "close") return { close: true };
+    if (choiceId === "open_wick") { this.interactP1Prop("wick"); return { close: false }; }
+    if (choiceId === "use_spare" || choiceId === "wick_spare") { this.lightInn("spare"); return { close: true }; }
+    if (choiceId === "wick_split") { this.lightInn("split"); return { close: true }; }
+    if (choiceId === "open_gear_shop") {
+      const p2 = this.p2;
+      const stock = [
+        { id: "buy_sword_good", itemId: "sword_good", slot: "sword", label: "良質の鋼剣（ATK+4）", cost: 90 },
+        { id: "buy_bow_good", itemId: "bow_good", slot: "bow", label: "良質の狩弓（ATK+4）", cost: 90 },
+        { id: "buy_coat_good", itemId: "coat_good", slot: "coat", label: "良質の旅外套（DEF+4 / HP+16）", cost: 90 },
+        { id: "buy_boots_good", itemId: "boots_good", slot: "boots", label: "良質の革靴（DEF+2 / HP+8）", cost: 90 },
+      ];
+      return {
+        openDialog: {
+          speaker: "ガロ（武器・防具屋）",
+          line: `鍛えたての武具が揃ってるよ！ 買った品はその場で装備するかい？（所持金: ${this.gold}G）`,
+          choices: [
+            ...stock.map(st => {
+              const owned = p2?.ownedItems?.includes(st.itemId);
+              return {
+                id: st.id,
+                label: owned ? `${st.label} — 所持済み` : `${st.label} — ${st.cost}G`,
+                disabled: Boolean(owned || this.gold < st.cost),
+                preview: owned ? "すでに所有しています（手帳の装備で変更可）" : `購入後すぐに装備枠へ反映されます`,
+              };
+            }),
+            { id: "close", label: "戻る" },
+          ],
+        },
+      };
+    }
+    if (["buy_sword_good", "buy_bow_good", "buy_coat_good", "buy_boots_good", "buy_ring_good"].includes(choiceId)) {
+      const map = {
+        buy_sword_good: ["sword_good", "sword", "良質の鋼剣"],
+        buy_bow_good: ["bow_good", "bow", "良質の狩弓"],
+        buy_coat_good: ["coat_good", "coat", "良質の旅外套"],
+        buy_boots_good: ["boots_good", "boots", "良質の革靴"],
+        buy_ring_good: ["ring_good", "ring", "良質の銅環"],
+      };
+      const [itemId, slot, name] = map[choiceId];
+      if (this.gold >= 90 && !this.p2.ownedItems.includes(itemId)) {
+        this.gold -= 90;
+        this.p2.ownedItems.push(itemId);
+        this.p2.loadouts[this.p2.activeLoadout === 1 ? 1 : 0][slot] = itemId;
+        const cst = getCombatStats(this.lv, this.p2, "melee");
+        this.maxHp = cst.maxHp + (this.upgrades.hp ? 10 : 0);
+        this.hp = Math.min(this.maxHp, this.hp + 16);
+        this.sfx.play("coin");
+        this.notify(`「${name}」を購入し装備した！`, 3.0);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+    if (choiceId === "open_item_shop") {
+      return {
+        openDialog: {
+          speaker: "ニイ（道具・装飾屋）",
+          line: `旅の支度にどうぞ！ 回復薬は [H] キーでいつでも飲めるよ。（所持金: ${this.gold}G / 回復薬: ${this.potions || 0}本）`,
+          choices: [
+            { id: "buy_potion", label: "回復薬（HP+50）— 25G", disabled: this.gold < 25, preview: "持ち歩ける回復薬（[H]で使用）" },
+            { id: "buy_hi_heal", label: "その場で特製スープ（HP全回復）— 40G", disabled: this.gold < 40 || this.hp >= this.maxHp, preview: "HPを全回復" },
+            { id: "buy_ring_good", label: this.p2?.ownedItems?.includes("ring_good") ? "良質の銅環 — 所持済み" : "良質の銅環（ATK+2 DEF+1 HP+10）— 90G", disabled: Boolean(this.p2?.ownedItems?.includes("ring_good") || this.gold < 90), preview: "購入後すぐに装備" },
+            { id: "close", label: "戻る" },
+          ],
+        },
+      };
+    }
+    if (choiceId === "buy_potion") {
+      if (this.gold >= 25) {
+        this.gold -= 25;
+        this.potions = (this.potions || 0) + 1;
+        this.sfx.play("coin");
+        this.notify(`回復薬を購入！（残り ${this.potions} 本・[H]で使用）`, 2.8);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+    if (choiceId === "buy_hi_heal") {
+      if (this.gold >= 40) {
+        this.gold -= 40;
+        this.hp = this.maxHp;
+        this.sfx.play("heal");
+        this.notify("特製スープでHP全回復！", 2.6);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+    if (choiceId === "heal_rest") { this.hp = this.maxHp; this.sfx.play("heal"); this.notify("宿で一息ついた（HP全回復）"); this.saveNow(); return { close: true }; }
+
+    if (choiceId === "register_f") {
+      if (!p1.innLit) this.lightInn("loan");
+      if (p1.rank === "UNREG") {
+        p1.rank = "F";
+        addLog(p1, {
+          id: "register_f",
+          kind: "rank",
+          actorIds: ["player", "isa", "towa"],
+          place: "litona",
+          method: "towa_intro",
+          provenance: "剣士・目利き（P1仮固定）",
+          witnesses: ["isa", "towa"],
+          result: "F",
+          text: "イサの案内でFランク登録（剣士・目利き・貸与武具・共同作業台解放）",
+        });
+        this.sfx.play("quest");
+        this.lastSummary = "Fランク登録完了（剣士・目利き）";
+        const promoted = checkERankPromotion(p1);
+        this.notify(promoted ? "F登録完了！ 事前実績2件が算入され Eランクへ昇格！" : "Fランク登録完了！ 川岸・浅瀬・ガロのどこからでも鳴り銅を探せます", 3.6);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "garo_pot_repair") {
+      const { granted, promoted } = grantCopper(p1, "craft", ["garo"], "garo_pot", "life", 0, this);
+      if (granted) {
+        if (this.p3) { recordCraftProgress(this.p3, "garo_pot"); pushFeed(this.p3, `${p1.playerName}がガロの鍋を修理した`); }
+        this.sfx.play("quest");
+        this.lastSummary = "ガロの鍋を直し、鳴り銅と署名見本を得た";
+        this.notify(promoted ? "鍋修理完了！ 鳴り銅+1 → Eランク昇格！" : "鍋修理完了！ 「鳴り銅」を入手（ガロが目撃）", 3.4);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "craft_reflector") {
+      if (!this.p3.reflectorCrafted) {
+        this.p3.reflectorCrafted = true;
+        this.p3.isaMineDone = true;
+        this.p3.isaMineMethod = "reflector";
+        this.p3.craftCerts += 1;
+        this.p3.title = "坑道の案内人";
+        recordCraftProgress(this.p3, "reflector");
+        recordSettlement(p1, "isa_mine_reflector", "life", true);
+        checkERankPromotion(p1);
+        // STRICT: NO kill broadcast for non-combat resolution!
+        pushFeed(this.p3, `${p1.playerName}が避難路用の反射板を共同製作（非戦闘解決）`);
+        addLog(p1, {
+          id: "isa_mine_reflector",
+          kind: "mine_resolved",
+          actorIds: ["player", "garo", "isa"],
+          place: "litona_workshop",
+          method: "reflector",
+          provenance: "避難路用の反射板（非戦闘）",
+          witnesses: ["garo"],
+          result: "加工証+1 / 称号「坑道の案内人」",
+          text: "イサ「訂正。討伐ではなく、避難路の確保です」（非戦闘で坑道解決・加工証+1）",
+        });
+        this.sfx.play("levelup");
+        this.notify("反射板完成！ 非戦闘で坑道解決・加工証+1・称号「坑道の案内人」", 3.8);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "nii_shelf_apothecary") {
+      if (!this.p3.niiShelfDone) {
+        this.p3.niiShelfDone = true;
+        this.gold += 30;
+        this.p3.craftCerts += 1;
+        p1.niiRegular = true;
+        recordSettlement(p1, "nii_shelf", "life", true);
+        checkERankPromotion(p1);
+        unlockPassive(this.p2, "frugal_trade");
+        unlockGift(this.p2, "bond_read");
+        pushFeed(this.p3, `${p1.playerName}がニイの空いた棚を整頓（+30G・加工証）`);
+        addLog(p1, {
+          id: "nii_shelf",
+          kind: "nii_shelf",
+          actorIds: ["player", "nii"],
+          place: "litona_market",
+          method: "appraisal",
+          provenance: "薬棚へ正しく配置",
+          witnesses: ["nii"],
+          result: "+30G / 加工証+1",
+          text: "ニイ「空いた棚」達成！ +30G & 加工証+1",
+        });
+        this.sfx.play("quest");
+        this.notify("「空いた棚」完了！ +30G & 加工証+1", 3.2);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "nii_shelf_smith") {
+      this.p3.niiShelfWrongCount++;
+      this.notify("ニイ「そこは工具棚だよ。根の香りが生きているなら薬棚かな？ やり直せるよ」", 3.2);
+      return { close: false };
+    }
+
+    if (choiceId === "garo_reclaimed") {
+      if (p1.reclaimedCopper === 0 && !p1.pierLit) {
+        p1.reclaimedCopper = 1;
+        addLog(p1, {
+          id: `reclaimed_${Date.now()}`,
+          kind: "rescue_copper",
+          actorIds: ["player", "garo"],
+          place: "litona_workshop",
+          method: "repeat_repair",
+          provenance: "ガロ支給材の再生銅（転売不可）",
+          witnesses: ["garo"],
+          result: "再生銅+1",
+          text: "反復修理で「再生銅」1片を受け取った（船鐘・鈴専用、転売不可）",
+        });
+        this.sfx.play("quest");
+        this.notify("反復修理完了！「再生銅」1片を受け取った（転売不可）", 3.4);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "sell_copper") {
+      if (p1.ringCopper >= 1) {
+        p1.ringCopper -= 1;
+        this.gold += 40;
+        p1.niiRegular = true;
+        if (!p1.firstCopperUse) p1.firstCopperUse = "sell";
+        p1.markerCleared = true;
+        addLog(p1, {
+          id: `sell_copper_${Object.keys(p1.settledIds).length}_${p1.gold}`,
+          kind: "copper_use",
+          actorIds: ["player", "nii"],
+          place: "litona_market",
+          method: "sell",
+          provenance: ({ battle: "川岸の討伐", salvage: "浅瀬の拾得", craft: "ガロの鍋修理" }[p1.firstCopperOrigin]) || "鳴り銅",
+          witnesses: ["nii"],
+          result: "+40G / 常連注文解放",
+          text: "ニイに鳴り銅を売却（+40G・常連注文解放・買戻し50G）",
+        });
+        this.sfx.play("coin");
+        this.lastSummary = "鳴り銅を売却し、常連注文が開いた";
+        this.notify("鳴り銅を売却！ +40G & 噂が広まった（0Gでも再生銅で船鐘可）", 3.6);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "buyback_copper") {
+      if (this.gold >= 50) {
+        this.gold -= 50;
+        p1.ringCopper += 1;
+        this.sfx.play("coin");
+        this.notify("ニイから鳴り銅を買い戻した（-50G）", 2.8);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "craft_bell" || choiceId === "craft_bell_reclaimed") {
+      const useReclaimed = choiceId === "craft_bell_reclaimed";
+      if ((useReclaimed ? p1.reclaimedCopper : p1.ringCopper) >= 1 && !p1.hasBellRing) {
+        if (useReclaimed) p1.reclaimedCopper -= 1;
+        else p1.ringCopper -= 1;
+        p1.hasBellRing = true;
+        if (!p1.firstCopperUse) p1.firstCopperUse = "bell";
+        p1.markerCleared = true;
+        addLog(p1, {
+          id: "craft_bell",
+          kind: "copper_use",
+          actorIds: ["player", "garo"],
+          place: "litona_workshop",
+          method: useReclaimed ? "bell_reclaimed" : "bell",
+          provenance: useReclaimed ? "再生銅" : (({ battle: "川岸の討伐", salvage: "浅瀬の拾得", craft: "ガロの鍋修理" }[p1.firstCopperOrigin]) || "鳴り銅"),
+          witnesses: ["garo"],
+          result: "寄せ鈴（[B]集敵）",
+          text: "ガロと「寄せ鈴」を作った（[B]で周囲の敵を引き寄せ）",
+        });
+        this.sfx.play("quest");
+        this.lastSummary = "寄せ鈴を完成させ、集敵できるようになった";
+        this.notify("「寄せ鈴」完成！ [B] で周囲の敵を引き寄せられる", 3.4);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "give_pier_ring" || choiceId === "give_pier_reclaimed") {
+      const useReclaimed = choiceId === "give_pier_reclaimed";
+      if (!p1.pierLit && (useReclaimed ? p1.reclaimedCopper : p1.ringCopper) >= 1) {
+        if (useReclaimed) p1.reclaimedCopper -= 1;
+        else p1.ringCopper -= 1;
+        p1.pierLit = true;
+        p1.chapter1Complete = true;
+        if (!p1.firstCopperUse) p1.firstCopperUse = "pier";
+        p1.markerCleared = true;
+        const promoted = checkERankPromotion(p1);
+        addLog(p1, {
+          id: "oru_pier_bell",
+          kind: "pier_lit",
+          actorIds: ["player", "oru"],
+          place: "litona_pier",
+          method: useReclaimed ? "reclaimed_copper" : "ring_copper",
+          provenance: useReclaimed ? "再生銅" : "鳴り銅",
+          witnesses: ["oru"],
+          result: "桟橋点灯 / 第1章完",
+          text: `オルと船鐘を鳴らし、渡し場に灯りと最初の客が戻った（${useReclaimed ? "再生銅" : "鳴り銅"}使用・Eランクとは別判定）`,
+        });
+        this.bannerTitle = "★ 渡し場に灯った ★";
+        this.bannerSub = "最初の客が到着";
+        this.levelUpFx = 2.0;
+        this.sfx.play("levelup");
+        this.lastSummary = "船鐘が鳴り、渡し場に灯と最初の客が戻った";
+        this.notify(promoted ? "船鐘点灯！最初の客が到着 & Eランク昇格！" : "船鐘が鳴った！渡し場に灯と最初の客が到着（第1章完）", 4.0);
+        this.saveNow();
+      }
+      return { close: true };
+    }
+
+    if (choiceId === "sena_follow") {
+      p1.senaFollowing = true;
+      this.notify("セナが同行します！ 川岸のスライムを2体倒そう", 2.8);
+      this.saveNow();
+      return { close: true };
+    }
+    if (choiceId === "sena_dismiss") {
+      p1.senaFollowing = false;
+      if (this.senaRef) this.senaRef.p = [...this.senaRef.homeP];
+      this.notify("セナと別れた（いつでも呼び戻せます）", 2.2);
+      this.saveNow();
+      return { close: true };
+    }
+    if (choiceId === "stock_invite") {
+      this.notify("ニイ「次の仕入れ依頼はP2（対岸の河港）で解放予定！ 今は買い戻しもできるよ」", 3.2);
+      return { close: true };
+    }
+    if (choiceId === "oru_hint") {
+      this.notify("オル「川岸のセナ、浅瀬の箱、鍛冶のガロの鍋仕事のどれでも手に入るぞ」", 3.2);
+      return { close: true };
+    }
+    if (choiceId === "oru_next") {
+      this.notify("オル「第2章の対岸の河港は未提供だ。同じセーブでこのまま街を歩けるぞ」", 3.2);
+      return { close: true };
+    }
+    if (choiceId === "show_log") {
+      const btn = document.getElementById("btn-menu");
+      const panel = document.getElementById("menu-panel");
+      if (panel && btn) { panel.classList.add("open"); btn.setAttribute("aria-expanded", "true"); }
+      return { close: true };
+    }
+    return { close: true };
+  }
+
+  useBellRing() {
+    if (this.paused || !this.p1.hasBellRing || this.p1.bellCooldown > 0) return false;
+    this.p1.bellCooldown = 3.2;
+    this.bellPulseT = 0.55;
+    const [hu, hv] = this.w.px(this.w.p);
+    this.spawnSparks(hu, hv - 12, 16, "#9efae6");
+    this.sfx.play("echo");
+    let pulled = 0;
+    for (const e of this.enemies) {
+      if (e.dead || Math.abs(e.z - this.w.p[2]) > 0.75) continue;
+      const dx = this.w.p[0] - e.x, dy = this.w.p[1] - e.y, d = Math.hypot(dx, dy);
+      if (d > 0.9 && d <= 5.5) {
+        const pull = Math.min(2.0, d - 0.85);
+        const np = this.w.ground.step([e.x, e.y, e.z], (dx / d) * pull, (dy / d) * pull);
+        e.x = np[0]; e.y = np[1]; e.z = np[2]; e.flash = 0.12;
+        pulled++;
+      }
+    }
+    this.notify(pulled > 0 ? `寄せ鈴が鳴った！（${pulled}体を引き寄せ）` : "寄せ鈴が澄んで響いた", 1.8);
+    return true;
+  }
+
+  stepSena(dt) {
+    const sena = this.senaRef;
+    if (!sena || !this.p1.senaFollowing || (this.areaId !== "litna_town" && this.areaId !== "mossvale_valley")) return;
+    this.senaAtkCd = Math.max(0, this.senaAtkCd - dt);
+    this.senaPathTimer -= dt;
+    // Find nearest living non-boss enemy within 5.5m of player
+    let target = null, bestD = 5.5;
+    for (const e of this.enemies) {
+      if (e.dead || e.boss || Math.abs(e.z - this.w.p[2]) > 0.75) continue;
+      const d = Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]);
+      if (d < bestD) { bestD = d; target = e; }
+    }
+    // Catch up gracefully if separated across bridge/obstacles (> 7.5m)
+    const distToPlayer = Math.hypot(this.w.p[0] - sena.p[0], this.w.p[1] - sena.p[1]);
+    if (distToPlayer > 7.5) {
+      const catchCell = this.w.ground.cell([this.w.p[0] - 0.9, this.w.p[1] - 0.5, this.w.p[2]], 1.2);
+      if (catchCell >= 0) sena.p = this.w.ground.pos(catchCell);
+      this.senaPath = [];
+    }
+    const goal = target ? [target.x, target.y, target.z] : [this.w.p[0] - 1.1, this.w.p[1] - 0.6, this.w.p[2]];
+    const dGoal = Math.hypot(goal[0] - sena.p[0], goal[1] - sena.p[1]);
+    if (this.senaPathTimer <= 0 && dGoal > 1.35) {
+      this.senaPathTimer = 0.45;
+      const rawPath = this.w.ground.path(sena.p, goal, 1.2);
+      this.senaPath = rawPath ? rawPath.slice(1) : [];
+    }
+    if (dGoal > (target ? 1.15 : 1.35)) {
+      const wp = this.senaPath[0] || goal;
+      const dx = wp[0] - sena.p[0], dy = wp[1] - sena.p[1], d = Math.hypot(dx, dy);
+      if (d < 0.35 && this.senaPath.length) this.senaPath.shift();
+      if (d > 0.05) {
+        const spd = target ? 2.6 : 3.2;
+        sena.p = this.w.ground.step(sena.p, (dx / d) * spd * dt, (dy / d) * spd * dt);
+      }
+    }
+    if (target && dGoal <= 1.55 && this.senaAtkCd <= 0) {
+      this.senaAtkCd = 1.15;
+      const [su, sv] = this.w.px([target.x, target.y, target.z]);
+      this.spawnSparks(su, sv - 10, 6, "#ffb0a4");
+      this.applySecondaryDamage(target, 14, "#ffb0a4");
+    }
+  }
+
+  buildSnapshot() {
+    this.revision++;
+    const core = {
+      schemaVersion: SAVE_SCHEMA, mapRev: 5, revision: this.revision,
+      savedAt: new Date().toISOString(),
+      avatarId: this.avatarId || null,
+      areaId: this.areaId, questStage: this.questStage, route: this.route,
+      relics: [...this.relics], activeRelic: this.activeRelic, upgrades: { ...this.upgrades },
+      lastSummary: this.lastSummary, rngState: this.rngState,
+      lv: this.lv, atk: this.atk, hp: this.hp, maxHp: this.maxHp, xp: this.xp, nextXp: this.nextXp,
+      gold: this.gold, kills: this.kills, potions: this.potions || 0, weaponIdx: this.weaponIdx, capeIdx: this.capeIdx,
+      defeatedIds: [...this.defeatedIds],
+      visitedAreas: [...(this.visitedAreas || new Set(["litna_town", this.areaId]))],
+      p: [Number(this.w.p[0].toFixed(2)), Number(this.w.p[1].toFixed(2)), Number(this.w.p[2].toFixed(2))],
+      dir: this.w.dir,
+      cooldowns: { ...this.cooldowns },
+      enemies: this.enemies.map(e => ({ ...e })),
+      projectiles: this.projectiles.map(pr => ({ ...pr })),
+      drops: this.drops.map(dr => ({ ...dr })),
+      echoes: this.echoes.map(ec => ({ ...ec })),
+      p1: normalizeP1(this.p1),
+      p2: normalizeP2(this.p2),
+      p3: normalizeP3(this.p3),
+    };
+    core.checksum = simpleChecksum(JSON.stringify({ lv: core.lv, gold: core.gold, rev: core.revision, area: core.areaId }));
+    return core;
+  }
+
+  saveNow() {
+    if (this.saveBlockedFuture) return false; // Never overwrite unknown newer schema!
+    try {
+      // Preserve pre-P1 legacy save whether it originated from SAVE_KEY OR BACKUP_KEY!
+      if (this.loadedLegacyRaw && !localStorage.getItem(PRE_P1_BACKUP_KEY)) {
+        localStorage.setItem(PRE_P1_BACKUP_KEY, this.loadedLegacyRaw);
+      }
+      const prev = localStorage.getItem(SAVE_KEY);
+      if (this.parseValidSave(prev)) {
+        localStorage.setItem(BACKUP_KEY, prev);
+        try {
+          const parsed = JSON.parse(prev);
+          if (!parsed.p1 && !localStorage.getItem(PRE_P1_BACKUP_KEY)) {
+            localStorage.setItem(PRE_P1_BACKUP_KEY, prev);
+          }
+        } catch {}
+      }
+      localStorage.setItem(SAVE_KEY, JSON.stringify(this.buildSnapshot()));
+      this.loadedLegacyRaw = null;
+      this.saveFailed = false;
+      return true;
+    } catch { this.saveFailed = true; return false; }
+  }
+
+  exportJson() { return JSON.stringify(this.buildSnapshot(), null, 2); }
+
+  importJson(raw) {
+    const s = this.parseValidSave(raw);
+    if (!s) return false;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {}
+    const ens = this.applySnapshot(s);
+    if (ens) this.enemies = ens;
+    else this.spawnAreaEnemies();
+    if (this.onAreaChange) this.onAreaChange(this.area.mood, true);
+    this.notify("JSONセーブ復元完了");
+    return true;
+  }
+
+  parseValidSave(raw) {
+    if (!raw) return null;
+    try {
+      const s = JSON.parse(raw);
+      // Refuse unknown future schema versions to protect player data!
+      if (!s || (s.schemaVersion !== 1 && s.schemaVersion !== SAVE_SCHEMA)) {
+        if (s && typeof s.schemaVersion === "number" && s.schemaVersion > SAVE_SCHEMA) {
+          this.saveBlockedFuture = true;
+        }
+        return null;
+      }
+      return s;
+    } catch { return null; }
+  }
+
+  applySnapshot(s) {
+    // Seamless v1 -> v2 migration + auto-migrate old maps (incl. mossvale_valley) safely into new canonical litna_town!
+    this.revision = s.revision || 0;
+    const isLegacyRoom = s.areaId === "heron_mill" || s.areaId === "canal_ridge" || s.areaId === "sluice_gate" || s.areaId === "mossvale_valley" || s.mapRev !== 5;
+    this.areaId = AREAS[s.areaId] && !isLegacyRoom ? s.areaId : "litna_town";
+    this.questStage = s.questStage || "intro";
+    this.route = s.route === "ridge" ? "ridge" : "canal";
+    this.relics = Array.isArray(s.relics) ? s.relics : [];
+    this.activeRelic = s.activeRelic || (this.relics[0] ?? null);
+    this.upgrades = { reach: Boolean(s.upgrades?.reach), hp: Boolean(s.upgrades?.hp) };
+    this.lastSummary = s.lastSummary || "前回の続きから";
+    this.rngState = typeof s.rngState === "number" ? s.rngState : 20270101;
+    this.lv = s.lv ?? 1; this.atk = s.atk ?? 24;
+    this.maxHp = s.maxHp ?? 100; this.hp = Math.min(this.maxHp, s.hp ?? this.maxHp);
+    this.xp = s.xp ?? 0; this.nextXp = s.nextXp ?? 80;
+    this.gold = s.gold ?? 0; this.kills = s.kills ?? 0; this.potions = s.potions ?? 0;
+    this.weaponIdx = (s.weaponIdx ?? 0) % WEAPONS.length;
+    this.capeIdx = (s.capeIdx ?? 0) % CAPES.length;
+    this.defeatedIds = new Set(Array.isArray(s.defeatedIds) ? s.defeatedIds : []);
+    this.visitedAreas = new Set(Array.isArray(s.visitedAreas) ? s.visitedAreas : []);
+    this.visitedAreas.add("litna_town");
+    this.visitedAreas.add(this.areaId);
+    if (s.p2?.visitedForest) this.visitedAreas.add("mist_forest");
+    if (s.p1?.pierLit) this.visitedAreas.add("mist_forest");
+    if (s.p3?.bossKillCount > 0 || s.p3?.bossFirstDefeat) this.visitedAreas.add("old_mine");
+    this.p1 = s.p1 ? normalizeP1(s.p1) : createDefaultP1();
+    this.p2 = s.p2 ? normalizeP2(s.p2) : createDefaultP2();
+    this.p3 = s.p3 ? normalizeP3(s.p3) : createDefaultP3();
+    syncP2History(this.p2, this.p1);
+    if (typeof s.avatarId === "string") this.avatarId = s.avatarId;
+    if (typeof window !== "undefined") window.__PIXEL_RPG_P1__ = this.p1;
+    const cst = getCombatStats(this.lv, this.p2, "melee");
+    this.maxHp = cst.maxHp + (this.upgrades.hp ? 10 : 0);
+    this.hp = Math.min(this.maxHp, s.hp ?? this.maxHp);
+    const hasLegacyProgress = !s.p1 && (
+      (s.questStage && s.questStage !== "intro") ||
+      (s.kills || 0) > 0 || (s.gold || 0) > 0 || (s.lv || 1) > 1 ||
+      Boolean(s.upgrades?.reach || s.upgrades?.hp) ||
+      (Array.isArray(s.relics) && s.relics.length > 0) ||
+      (Array.isArray(s.defeatedIds) && s.defeatedIds.length > 0)
+    );
+    if (hasLegacyProgress) {
+      // Existing pre-P1 legacy save: skip newcomer intro popup while keeping full progress & questStage!
+      this.p1.named = true;
+      addLog(this.p1, {
+        id: "legacy_migrated",
+        kind: "migration",
+        actorIds: ["player"],
+        place: "litona",
+        method: "schema_v2_p1",
+        provenance: `questStage=${s.questStage || "intro"}`,
+        witnesses: [],
+        result: "引継ぎ完了",
+        text: `旧セーブを引き継ぎ（Lv.${s.lv ?? 1} / ${s.gold ?? 0}G / 進行: ${s.questStage || "intro"}）`,
+      });
+    }
+    this.cooldowns = { spin: s.cooldowns?.spin ?? 0, thrust: s.cooldowns?.thrust ?? 0, dodge: s.cooldowns?.dodge ?? 0 };
+    this.projectiles = isLegacyRoom ? [] : (Array.isArray(s.projectiles) ? s.projectiles.map(p => ({ ...p })) : []);
+    this.drops = isLegacyRoom ? [] : (Array.isArray(s.drops) ? s.drops.map(d => ({ ...d })) : []);
+    this.echoes = isLegacyRoom ? [] : (Array.isArray(s.echoes) ? s.echoes.map(e => ({ ...e })) : []);
+    this.applyCapeVisual();
+    if (!isLegacyRoom && Array.isArray(s.p)) {
+      const c = this.w.ground.cell(s.p, 0.85);
+      if (c >= 0) this.w.p = this.w.ground.pos(c);
+    } else {
+      const c = this.w.ground.cell(AREAS.litna_town.spawn, 0.85);
+      if (c >= 0) this.w.p = this.w.ground.pos(c);
+    }
+    if (typeof s.dir === "number") this.w.dir = s.dir;
+    return !isLegacyRoom && Array.isArray(s.enemies) && s.enemies.length
+      ? s.enemies.map(e => ({
+          ...e,
+          name: e.name || (e.boss ? "大苔スライム" : (e.kind === "shield" ? "盾蕾" : (e.kind === "shooter" ? "莢射ち虫" : "苔スライム"))),
+          def: e.def ?? 0,
+          atk: e.atk ?? 8,
+          slowT: 0, snareT: 0,
+        }))
+      : null;
+  }
+
+  loadSave() {
+    try {
+      const primaryRaw = localStorage.getItem(SAVE_KEY);
+      const primaryObj = this.parseValidSave(primaryRaw);
+      const backupRaw = !primaryObj ? localStorage.getItem(BACKUP_KEY) : null;
+      const backupObj = !primaryObj ? this.parseValidSave(backupRaw) : null;
+      const s = primaryObj || backupObj;
+      if (!s) return null;
+      const rawUsed = primaryObj ? primaryRaw : backupRaw;
+      if (!s.p1 && rawUsed) this.loadedLegacyRaw = rawUsed;
+      return this.applySnapshot(s);
+    } catch { return null; }
+  }
+
+  clearSave(silent = false) {
+    try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(BACKUP_KEY); } catch {}
+    this.resetExpedition(false);
+    if (!silent) this.notify("最初から再開");
+  }
+
+  spawnAreaEnemies() {
+    const G = this.w.ground;
+    this.enemies = [];
+    for (const tg of this.area.enemies) {
+      if (this.defeatedIds.has(tg.id)) continue;
+      const c = G.cell([tg.x, tg.y, tg.z], 0.9);
+      if (c < 0) continue;
+      const p = G.pos(c);
+      this.enemies.push({
+        id: tg.id, kind: tg.kind, boss: tg.kind === "boss",
+        elite: tg.elite || null,
+        name: tg.name || (tg.kind === "boss" ? "大苔スライム" : (tg.kind === "shield" ? "盾蕾" : (tg.kind === "shooter" ? "莢射ち虫" : "苔スライム"))),
+        def: tg.def ?? 0, atk: tg.atk ?? 8, slowT: 0, snareT: 0,
+        x: p[0], y: p[1], z: p[2], homeX: p[0], homeY: p[1], homeZ: p[2],
+        dirX: -0.707, dirY: -0.707, hp: tg.hp, maxHp: tg.hp, dead: false,
+        phase: this.enemies.length * 1.17, flash: 0, rx: 0, ry: 0,
+        atkCd: 1.5 + this.enemies.length * 0.4,
+        telegraph: 0, teleMax: 0.75, teleKind: "circle", teleAngle: 0,
+        vulnT: 0, wanderT: 1.4 + this.enemies.length * 0.3, wx: 0, wy: 0,
+      });
+    }
+  }
+
+  dirVec(dirIdx) {
+    const a = (dirIdx / 8) * Math.PI * 2;
+    const sr = Math.sin(a), su = -Math.cos(a);
+    return [sr * Math.SQRT1_2 - su * Math.SQRT1_2, sr * Math.SQRT1_2 + su * Math.SQRT1_2];
+  }
+  screenDirVec(dirIdx) { const a = (dirIdx / 8) * Math.PI * 2; return [Math.sin(a), Math.cos(a)]; }
+
+  hasLOS(p0, p1) {
+    const dist = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    const steps = Math.max(1, Math.ceil(dist / 0.30));
+    let prevZ = p0[2];
+    for (let i = 1; i <= steps; i++) {
+      const f = i / steps;
+      const c = this.w.ground.cell([p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f, p0[2] + (p1[2] - p0[2]) * f], 0.45);
+      if (c < 0) return false;
+      const cz = this.w.ground.z[c];
+      if (Math.abs(cz - prevZ) > 0.55) return false;
+      prevZ = cz;
+    }
+    return true;
+  }
+
+  facePoint(u, v) {
+    const [hu, hv] = this.w.px(this.w.p);
+    if (Math.hypot(u - hu, v - hv) < 2) return;
+    this.w.dir = (Math.round((Math.atan2(u - hu, v - hv) / Math.PI) * 4) + 8) % 8;
+  }
+
+  autoAim() {
+    let best = null, bestD = 2.6;
+    for (const e of this.enemies) {
+      if (e.dead || Math.abs(e.z - this.w.p[2]) > 0.65) continue;
+      const d = Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]);
+      if (d < bestD) { bestD = d; best = e; }
+    }
+    if (best) this.facePoint(...this.w.px([best.x, best.y, best.z]));
+  }
+
+  enemyAt(u, v) {
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const [eu, ev] = this.w.px([e.x, e.y, e.z]);
+      if (Math.hypot(eu - u, ev - 8 - v) < (e.boss ? 20 : 13)) return e;
+    }
+    return null;
+  }
+
+  queueAction(kind, aimScreen = null) {
+    if (this.paused) return;
+    if (this.action && kind === "dodge" && this.cooldowns.dodge <= 0 && this.action.t / this.action.dur >= 0.45) {
+      this.action = null; this.startAction("dodge", aimScreen); return;
+    }
+    if (this.action) { this.buffer = { kind, aimScreen, t: 0.12 }; return; }
+    this.startAction(kind, aimScreen);
+  }
+
+  startAction(kind, aimScreen = null) {
+    if (this.paused || this.action) return;
+    if (kind === "spin" && this.cooldowns.spin > 0) return;
+    if (kind === "dodge" && this.cooldowns.dodge > 0) return;
+    if (kind === "thrust" && this.cooldowns.thrust > 0) return;
+    if (this.w.seat) this.w.up();
+    this.charging = false;
+    const charge = kind === "thrust" ? Math.min(1, this.chargeT / 0.65) : 0;
+    this.chargeT = 0;
+    if (aimScreen) this.facePoint(aimScreen[0], aimScreen[1]);
+    else if (kind === "slash" || kind === "thrust") this.autoAim();
+    const dur = kind === "spin" ? 0.46 : (kind === "thrust" ? 0.42 : (kind === "dodge" ? 0.24 : 0.30));
+    const comboIdx = kind === "slash" ? this.slashCombo : 0;
+    if (kind === "slash") { this.slashCombo = (this.slashCombo + 1) % 2; this.comboTimer = 1.1; }
+    this.action = { kind, t: 0, dur, hit: new Set(), charge, dir: this.w.dir, combo: comboIdx };
+    if (kind === "dodge") {
+      this.cooldowns.dodge = 0.65; this.invuln = Math.max(this.invuln, 0.22);
+      if (this.p2) {
+        this.p2.dodgeStrikeT = 1.5;
+        if (getCombatStats(this.lv, this.p2, "melee").boots?.special === "dodge_haste") this.p2.hasteT = 2.0;
+        if (this.enemies.some(e => !e.dead && e.telegraph > 0 && Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]) < 4.0)) {
+          unlockPassive(this.p2, "dodge_strike");
+          unlockPassive(this.p2, "move_guard");
+        }
+      }
+      this.sfx.play("dodge");
+      // Relic: 渡り鈴 — wind burst on dodge (non-chaining!)
+      if (this.activeRelic === "bell") {
+        const [hu, hv] = this.w.px(this.w.p);
+        this.spawnSparks(hu, hv - 10, 10, "#9ffce8");
+        for (const e of this.enemies) {
+          if (e.dead || Math.abs(e.z - this.w.p[2]) > 0.65) continue;
+          if (Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]) <= 1.8) this.applySecondaryDamage(e, 14, "#9ffce8");
+        }
+      }
+    } else if (kind === "spin") {
+      this.cooldowns.spin = 2.4; this.sfx.play("swing");
+      // Relic: 留め金 — delayed 0.8s echo ring (non-chaining!)
+      if (this.activeRelic === "clasp") {
+        this.echoes.push({ x: this.w.p[0], y: this.w.p[1], z: this.w.p[2], t: 0.8, maxT: 0.8 });
+      }
+    } else if (kind === "thrust") { this.cooldowns.thrust = 2.8; this.sfx.play("swing"); }
+    else if (kind === "slash" && (this.weaponKind === "bow" || this.weaponKind === "staff")) {
+      const isBow = this.weaponKind === "bow";
+      const [fx, fy] = this.dirVec(this.w.dir);
+      const st = getCombatStats(this.lv, this.p2, isBow ? "ranged" : "magic");
+      const spd = isBow ? 8.2 : 6.4;
+      this.playerProjectiles.push({
+        id: `basic_${Date.now()}`, kind: isBow ? "arrow" : "bolt",
+        elem: isBow ? "phys" : "ice",
+        x: this.w.p[0] + fx * 0.35, y: this.w.p[1] + fy * 0.35, z: this.w.p[2],
+        vx: fx * spd, vy: fy * spd, life: isBow ? 1.05 : 1.15,
+        atk: st.atk, mult: 1.0, branch: null, hitIds: new Set(),
+      });
+      this.sfx.play("shoot");
+    } else this.sfx.play("swing");
+  }
+
+  // --- P2 Build & Skill Methods (non-recursive, zero off-hand stacking, zero CD reset on job swap!) ---
+  setP2Job(jobId) {
+    if (!JOBS_P2[jobId] || !this.p2.unlockedJobs.includes(jobId)) { this.notify("未解放の職です"); return false; }
+    if (this.enemies.some(e => !e.dead && Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]) < 4.5)) {
+      this.notify("戦闘中は転職できません（安全地点へ移動）");
+      return false;
+    }
+    this.p2.job = jobId;
+    this.p1.jobLabel = JOBS_P2[jobId].name;
+    // Keep all cooldowns untouched!
+    this.notify(`ジョブ変更: ${JOBS_P2[jobId].name}（既習技保持・無料）`, 2.4);
+    this.saveNow();
+    return true;
+  }
+
+  unlockSpellbladeTrial() {
+    if (this.areaId !== "litna_town" && this.areaId !== "mossvale_valley") {
+      this.notify("リトナのガロの元でのみ試練に挑戦できます");
+      return false;
+    }
+    if (!checkSpellbladeEligible(this.p2)) {
+      this.notify("剣士・術師それぞれの3技目解放後に挑戦できます");
+      return false;
+    }
+    this.p2.spellbladeTrialDone = true;
+    this.p2.unlockedJobs.push("spellblade");
+    this.p2.job = "spellblade";
+    this.p1.jobLabel = "魔法剣士";
+    syncP2History(this.p2, this.p1);
+    addLog(this.p1, {
+      id: "spellblade_trial",
+      kind: "job_unlock",
+      actorIds: ["player", "garo"],
+      place: "litona_workshop",
+      method: "trial",
+      provenance: "鋼に宿る灯",
+      witnesses: ["garo"],
+      result: "魔法剣士解放",
+      text: "ガロの試練「鋼に宿る灯」を完了し、複合職「魔法剣士」を解放！",
+    });
+    this.sfx.play("levelup");
+    this.notify("複合職「魔法剣士」を解放！ 属性技の後の近接に1度だけ追撃！", 3.6);
+    this.saveNow();
+    return true;
+  }
+
+  setSkillBranch(skillId, branchId) {
+    if (getSkillPoints(this.p2, skillId) < 1) { this.notify("交戦2勝で分岐を解放できます（無料変更）"); return false; }
+    this.p2.skillBranches[skillId] = branchId;
+    this.notify(`${SKILLS_P2[skillId]?.name || skillId}: ${branchId === "pull" ? "引き寄せ" : (branchId === "push" ? "吹き飛ばし" : (branchId === "explode" ? "着弾爆発" : "直線貫通弾"))}`);
+    this.saveNow();
+    return true;
+  }
+
+  togglePassiveSlot(passiveId) {
+    const def = PASSIVES_P2.find(x => x.id === passiveId);
+    if (!def || !this.p2.unlockedPassives.includes(passiveId)) return false;
+    if (def.infoOnly) { this.notify("情報パッシブは常時有効です"); return true; }
+    const idx = this.p2.equippedPassives.indexOf(passiveId);
+    if (idx >= 0) this.p2.equippedPassives.splice(idx, 1);
+    else {
+      if (this.p2.equippedPassives.length >= 3) { this.notify("戦闘パッシブは最大3枠です"); return false; }
+      this.p2.equippedPassives.push(passiveId);
+    }
+    this.saveNow();
+    return true;
+  }
+
+  setGift(giftId) {
+    if (!this.p2.unlockedGifts.includes(giftId)) { this.notify("未解放の固有能力です"); return false; }
+    this.p2.activeGift = giftId;
+    this.p1.giftLabel = GIFTS_P2.find(g => g.id === giftId)?.name || giftId;
+    this.notify(`固有能力: ${this.p1.giftLabel}`);
+    this.saveNow();
+    return true;
+  }
+
+  equipItem(itemId) {
+    const item = ITEM_BY_ID[itemId];
+    if (!item || !this.p2.ownedItems.includes(itemId)) return false;
+    getActiveLoadout(this.p2)[item.slot] = itemId;
+    const st = getCombatStats(this.lv, this.p2, "melee");
+    this.maxHp = st.maxHp + (this.upgrades.hp ? 10 : 0);
+    this.hp = Math.min(this.hp, this.maxHp);
+    this.notify(`装備: ${item.name}`);
+    this.saveNow();
+    return true;
+  }
+
+  switchLoadout(idx) {
+    if (idx !== 0 && idx !== 1) return false;
+    this.p2.activeLoadout = idx;
+    const st = getCombatStats(this.lv, this.p2, "melee");
+    this.maxHp = st.maxHp + (this.upgrades.hp ? 10 : 0);
+    this.hp = Math.min(this.hp, this.maxHp);
+    this.notify(`装備セット ${idx === 0 ? "A" : "B"} に切替`);
+    this.saveNow();
+    return true;
+  }
+
+  buyGoodGear(itemId) {
+    const item = ITEM_BY_ID[itemId];
+    if (!item || !item.cost || this.p2.ownedItems.includes(itemId)) return false;
+    if (this.gold < item.cost) { this.notify(`${item.cost}G 必要`); return false; }
+    this.gold -= item.cost;
+    this.p2.ownedItems.push(itemId);
+    getActiveLoadout(this.p2)[item.slot] = itemId;
+    unlockPassive(this.p2, "frugal_trade");
+    unlockGift(this.p2, "bond_read");
+    this.sfx.play("coin");
+    this.notify(`購入＆装備: ${item.name}`);
+    this.saveNow();
+    return true;
+  }
+
+  castSkillSlot(slotIdx) {
+    if (this.paused) return false;
+    const sid = this.p2.equippedSkills[slotIdx];
+    if (!sid) return false;
+    if (sid === "spin") { this.queueAction("spin"); return true; }
+    if (sid === "thrust") { this.queueAction("thrust"); return true; }
+    if (!this.p2.learnedSkills.includes(sid)) { this.notify("未習得の技です"); return false; }
+    if ((this.p2.skillCooldowns[sid] || 0) > 0) return false;
+    const sk = SKILLS_P2[sid];
+    if (!sk) return false;
+    this.p2.skillCooldowns[sid] = sk.cd;
+    this.autoAim();
+    const [fx, fy] = this.dirVec(this.w.dir);
+    const [hu, hv] = this.w.px(this.w.p);
+    const stats = getCombatStats(this.lv, this.p2, sk.kind === "ranged" ? "ranged" : (sk.kind === "magic" ? "magic" : "melee"));
+    // STRICT single weapon source (no double-counting legacy this.weapon.atk!)
+    const baseAtk = stats.atk;
+
+    if (sid === "parry") {
+      this.p2.parryT = 1.2;
+      this.spawnSparks(hu, hv - 14, 10, "#fff8d6");
+      this.sfx.play("guard");
+      this.notify("受け流し構え！(1.2s被弾半減＋反撃)", 1.4);
+      return true;
+    }
+    if (sid === "lamp_shield") {
+      this.p2.shieldHp = 25; this.p2.shieldT = 6.0;
+      this.spawnSparks(hu, hv - 14, 12, "#ffe680");
+      this.sfx.play("heal");
+      this.notify("灯の盾！（最大25吸収・6s）", 1.5);
+      return true;
+    }
+    if (sid === "frost_ring") {
+      this.p2.imbueElem = "ice"; this.p2.imbueT = 6.0;
+      this.spawnSparks(hu, hv - 10, 18, "#88ecff");
+      this.sfx.play("echo");
+      for (const e of this.enemies) {
+        if (e.dead || Math.abs(e.z - this.w.p[2]) > 0.75) continue;
+        if (Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]) <= 2.3) {
+          const dmg = calcDamage({ atk: baseAtk, mult: sk.mult, targetDef: e.def || 0 });
+          e.slowT = 4.0;
+          this.applySecondaryDamage(e, dmg, "#88ecff");
+        }
+      }
+      this.notify("霜の輪！（周囲氷結・減速）", 1.4);
+      return true;
+    }
+    if (sid === "fireball") {
+      const hasBranch = Boolean(this.p2.skillBranches.fireball);
+      const spd = hasBranch || getSkillPoints(this.p2, "fireball") >= 1 ? 8.1 : 6.0;
+      this.p2.imbueElem = "fire"; this.p2.imbueT = 6.0;
+      this.playerProjectiles.push({
+        id: `fb_${Date.now()}`, kind: "fireball", elem: "fire",
+        x: this.w.p[0] + fx * 0.4, y: this.w.p[1] + fy * 0.4, z: this.w.p[2],
+        vx: fx * spd, vy: fy * spd, life: 1.4,
+        atk: baseAtk, mult: sk.mult,
+        branch: this.p2.skillBranches.fireball,
+        hitIds: new Set(),
+      });
+      this.sfx.play("shoot");
+      return true;
+    }
+    if (sid === "snare_trap") {
+      this.traps.push({ x: this.w.p[0], y: this.w.p[1], z: this.w.p[2], life: 12.0, atk: baseAtk, mult: sk.mult });
+      this.spawnSparks(hu, hv - 6, 8, "#c8a060");
+      this.sfx.play("swing");
+      this.notify("足止め罠を設置！", 1.2);
+      return true;
+    }
+    if (sid === "snipe" || sid === "scatter") {
+      const isPush = this.p2.job === "hunter" && this.p2.movedSinceShot;
+      this.p2.movedSinceShot = false;
+      const firstPierce = stats.activeWeapon?.special === "first_pierce" && this.p2.firstShotReady;
+      if (firstPierce) this.p2.firstShotReady = false;
+      const ang0 = Math.atan2(fy, fx);
+      const angles = sid === "scatter" ? [ang0 - 0.24, ang0, ang0 + 0.24] : [ang0];
+      for (const a of angles) {
+        this.playerProjectiles.push({
+          id: `ar_${Date.now()}_${a.toFixed(2)}`, kind: sid, elem: "phys",
+          x: this.w.p[0] + Math.cos(a) * 0.35, y: this.w.p[1] + Math.sin(a) * 0.35, z: this.w.p[2],
+          vx: Math.cos(a) * 8.6, vy: Math.sin(a) * 8.6, life: 1.15,
+          atk: baseAtk, mult: sk.mult, push: isPush,
+          branch: firstPierce ? "pierce" : null, hitIds: new Set(),
+        });
+      }
+      this.sfx.play("shoot");
+      return true;
+    }
+    return false;
+  }
+
+  setActiveAlly(allyId) {
+    if (allyId !== null && !ALLIES_P3[allyId]) return false;
+    this.p3.activeAlly = allyId;
+    this.p1.senaFollowing = allyId === "sena";
+    if (allyId !== "sena" && this.senaRef) this.senaRef.p = [...this.senaRef.homeP];
+    this.notify(allyId ? `同行: ${ALLIES_P3[allyId].name}（${ALLIES_P3[allyId].role}）` : "単独行動（損失なし）");
+    this.saveNow();
+    return true;
+  }
+
+  exchangeMasterwork(itemId) {
+    if (!MASTERWORK_IDS.includes(itemId)) return false;
+    if (this.p2.ownedItems.includes(itemId)) { this.notify("所持済みです"); return false; }
+    if (getTotalCerts(this.p3) < 4) { this.notify("証が4枚必要です（ボス証＋加工証合算）"); return false; }
+    let need = 4;
+    const takeB = Math.min(this.p3.bossCerts, need); this.p3.bossCerts -= takeB; need -= takeB;
+    const takeC = Math.min(this.p3.craftCerts, need); this.p3.craftCerts -= takeC; need -= takeC;
+    this.p2.ownedItems.push(itemId);
+    const it = ITEM_BY_ID[itemId];
+    if (it) getActiveLoadout(this.p2)[it.slot] = itemId;
+    pushFeed(this.p3, `${this.p1.playerName}が証4枚で${it?.name || itemId}と交換した`);
+    this.sfx.play("levelup");
+    this.notify(`名品獲得！「${it?.name || itemId}」を装備しました`, 3.6);
+    this.saveNow();
+    return true;
+  }
+
+  reExpedition() {
+    for (const aid of ["mist_forest", "old_mine"]) {
+      for (const tg of AREAS[aid].enemies) this.defeatedIds.delete(tg.id);
+    }
+    this.p3.reExpeditionCount++;
+    if (this.areaId === "mist_forest" || this.areaId === "old_mine") this.spawnAreaEnemies();
+    pushFeed(this.p3, `${this.p1.playerName}が再遠征へ出発（初回記録は保持）`);
+    this.notify("再遠征：森・旧鉱山の敵とボスを再配置しました（初回報酬は復活しません）", 3.0);
+    this.saveNow();
+  }
+
+  respawnForestPack() {
+    if (this.areaId !== "mist_forest") return;
+    for (const tg of this.area.enemies) this.defeatedIds.delete(tg.id);
+    this.spawnAreaEnemies();
+    this.notify("霧杉の森の群れを再配置しました！", 2.0);
+    this.saveNow();
+  }
+
+  applySecondaryDamage(e, dmg, color) {
+    // STRICT non-recursive: never triggers imbues, relics, or traps!
+    e.hp = Math.max(0, e.hp - dmg); e.flash = 0.14;
+    const [eu, ev] = this.w.px([e.x, e.y, e.z]);
+    this.spawnSparks(eu, ev - 8, 6, color);
+    this.popup(eu, ev - 20, `-${dmg}`, color);
+    if (e.hp <= 0) this.killEnemy(e, eu, ev);
+  }
+
+  beginCharge() {
+    if (this.paused || this.charging || this.cooldowns.thrust > 0) return;
+    if (this.action) { this.pendingCharge = true; return; } // Buffer charge across spin/slash recovery!
+    if (this.w.seat) this.w.up();
+    this.charging = true; this.chargeT = 0; this.pendingCharge = false;
+  }
+
+  releaseCharge() {
+    this.pendingCharge = false;
+    if (!this.charging) return;
+    this.startAction("thrust");
+  }
+
+  killEnemy(e, eu, ev) {
+    e.dead = true; this.defeatedIds.add(e.id); this.kills++;
+    const goldGain = e.boss ? 30 : 12;
+    const xpGain = e.boss ? 80 : 28;
+    this.gold += goldGain;
+    this.sfx.play("kill");
+    this.spawnSparks(eu, ev - 6, e.boss ? 20 : 9, "#a8ea82");
+    // P2 progress: encounter wins (deduplicated per encounter!), job 3rd skill, pack_guard passive!
+    if (this.p2) {
+      this.p2.encounterWins++;
+      this.p2.recentKills.push(this.t);
+      this.p2.recentKills = this.p2.recentKills.filter(ts => this.t - ts <= 8.0);
+      if (this.p2.recentKills.length >= 2) unlockPassive(this.p2, "pack_guard");
+      const allCleared = this.enemies.every(en => en.dead);
+      if (this.t - this.lastMasteryWinT >= 6.0 || allCleared) {
+        this.lastMasteryWinT = this.t;
+        const uniqueEquipped = [...new Set(this.p2.equippedSkills.filter(Boolean))];
+        for (const sid of uniqueEquipped) {
+          if (this.p2.learnedSkills.includes(sid)) {
+            this.p2.skillMastery[sid] = (this.p2.skillMastery[sid] || 0) + 1;
+          }
+        }
+      }
+      grantJobAchievement(this.p2, this);
+      syncP2History(this.p2, this.p1);
+    }
+    if (e.boss) {
+      const rid = this.route === "ridge" ? "clasp" : "bell";
+      if (!this.relics.includes(rid)) this.relics.push(rid);
+      this.activeRelic = rid;
+      this.questStage = "boss_down";
+      this.victoryT = 2.0;
+      if (this.p3) {
+        this.p3.bossKillCount++;
+        this.p3.bossCerts++;
+        if (!this.p3.bossFirstDefeat) {
+          this.p3.bossFirstDefeat = true;
+          this.p3.isaMineDone = true;
+          this.p3.isaMineMethod = "battle";
+          this.p3.title = this.p3.title || "鐘を鎮めた者";
+          recordSettlement(this.p1, "isa_mine_boss", "strength", true);
+          checkERankPromotion(this.p1);
+          pushFeed(this.p3, `${this.p1.playerName}が${e.name}を討伐！（初回・ボス証+1）`);
+          if (nextRand(this) < 0.10) {
+            const missing = MASTERWORK_IDS.find(m => !this.p2.ownedItems.includes(m));
+            if (missing) { this.p2.ownedItems.push(missing); this.notify(`名品ドロップ！「${ITEM_BY_ID[missing].name}」`, 3.6); }
+          }
+        }
+      }
+      this.lastSummary = `${e.name}を退け、ボス証を手に入れた`;
+      this.notify(`${e.name}撃破！ +${goldGain}G / +${xpGain}XP ・ ボス証+1！`, 3.4);
+      this.sfx.play("quest");
+    } else if (
+      this.p1 &&
+      this.p1.senaFollowing &&
+      !this.p1.settledIds["sena_battle"] &&
+      (this.areaId === "litna_town" || this.areaId === "riverside_meadow" || this.areaId === "mossvale_valley") &&
+      e.kind === "slime" &&
+      this.senaRef &&
+      Math.hypot(this.senaRef.p[0] - e.x, this.senaRef.p[1] - e.y) <= 6.5
+    ) {
+      this.p1.senaKills++;
+      if (this.p1.senaKills >= P1_SLIME_TARGET_KILLS) {
+        const { granted, promoted } = grantCopper(this.p1, "battle", ["sena"], "sena_battle", "strength", 0, this);
+        if (granted) {
+          this.sfx.play("quest");
+          this.lastSummary = "セナと川岸の群れを退け、鳴り銅を得た";
+          this.notify(promoted ? "セナ共闘完了！鳴り銅+1 → Eランク昇格！" : "セナ共闘完了！鳴り銅+1（目撃: セナ）", 3.4);
+        }
+      } else {
+        this.notify(`+${goldGain}G / +${xpGain}XP（セナ共闘 ${this.p1.senaKills}/${P1_SLIME_TARGET_KILLS}）`, 1.8);
+      }
+    } else {
+      this.notify(`+${goldGain}G / +${xpGain}XP`, 1.4);
+    }
+    this.grantXp(xpGain);
+    this.saveNow();
+  }
+
+  triggerLevelUp() {
+    if (this.lv >= LEVEL_CAP_CH1) return;
+    this.lv++; this.nextXp = nextXpForLevel(this.lv);
+    const cst = getCombatStats(this.lv, this.p2, "melee");
+    this.maxHp = cst.maxHp + (this.upgrades.hp ? 10 : 0);
+    this.hp = this.maxHp; this.atk = cst.atk;
+    this.bannerTitle = null; this.bannerSub = null;
+    this.levelUpFx = 2.2; this.hitStop = 0.055; this.shake = 3.8;
+    this.sfx.play("levelup");
+    const [hu, hv] = this.w.px(this.w.p);
+    for (let i = 0; i < 30; i++) {
+      const a = nextRand(this) * Math.PI * 2, spd = 22 + nextRand(this) * 64;
+      const colors = ["#fffbe0", "#ffe25a", "#ffb83c", "#98f8d0"];
+      this.sparks.push({ x: hu + (nextRand(this) - 0.5) * 14, y: hv - 6 - nextRand(this) * 20, vx: Math.cos(a) * spd * 0.75, vy: -55 - nextRand(this) * 90, life: 0.75 + nextRand(this) * 0.65, color: colors[i % colors.length] });
+    }
+    this.saveNow();
+  }
+
+  grantXp(amount) {
+    if (this.lv >= LEVEL_CAP_CH1) return;
+    this.xp += amount;
+    while (this.lv < LEVEL_CAP_CH1 && this.xp >= this.nextXp) { this.xp -= this.nextXp; this.triggerLevelUp(); }
+    if (this.lv >= LEVEL_CAP_CH1) this.xp = 0;
+  }
+
+  spawnSparks(u, v, n, color) {
+    for (let i = 0; i < n; i++) {
+      const a = nextRand(this) * Math.PI * 2, spd = 28 + nextRand(this) * 54;
+      this.sparks.push({ x: u, y: v, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 16, life: 0.22 + nextRand(this) * 0.14, color });
+    }
+  }
+
+  popup(u, v, text, color = "#fff4d0", force = false) {
+    if (!this.showPopups && !force) return;
+    this.popups.push({ x: u, y: v, text, color, life: 0.72, maxLife: 0.72 });
+  }
+
+  drawGroundCircle(g, cx, cy, z, r, color, dashed = false) {
+    const segs = 20; g.fillStyle = color;
+    for (let i = 0; i < segs; i++) {
+      if (dashed && i % 2 === 0) continue;
+      const a = (i / segs) * Math.PI * 2;
+      const [pu, pv] = this.w.px([cx + Math.cos(a) * r, cy + Math.sin(a) * r, z]);
+      g.fillRect(Math.round(pu) - 1, Math.round(pv), 2, 1);
+    }
+  }
+
+  drawGroundCone(g, cx, cy, z, angle, halfArc, r, color) {
+    const segs = 12; g.fillStyle = color;
+    for (let i = 0; i <= segs; i++) {
+      const a = angle - halfArc + (halfArc * 2) * (i / segs);
+      const [pu, pv] = this.w.px([cx + Math.cos(a) * r, cy + Math.sin(a) * r, z]);
+      g.fillRect(Math.round(pu), Math.round(pv), 2, 1);
+      if (i === 0 || i === segs) {
+        for (let k = 1; k < 5; k++) {
+          const [ru, rv] = this.w.px([cx + Math.cos(a) * (r * k / 5), cy + Math.sin(a) * (r * k / 5), z]);
+          g.fillRect(Math.round(ru), Math.round(rv), 1, 1);
+        }
+      }
+    }
+  }
+
+  step(dt, keys = [0, 0]) {
+    if (this.paused) return; // True freeze!
+    this.t += dt;
+    this.shake = Math.max(0, this.shake - dt * 18);
+    this.invuln = Math.max(0, this.invuln - dt);
+    this.hurtFlash = Math.max(0, this.hurtFlash - dt);
+    this.levelUpFx = Math.max(0, this.levelUpFx - dt);
+    this.victoryT = Math.max(0, this.victoryT - dt);
+    this.comboTimer = Math.max(0, this.comboTimer - dt);
+    if (this.comboTimer <= 0) this.slashCombo = 0;
+    for (let i = this.afterimages.length - 1; i >= 0; i--) {
+      this.afterimages[i].life -= dt;
+      if (this.afterimages[i].life <= 0) this.afterimages.splice(i, 1);
+    }
+    this.globalTeleCd = Math.max(0, this.globalTeleCd - dt);
+    this.cooldowns.spin = Math.max(0, this.cooldowns.spin - dt);
+    this.cooldowns.thrust = Math.max(0, this.cooldowns.thrust - dt);
+    this.cooldowns.dodge = Math.max(0, this.cooldowns.dodge - dt);
+    if (this.p1) this.p1.bellCooldown = Math.max(0, (this.p1.bellCooldown || 0) - dt);
+    if (this.p2) {
+      for (const k of Object.keys(this.p2.skillCooldowns)) {
+        this.p2.skillCooldowns[k] = Math.max(0, this.p2.skillCooldowns[k] - dt);
+      }
+      this.p2.imbueT = Math.max(0, this.p2.imbueT - dt);
+      if (this.p2.imbueT <= 0) this.p2.imbueElem = null;
+      this.p2.shieldT = Math.max(0, this.p2.shieldT - dt);
+      if (this.p2.shieldT <= 0) this.p2.shieldHp = 0;
+      this.p2.parryT = Math.max(0, this.p2.parryT - dt);
+      this.p2.poiseT = Math.max(0, this.p2.poiseT - dt);
+      this.p2.hasteT = Math.max(0, this.p2.hasteT - dt);
+      this.p2.dodgeStrikeT = Math.max(0, this.p2.dodgeStrikeT - dt);
+      if (keys[0] || keys[1]) this.p2.movedSinceShot = true;
+    }
+    this.bellPulseT = Math.max(0, this.bellPulseT - dt);
+    const ally = this.p3?.activeAlly;
+    if (ally && ally !== "sena" && this.enemies.some(e => !e.dead && Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]) < 6.5)) {
+      this.senaAtkCd = Math.max(0, this.senaAtkCd - dt);
+      if (ally === "nono" && this.hp < this.maxHp * 0.78 && this.senaAtkCd <= 0) {
+        this.senaAtkCd = 4.2;
+        const gain = Math.min(18, this.maxHp - this.hp);
+        this.hp += gain;
+        const [hu, hv] = this.w.px(this.w.p);
+        this.spawnSparks(hu, hv - 14, 8, ALLIES_P3.nono.color);
+        this.popup(hu, hv - 40, `ノノ回復 +${gain}`, "#ffe680", true);
+      } else if ((ally === "riku" || ally === "bal") && this.senaAtkCd <= 0) {
+        const pool = this.enemies.filter(e => !e.dead && Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]) < 6.5);
+        const tgt = ally === "riku" ? (pool.find(e => e.kind === "shooter") || pool[0]) : pool[0];
+        if (tgt) {
+          this.senaAtkCd = ally === "riku" ? 1.8 : 2.6;
+          this.applySecondaryDamage(tgt, ally === "riku" ? 14 : 20, ALLIES_P3[ally].color);
+        }
+      }
+    }
+    this.stepSena(dt);
+    if (this.toast) { this.toast.life -= dt; if (this.toast.life <= 0) this.toast = null; }
+    if (this.buffer) { this.buffer.t -= dt; if (this.buffer.t <= 0) this.buffer = null; }
+    if (this.hitStop > 0) { this.hitStop -= dt; return; }
+    if (this.charging) this.chargeT = Math.min(0.65, this.chargeT + dt);
+
+    if (this.w.seat && this.hp < this.maxHp) {
+      this.healTick += dt;
+      if (this.healTick >= 0.85) {
+        const frugalMul = this.p2?.equippedPassives?.includes("frugal_trade") ? 1.25 : 1.0;
+        this.healTick = 0; const gain = Math.min(Math.round(12 * frugalMul), this.maxHp - this.hp); this.hp += gain;
+        const [hu, hv] = this.w.px(this.w.p); this.sfx.play("heal"); this.spawnSparks(hu, hv - 12, 5, "#9cf8c4");
+      }
+    }
+
+    if (!this.action && !this.charging && this.pendingCharge && this.cooldowns.thrust <= 0) {
+      if (this.w.seat) this.w.up();
+      this.charging = true; this.chargeT = 0; this.pendingCharge = false;
+    }
+    if (!this.action && !this.charging && this.buffer) {
+      const b = this.buffer; this.buffer = null; this.startAction(b.kind, b.aimScreen);
+    }
+
+    const reachBonus = this.upgrades.reach ? 0.15 : 0;
+    if (this.action) {
+      const a = this.action; a.t += dt; const p = a.t / a.dur;
+      if (a.kind === "dodge") {
+        const [dx, dy] = this.dirVec(a.dir);
+        this.w.move(dx * 6.8 * dt, dy * 6.8 * dt);
+        if (Math.random() < 0.55) {
+          const [hu, hv] = this.w.px(this.w.p);
+          this.afterimages.push({ u: hu, v: hv, dir: a.dir, life: 0.16, maxLife: 0.16, seq: "dodge", frame: Math.min(3, Math.floor(p * 4)) });
+        }
+      } else if (a.kind === "thrust" && p >= 0.16 && p <= 0.68) {
+        const [dx, dy] = this.dirVec(a.dir);
+        this.w.move(dx * (4.0 + a.charge * 3.8) * dt, dy * (4.0 + a.charge * 3.8) * dt);
+        if (Math.random() < 0.55) {
+          const [hu, hv] = this.w.px(this.w.p);
+          this.afterimages.push({ u: hu, v: hv, dir: a.dir, life: 0.15, maxLife: 0.15, seq: "thrust", frame: 4 + Math.min(3, Math.floor(p * 4)) });
+        }
+      } else if (a.kind === "spin") { this.w.dir = (a.dir + Math.floor(p * 8)) % 8; }
+
+      const hitWin = a.kind === "slash"
+        ? (this.weaponKind !== "bow" && this.weaponKind !== "staff" && a.t >= 0.10 && a.t <= 0.24)
+        : (a.kind === "thrust" ? (a.t >= 0.12 && a.t <= 0.30) : (a.kind === "spin" && a.t >= 0.12 && a.t <= 0.38));
+      if (hitWin) {
+        const wp = this.weapon;
+        const [fx, fy] = this.dirVec(a.dir), [sdx, sdy] = this.screenDirVec(a.dir);
+        const hx = this.w.p[0], hy = this.w.p[1], hz = this.w.p[2];
+        const slashReach = 1.35 + wp.reachM + reachBonus;
+        const spinWidened = a.kind === "spin" && (Boolean(this.p2?.skillBranches?.spin) || getSkillPoints(this.p2, "spin") >= 1) ? 0.35 : 0;
+        const spinRadius = 1.55 + wp.reachM + reachBonus + spinWidened;
+        const thrustLen = 1.50 + a.charge * 0.90 + wp.reachM + reachBonus;
+        const cosHalf = Math.cos((50 * Math.PI) / 180);
+
+        for (const e of this.enemies) {
+          if (e.dead || a.hit.has(e.id) || Math.abs(e.z - hz) > 0.65) continue;
+          const dx = e.x - hx, dy = e.y - hy, d = Math.hypot(dx, dy);
+          let hit = false;
+          if (a.kind === "spin") hit = d <= spinRadius + (e.boss ? 0.35 : 0.15);
+          else if (a.kind === "slash") hit = d <= slashReach + (e.boss ? 0.35 : 0.15) && (d > 0.01 ? (dx * fx + dy * fy) / d : 1) >= cosHalf;
+          else if (a.kind === "thrust") {
+            const fwd = dx * fx + dy * fy, side = Math.abs(-dx * fy + dy * fx);
+            hit = fwd >= -0.2 && fwd <= thrustLen + (e.boss ? 0.35 : 0.15) && side <= 0.45 + (e.boss ? 0.25 : 0.15);
+          }
+          if (!hit || !this.hasLOS([hx, hy, hz], [e.x, e.y, e.z])) continue;
+          a.hit.add(e.id);
+          const p2Stats = getCombatStats(this.lv, this.p2, "melee");
+          // STRICT single weapon source (no double-counting legacy this.weapon.atk!)
+          const base = p2Stats.atk;
+          const mult = a.kind === "spin" ? 1.6 : (a.kind === "thrust" ? (1.25 + a.charge * 1.15) : 1.0);
+          let dmg = calcDamage({ atk: base, mult, targetDef: e.def || 0 });
+          if (this.p2.dodgeStrikeT > 0 && this.p2.equippedPassives.includes("dodge_strike")) {
+            dmg = Math.round(dmg * 1.2); this.p2.dodgeStrikeT = 0;
+          }
+          if (this.p2.job === "swordsman" && (a.kind === "spin" || a.kind === "thrust")) this.p2.poiseT = 0.45;
+          let guarded = false;
+          if (e.kind === "shield" && e.vulnT <= 0 && d > 0.05 && ((-dx / d) * e.dirX + (-dy / d) * e.dirY) > 0.35) {
+            dmg = Math.max(1, Math.round(dmg * 0.5)); guarded = true;
+          }
+          e.hp = Math.max(0, e.hp - dmg); e.flash = 0.15;
+          if (e.boss && a.kind === "thrust" && e.telegraph > 0) {
+            e.telegraph = 0; e.vulnT = 2.0; e.atkCd = 2.6;
+            const [bu, bv] = this.w.px([e.x, e.y, e.z]);
+            this.spawnSparks(bu, bv - 18, 16, "#ffe86b");
+            this.notify("鐘を妨害した！ 大きな隙だ！", 2.0);
+          }
+          // Spin micro-tree: pull / push!
+          if (a.kind === "spin" && this.p2.skillBranches.spin === "pull" && d > 0.6) {
+            const np = this.w.ground.step([e.x, e.y, e.z], (-dx / d) * 0.85, (-dy / d) * 0.85);
+            e.x = np[0]; e.y = np[1]; e.z = np[2];
+          } else if (a.kind === "spin" && this.p2.skillBranches.spin === "push" && d > 0.05) {
+            const np = this.w.ground.step([e.x, e.y, e.z], (dx / d) * 1.15, (dy / d) * 1.15);
+            e.x = np[0]; e.y = np[1]; e.z = np[2];
+          }
+          e.rx = sdx * (guarded ? 2 : (a.kind === "thrust" ? 9 + a.charge * 5 : 6));
+          e.ry = sdy * (guarded ? 1 : (a.kind === "thrust" ? 5 + a.charge * 3 : 3));
+          const [eu, ev] = this.w.px([e.x, e.y, e.z]);
+          this.shake = guarded ? 0.8 : (a.charge >= 0.65 ? 3.2 : (a.kind === "spin" ? 2.2 : 1.3));
+          if (a.charge >= 0.65 && !guarded) this.hitStop = 0.04;
+          this.spawnSparks(eu, ev - 7, guarded ? 4 : (a.charge >= 0.65 ? 10 : 6), guarded ? "#d8dce0" : (a.kind === "spin" ? wp.spin : wp.spark));
+          this.popup(eu, ev - (e.boss ? 26 : 18), guarded ? `半減 -${dmg}` : `-${dmg}`, guarded ? "#cbd5e1" : (a.charge >= 0.65 ? wp.edge : wp.core));
+          if (e.hp <= 0) this.killEnemy(e, eu, ev);
+          else {
+            this.sfx.play(guarded ? "guard" : (a.charge >= 0.65 ? "bigHit" : "hit"));
+            // NON-RECURSIVE elemental imbue (Mage / Spellblade!) — consumes imbueElem immediately!
+            if (this.p2.imbueElem && (this.p2.job === "spellblade" || (this.p2.job === "mage" && a.kind === "slash"))) {
+              const eCol = this.p2.imbueElem === "fire" ? "#ff9248" : "#88ecff";
+              this.p2.imbueElem = null; this.p2.imbueT = 0;
+              this.applySecondaryDamage(e, Math.max(1, Math.round(dmg * 0.45)), eCol);
+            }
+          }
+        }
+      }
+      if (a.t >= a.dur) this.action = null;
+    } else if (this.charging) {
+      const spMul = (this.p2?.equippedPassives?.includes("shore_step") ? 1.1 : 1) * (this.p2?.hasteT > 0 ? 1.25 : 1);
+      if (keys[0] || keys[1]) this.w.step(dt * 0.72 * spMul, keys);
+    } else {
+      const spMul = (this.p2?.equippedPassives?.includes("shore_step") ? 1.1 : 1) * (this.p2?.hasteT > 0 ? 1.25 : 1);
+      this.w.step(dt * 1.25 * spMul, keys);
+    }
+    if (this.walkGoal && (!this.w.way.length || this.w.seat)) this.walkGoal = null;
+    if (this.invalidClickFx) { this.invalidClickFx.t -= dt; if (this.invalidClickFx.t <= 0) this.invalidClickFx = null; }
+    // Update quest marker global & recompute real A* breadcrumb path periodically
+    // Player projectiles (Fireball / Snipe / Scatter — non-recursive!)
+    for (let i = this.playerProjectiles.length - 1; i >= 0; i--) {
+      const pr = this.playerProjectiles[i]; pr.life -= dt;
+      const nx = pr.x + pr.vx * dt, ny = pr.y + pr.vy * dt;
+      if (this.w.ground.cell([nx, ny, pr.z], 0.55) < 0 || pr.life <= 0) {
+        this.playerProjectiles.splice(i, 1); continue;
+      }
+      pr.x = nx; pr.y = ny;
+      let remove = false;
+      for (const e of this.enemies) {
+        if (e.dead || pr.hitIds.has(e.id) || Math.abs(e.z - pr.z) > 0.75) continue;
+        if (Math.hypot(e.x - pr.x, e.y - pr.y) < (e.boss ? 0.95 : 0.65)) {
+          pr.hitIds.add(e.id);
+          const dmg = calcDamage({ atk: pr.atk, mult: pr.mult, targetDef: e.def || 0 });
+          this.applySecondaryDamage(e, dmg, pr.elem === "fire" ? "#ff9248" : "#ffe89a");
+          if (pr.push) {
+            const d = Math.hypot(pr.vx, pr.vy) || 1;
+            const np = this.w.ground.step([e.x, e.y, e.z], (pr.vx / d) * 0.75, (pr.vy / d) * 0.75);
+            e.x = np[0]; e.y = np[1]; e.z = np[2];
+          }
+          if (pr.kind === "fireball" && pr.branch === "explode") {
+            for (const o of this.enemies) {
+              if (o.dead || o.id === e.id || Math.abs(o.z - pr.z) > 0.75) continue;
+              if (Math.hypot(o.x - pr.x, o.y - pr.y) <= 1.65) {
+                this.applySecondaryDamage(o, Math.max(1, Math.round(dmg * 0.65)), "#ffaa44");
+              }
+            }
+          }
+          if (pr.branch !== "pierce") { remove = true; break; }
+        }
+      }
+      if (remove) this.playerProjectiles.splice(i, 1);
+    }
+    // Ground snare traps
+    for (let i = this.traps.length - 1; i >= 0; i--) {
+      const tr = this.traps[i]; tr.life -= dt;
+      let triggered = false;
+      for (const e of this.enemies) {
+        if (e.dead || Math.abs(e.z - tr.z) > 0.75) continue;
+        if (Math.hypot(e.x - tr.x, e.y - tr.y) <= 1.05) {
+          e.snareT = 3.5;
+          this.applySecondaryDamage(e, calcDamage({ atk: tr.atk, mult: tr.mult, targetDef: e.def || 0 }), "#d8c47a");
+          triggered = true; break;
+        }
+      }
+      if (triggered || tr.life <= 0) this.traps.splice(i, 1);
+    }
+    // Tick enemy slow/snare timers
+    for (const e of this.enemies) {
+      e.slowT = Math.max(0, (e.slowT || 0) - dt);
+      e.snareT = Math.max(0, (e.snareT || 0) - dt);
+    }
+    window.__PIXEL_RPG_QUEST__ = this.questStage;
+    window.__PIXEL_RPG_P1__ = this.p1;
+    this.guideTimer -= dt;
+    if ((this.areaId === "litna_town" || this.areaId === "mossvale_valley") && this.guideTimer <= 0) {
+      this.guideTimer = 0.45;
+      const tObj = this.objectiveTarget;
+      this.guidePath = tObj ? (this.w.ground.path(this.w.p, tObj.pos, 1.2) || []) : [];
+    }
+
+    // Delayed echo bursts (Relic: 留め金)
+    for (let i = this.echoes.length - 1; i >= 0; i--) {
+      const ec = this.echoes[i]; ec.t -= dt;
+      if (ec.t <= 0) {
+        this.sfx.play("echo");
+        const [eu, ev] = this.w.px([ec.x, ec.y, ec.z]);
+        this.spawnSparks(eu, ev - 8, 12, "#ffe26a");
+        for (const e of this.enemies) {
+          if (e.dead || Math.abs(e.z - ec.z) > 0.65) continue;
+          if (Math.hypot(e.x - ec.x, e.y - ec.y) <= 1.65) this.applySecondaryDamage(e, 22, "#ffe26a");
+        }
+        this.echoes.splice(i, 1);
+      }
+    }
+
+    // Projectiles
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i]; pr.life -= dt;
+      const nx = pr.x + pr.vx * dt, ny = pr.y + pr.vy * dt;
+      if (this.w.ground.cell([nx, ny, pr.z], 0.45) < 0 || pr.life <= 0) {
+        const [pu, pv] = this.w.px([pr.x, pr.y, pr.z]); this.spawnSparks(pu, pv - 6, 4, "#d8f098");
+        this.projectiles.splice(i, 1); continue;
+      }
+      pr.x = nx; pr.y = ny;
+      if (Math.hypot(this.w.p[0] - pr.x, this.w.p[1] - pr.y) < 0.45 && Math.abs(this.w.p[2] - pr.z) < 0.65 && this.invuln <= 0) {
+        this.damagePlayer(10); this.projectiles.splice(i, 1);
+      }
+    }
+
+    // Enemy AI
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      e.flash = Math.max(0, e.flash - dt); e.vulnT = Math.max(0, e.vulnT - dt);
+      e.rx *= Math.pow(0.002, dt); e.ry *= Math.pow(0.002, dt); e.atkCd = Math.max(0, e.atkCd - dt);
+      const dx = this.w.p[0] - e.x, dy = this.w.p[1] - e.y, d = Math.hypot(dx, dy);
+      const sameFloor = Math.abs(this.w.p[2] - e.z) <= 0.7;
+
+      if (e.telegraph > 0) {
+        e.telegraph -= dt;
+        if (e.kind === "shooter" && e.telegraph > 0.35 && d > 0.05) { e.teleAngle = Math.atan2(dy, dx); e.dirX = dx / d; e.dirY = dy / d; }
+        if (e.telegraph <= 0) {
+          if (e.kind === "shooter") {
+            this.sfx.play("shoot");
+            this.projectiles.push({ x: e.x, y: e.y, z: e.z, vx: Math.cos(e.teleAngle) * 4.4, vy: Math.sin(e.teleAngle) * 4.4, life: 1.6 });
+            e.atkCd = 2.4;
+          } else if (e.teleKind === "cone") {
+            const r = e.boss ? 2.4 : 1.5, halfArc = e.boss ? (60 * Math.PI) / 180 : (40 * Math.PI) / 180;
+            const diff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - e.teleAngle), Math.cos(Math.atan2(dy, dx) - e.teleAngle)));
+            if (d <= r && diff <= halfArc && sameFloor && this.invuln <= 0) this.damagePlayer(e.boss ? 22 : 12);
+            e.vulnT = e.boss ? 1.4 : 1.0; e.atkCd = e.boss ? 2.2 : 2.3;
+          } else {
+            if (d <= (e.boss ? 1.55 : 1.1) && sameFloor && this.invuln <= 0) this.damagePlayer(e.boss ? 14 : 8);
+            e.atkCd = e.boss ? 2.0 : 2.2;
+          }
+        }
+        continue;
+      }
+
+      if (this.t < 1.2 || e.vulnT > 0) continue;
+      const spdMul = (e.snareT > 0) ? 0 : ((e.slowT > 0) ? 0.5 : 1);
+      if (d > 0.05 && sameFloor && d < 4.5) { e.dirX = dx / d; e.dirY = dy / d; }
+      if (e.kind === "shooter") {
+        if (sameFloor && d < 4.8 && e.atkCd <= 0 && this.globalTeleCd <= 0 && this.hasLOS([e.x, e.y, e.z], this.w.p)) {
+          e.telegraph = 0.90; e.teleMax = 0.90; e.teleKind = "line"; e.teleAngle = Math.atan2(dy, dx); this.globalTeleCd = 0.30;
+        }
+      } else if (e.kind === "shield") {
+        if (sameFloor && d < 1.55 && e.atkCd <= 0 && this.globalTeleCd <= 0) {
+          e.telegraph = 0.90; e.teleMax = 0.90; e.teleKind = "cone"; e.teleAngle = Math.atan2(dy, dx); this.globalTeleCd = 0.30;
+        } else if (sameFloor && d < 3.4 && d > 1.1) {
+          const np = this.w.ground.step([e.x, e.y, e.z], (dx / d) * 0.72 * spdMul * dt, (dy / d) * 0.72 * spdMul * dt);
+          e.x = np[0]; e.y = np[1]; e.z = np[2];
+        }
+      } else if (e.boss) {
+        if (sameFloor && d < 2.2 && e.atkCd <= 0 && this.globalTeleCd <= 0) {
+          const doSweep = e.hp < e.maxHp * 0.75 && nextRand(this) < 0.55;
+          e.teleKind = doSweep ? "cone" : "circle"; e.telegraph = doSweep ? 1.25 : 0.90; e.teleMax = e.telegraph; e.teleAngle = Math.atan2(dy, dx); this.globalTeleCd = 0.35;
+        } else if (sameFloor && d < 3.8 && d > 1.2) {
+          const np = this.w.ground.step([e.x, e.y, e.z], (dx / d) * 0.78 * spdMul * dt, (dy / d) * 0.78 * spdMul * dt);
+          e.x = np[0]; e.y = np[1]; e.z = np[2];
+        }
+      } else if (sameFloor && d < 1.25 && e.atkCd <= 0 && this.globalTeleCd <= 0) {
+        e.telegraph = 0.75; e.teleMax = 0.75; e.teleKind = "circle"; this.globalTeleCd = 0.28;
+      } else if (sameFloor && d < 3.5 && d > 0.95) {
+        const np = this.w.ground.step([e.x, e.y, e.z], (dx / d) * 0.92 * spdMul * dt, (dy / d) * 0.92 * spdMul * dt);
+        e.x = np[0]; e.y = np[1]; e.z = np[2];
+      } else {
+        e.wanderT -= dt;
+        if (e.wanderT <= 0) {
+          e.wanderT = 2.0 + nextRand(this) * 1.4; const a = nextRand(this) * Math.PI * 2;
+          const tx = e.homeX + Math.cos(a) * 0.8, ty = e.homeY + Math.sin(a) * 0.8;
+          const dd = Math.hypot(tx - e.x, ty - e.y) || 1;
+          e.wx = (tx - e.x) / dd * 0.30; e.wy = (ty - e.y) / dd * 0.30;
+        }
+        const np = this.w.ground.step([e.x, e.y, e.z], e.wx * spdMul * dt, e.wy * spdMul * dt);
+        e.x = np[0]; e.y = np[1]; e.z = np[2];
+      }
+    }
+
+    for (let i = this.drops.length - 1; i >= 0; i--) {
+      const dr = this.drops[i]; dr.life -= dt;
+      if (Math.hypot(this.w.p[0] - dr.x, this.w.p[1] - dr.y) < 1.25 && Math.abs(this.w.p[2] - dr.z) < 0.7) {
+        this.gold += dr.gold; this.sfx.play("coin"); this.notify(`+${dr.gold}G / +${dr.xp}XP`, 1.4);
+        this.grantXp(dr.xp); this.drops.splice(i, 1); this.saveNow();
+      } else if (dr.life <= 0) this.drops.splice(i, 1);
+    }
+
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const s = this.sparks[i]; s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 120 * dt;
+      if (s.life <= 0) this.sparks.splice(i, 1);
+    }
+    for (let i = this.popups.length - 1; i >= 0; i--) {
+      this.popups[i].life -= dt; this.popups[i].y -= dt * 20;
+      if (this.popups[i].life <= 0) this.popups.splice(i, 1);
+    }
+  }
+
+  damagePlayer(dmg) {
+    const p2 = this.p2;
+    let d = dmg;
+    if (p2) {
+      const st = getCombatStats(this.lv, p2, "melee");
+      d = calcDamage({ atk: dmg, mult: 1, targetDef: st.def });
+      if (p2.parryT > 0) { d = Math.max(1, Math.round(d * 0.5)); this.sfx.play("guard"); }
+      else if (p2.poiseT > 0) { d = Math.max(1, Math.round(d * 0.75)); }
+      else if (this.charging && st.activeWeapon?.special === "charge_dr") d = Math.max(1, Math.round(d * 0.75));
+      if (p2.equippedPassives.includes("pack_guard") && this.enemies.filter(e => !e.dead && Math.hypot(e.x - this.w.p[0], e.y - this.w.p[1]) < 3.5).length >= 2) {
+        d = Math.max(1, Math.round(d * 0.85));
+      }
+      if (p2.equippedPassives.includes("move_guard") && p2.dodgeStrikeT > 0) d = Math.max(1, Math.round(d * 0.85));
+      if (p2.equippedPassives.includes("ally_shield") && this.p1.senaFollowing) d = Math.max(1, Math.round(d * 0.90));
+      if (p2.shieldHp > 0) {
+        const abs = Math.min(p2.shieldHp, d);
+        p2.shieldHp -= abs; d -= abs;
+      }
+    }
+    this.hp = Math.max(0, this.hp - d); this.hurtFlash = 0.22; this.invuln = 0.65; this.shake = 2.8;
+    // Persist reduced HP immediately on every non-lethal hit (no throttle window for reload-heal!)
+    if (this.hp > 0) this.saveNow();
+    this.sfx.play("hurt"); const [hu, hv] = this.w.px(this.w.p);
+    this.popup(hu, hv - 38, d > 0 ? `-${d}` : "盾吸収", d > 0 ? "#ff7a66" : "#ffe680", true);
+    if (this.hp <= 0) {
+      // Proper town defeat return (CHAPTER_01.md / GAME_BLUEPRINT.md):
+      // Keep ALL earned gold/xp/lv/relics/settledIds, reset undefeated boss HP only, return safely to Litna inn plaza!
+      this.hp = this.maxHp;
+      this.action = null; this.buffer = null; this.charging = false; this.chargeT = 0; this.pendingCharge = false;
+      this.projectiles = [];
+      for (const e of this.enemies) {
+        if (e.boss && !e.dead) { e.hp = e.maxHp; e.telegraph = 0; e.vulnT = 0; }
+      }
+      this.w.way = []; this.w.seat = null;
+      this.invuln = 1.6;
+      if (this.areaId !== "litna_town" && this.areaId !== "mossvale_valley" && this.onDefeatToTown) {
+        this.onDefeatToTown();
+      } else {
+        const sp = AREAS[this.areaId].spawn;
+        const sc = this.w.ground.cell(sp, 0.9);
+        if (sc >= 0) this.w.p = this.w.ground.pos(sc);
+      }
+      this.notify("倒れてしまった…宿場へ戻った（報酬保持・未討伐ボスのみ再配置）", 3.4);
+      this.saveNow();
+    }
+  }
+
+  blitClipped(g, sx, sy, worldP, footY, mood, bias = 0.14, sz = 48, flash = false) {
+    const { width: W, height: H } = this.w.meta;
+    const im = this.sg.getImageData(0, 0, sz, sz), a = im.data;
+    const [rawR, rawG, rawB] = this.w.shine(sx + sz / 2, sy + footY - 8, mood);
+    const minL = mood === "night" ? 0.68 : (mood === "sunset" ? 0.84 : 0.90);
+    const r1 = Math.max(minL, rawR * (mood === "sunset" ? 1.06 : 1.0));
+    const g1 = Math.max(minL * 0.98, rawG);
+    const b1 = Math.max(minL * (mood === "sunset" ? 0.90 : 1.02), rawB);
+    const own = (worldP[0] - worldP[1]) * S38 + worldP[2] * 0.5;
+    for (let y = 0; y < sz; y++) for (let x = 0, k = y * sz * 4; x < sz; x++, k += 4) {
+      if (!a[k + 3]) continue;
+      const q = sx + x, r = sy + y;
+      const d = q >= 0 && r >= 0 && q < W && r < H ? this.w.depth[r * W + q] : 0;
+      if (d && d / 100 - 64 > own + (footY - y) * 0.5 / (32 * S34) + bias) a[k + 3] = 0;
+      if (flash) { a[k] = 255; a[k + 1] = 252; a[k + 2] = 236; }
+      else { a[k] = Math.min(255, a[k] * r1); a[k + 1] = Math.min(255, a[k + 1] * g1); a[k + 2] = Math.min(255, a[k + 2] * b1); }
+    }
+    this.sg.putImageData(im, 0, 0);
+    g.drawImage(this.sc, 0, 0, sz, sz, sx, sy, sz, sz);
+  }
+
+  betweenEntries(mood) {
+    const out = [];
+    // Area portal ground beacons with floating [E] tag when hero approaches
+    if (this.areaId === "heron_mill" || this.areaId === "litna_town" || this.areaId === "mossvale_valley") {
+      // Hero silhouette crisp contact shadow boost so protagonist never blends into busy grass/flowers
+    }
+    const PORTAL_DEST = {
+      litna_town: { east: "川縁の草原", west: null },
+      riverside_meadow: { east: "霧杉の森", west: "リトナ宿場町" },
+      mist_forest: { east: "旧鉱山", west: "川縁の草原" },
+      old_mine: { east: null, west: "霧杉の森" },
+    };
+    const drawPortal = (pos, col, isEast) => {
+      const destMap = PORTAL_DEST[this.areaId] || {};
+      const destName = isEast ? (destMap.east || "次の地") : (destMap.west || "前の地");
+      out.push([(pos[0] - pos[1]) * Math.SQRT1_2 + 0.02, (g) => {
+        const pulse = Math.sin(this.t * 3.2);
+        const [pu, pv] = this.w.px(pos);
+        const dist = Math.hypot(this.w.p[0] - pos[0], this.w.p[1] - pos[1]);
+        const near = dist < 3.6;
+        const showSign = dist < 11.5;
+        const accent = isEast ? "#238b7d" : "#c77d24";
+        const bright = isEast ? "#8df2dc" : "#ffe084";
+
+        // 1. Isometric ground directional chevron arrows (2 flowing chevrons pointing straight out the exit!)
+        g.save();
+        // Outward direction vector on the ground plane
+        const dirX = isEast ? 1 : -1;
+        const dirY = 0;
+        const perpX = 0, perpY = 1;
+        const drawIsoChevron = (offset, alpha, fillCol, strokeCol) => {
+          const tip = this.w.px([pos[0] + dirX * (offset + 0.42), pos[1] + dirY * (offset + 0.42), pos[2] + 0.03]);
+          const lWing = this.w.px([pos[0] + dirX * (offset - 0.12) + perpX * 0.62, pos[1] + dirY * (offset - 0.12) + perpY * 0.62, pos[2] + 0.03]);
+          const rWing = this.w.px([pos[0] + dirX * (offset - 0.12) - perpX * 0.62, pos[1] + dirY * (offset - 0.12) - perpY * 0.62, pos[2] + 0.03]);
+          const notch = this.w.px([pos[0] + dirX * (offset + 0.08), pos[1] + dirY * (offset + 0.08), pos[2] + 0.03]);
+          const lBack = this.w.px([pos[0] + dirX * (offset - 0.36) + perpX * 0.46, pos[1] + dirY * (offset - 0.36) + perpY * 0.46, pos[2] + 0.03]);
+          const rBack = this.w.px([pos[0] + dirX * (offset - 0.36) - perpX * 0.46, pos[1] + dirY * (offset - 0.36) - perpY * 0.46, pos[2] + 0.03]);
+          g.globalAlpha = alpha;
+          g.beginPath();
+          g.moveTo(tip[0], tip[1]);
+          g.lineTo(lWing[0], lWing[1]);
+          g.lineTo(lBack[0], lBack[1]);
+          g.lineTo(notch[0], notch[1]);
+          g.lineTo(rBack[0], rBack[1]);
+          g.lineTo(rWing[0], rWing[1]);
+          g.closePath();
+          g.fillStyle = fillCol;
+          g.fill();
+          g.lineWidth = 1.5;
+          g.strokeStyle = strokeCol;
+          g.stroke();
+        };
+        const shift = ((this.t * 0.9) % 1) * 0.55;
+        // Soft outer glow under arrows
+        drawIsoChevron(-0.22 + shift, (near ? 0.30 : 0.20), col, accent);
+        // Two crisp sequential chevron arrows pointing outward
+        drawIsoChevron(-0.34, (near ? 0.92 : 0.72) * (0.65 + 0.35 * Math.sin(this.t * 4.0)), bright, "#3d2914");
+        drawIsoChevron(0.24, (near ? 0.96 : 0.78) * (0.65 + 0.35 * Math.sin(this.t * 4.0 - 1.3)), "#fff6d8", "#3d2914");
+        // Subtle rising motes
+        for (let i = 0; i < 3; i++) {
+          const ph = (this.t * 0.75 + i * 0.33) % 1;
+          const mx = Math.round(pu + dirX * (ph * 10) + Math.sin(this.t * 2.1 + i * 2.0) * 4);
+          const my = Math.round(pv - 4 - ph * 18);
+          g.globalAlpha = Math.sin(ph * Math.PI) * (near ? 0.95 : 0.65);
+          g.fillStyle = i % 2 === 0 ? "#fff8de" : bright;
+          g.fillRect(mx - 1, my - 1, 2, 2);
+        }
+        g.restore();
+      }]);
+
+      // 2. Arrow-shaped Cozy Atlas trail signpost rendered ABOVE arches/trees so it's never clipped!
+      out.push([99998, (g) => {
+        const [pu, pv] = this.w.px(pos);
+        const dist = Math.hypot(this.w.p[0] - pos[0], this.w.p[1] - pos[1]);
+        const near = dist < 3.6;
+        const showSign = dist < 11.5;
+        if (!showSign) return;
+        const accent = isEast ? "#238b7d" : "#c77d24";
+        const bright = isEast ? "#8df2dc" : "#ffe084";
+        {
+          g.save();
+          const bob = Math.sin(this.t * 2.8) * 1.6;
+          const nudge = Math.sin(this.t * 3.8) * 1.8 * (isEast ? 1 : -1);
+          const ox = isEast ? 16 : -20;
+          const bx = Math.round(pu + ox + nudge);
+          const by = Math.round(pv - (near ? 44 : 36) + bob);
+          const label = destName;
+          const sub = near ? "地図が開く" : "";
+          g.font = "bold 9px sans-serif";
+          const tw = Math.ceil(g.measureText(label).width);
+          const tipW = 10;
+          const bodyW = Math.max(54, tw + 18);
+          const ph = sub ? 24 : 16;
+          const halfH = ph / 2;
+          const totalW = bodyW + tipW;
+          const lx = Math.round(bx - totalW / 2);
+          const ty = Math.round(by - halfH);
+
+          // Helper to trace classic pointed arrow board polygon
+          const traceArrow = (dx, dy) => {
+            g.beginPath();
+            if (isEast) {
+              // Flat notched tail on left -> crisp pointed arrow tip on right
+              g.moveTo(lx + dx, ty + dy);
+              g.lineTo(lx + bodyW + dx, ty + dy);
+              g.lineTo(lx + totalW + dx, ty + halfH + dy);
+              g.lineTo(lx + bodyW + dx, ty + ph + dy);
+              g.lineTo(lx + dx, ty + ph + dy);
+              g.lineTo(lx + 4 + dx, ty + halfH + dy);
+            } else {
+              // Crisp pointed arrow tip on left -> flat notched tail on right
+              g.moveTo(lx + tipW + dx, ty + dy);
+              g.lineTo(lx + totalW + dx, ty + dy);
+              g.lineTo(lx + totalW - 4 + dx, ty + halfH + dy);
+              g.lineTo(lx + totalW + dx, ty + ph + dy);
+              g.lineTo(lx + tipW + dx, ty + ph + dy);
+              g.lineTo(lx + dx, ty + halfH + dy);
+            }
+            g.closePath();
+          };
+
+          // Soft shadow
+          traceArrow(1, 2);
+          g.fillStyle = "rgba(28, 18, 10, 0.42)";
+          g.fill();
+
+          // Cream parchment arrow body with crisp walnut outline
+          traceArrow(0, 0);
+          g.fillStyle = near ? "#fff9e8" : "#f6e7c4";
+          g.fill();
+          g.lineWidth = 2;
+          g.strokeStyle = "#5c4228";
+          g.stroke();
+
+          // Inner colored arrowhead tip accent so direction reads at a glance
+          g.beginPath();
+          if (isEast) {
+            g.moveTo(lx + bodyW - 1, ty + 3);
+            g.lineTo(lx + totalW - 3, ty + halfH);
+            g.lineTo(lx + bodyW - 1, ty + ph - 3);
+          } else {
+            g.moveTo(lx + tipW + 1, ty + 3);
+            g.lineTo(lx + 3, ty + halfH);
+            g.lineTo(lx + tipW + 1, ty + ph - 3);
+          }
+          g.closePath();
+          g.fillStyle = near ? bright : col;
+          g.fill();
+
+          // Label text centered inside the flat body section
+          const textCx = Math.round(isEast ? (lx + 5 + (bodyW - 4) / 2) : (lx + tipW + (bodyW - 4) / 2));
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          g.fillStyle = "#382a1e";
+          g.fillText(label, textCx, Math.round(ty + (sub ? 8.5 : halfH + 0.5)));
+          if (sub) {
+            g.font = "bold 7px sans-serif";
+            g.fillStyle = accent;
+            g.fillText(sub, textCx, Math.round(ty + 17.5));
+          }
+          g.restore();
+        }
+      }]);
+    };
+    if (this.area.portalEast) {
+      drawPortal(this.area.portalEast, "#7fe6d2", true);
+    }
+    if (this.area.portalWest) {
+      drawPortal(this.area.portalWest, "#f5cc6c", false);
+    }
+    // Echo ring (Relic: 留め金)
+    for (const ec of this.echoes) {
+      out.push([(ec.x - ec.y) * Math.SQRT1_2 + 0.02, (g) => {
+        this.drawGroundCircle(g, ec.x, ec.y, ec.z, 1.55, ec.t < 0.25 ? "#fffef0" : "#ffd25a", true);
+      }]);
+    }
+    // Gathering bell soundwave pulse (寄せ鈴 [B])
+    if (this.bellPulseT > 0) {
+      out.push([this.w.near - 0.01, (g) => {
+        const bp = 1 - this.bellPulseT / 0.55;
+        g.globalAlpha = Math.max(0, 1 - bp);
+        this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.8 + bp * 4.5, "#9efae6", false);
+        g.globalAlpha = 1;
+      }]);
+    }
+
+    // Hero (with crisp luminous foot ring so player never blends into NPCs!)
+    out.push([this.w.near, (g) => {
+      const [u, v] = this.w.px(this.w.p);
+      g.fillStyle = "rgba(24,18,22,0.34)";
+      g.fillRect(Math.round(u) - 7, Math.round(v) - 1, 14, 3);
+      g.fillRect(Math.round(u) - 5, Math.round(v) - 2, 10, 5);
+      if (this.p2?.shieldHp > 0) {
+        this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.58, "#ffe680", false);
+      }
+      this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.48, "rgba(18, 22, 32, 0.72)", false);
+      this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.42, "#9efaff", false);
+      if (this.charging) {
+        const ch = Math.min(1, this.chargeT / 0.65);
+        this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.55 + ch * 0.25, ch >= 1 ? this.weapon.edge : "#f2c46a", false);
+      }
+      if (this.levelUpFx > 0) {
+        const lp = 1 - this.levelUpFx / 2.2;
+        if (lp < 0.72) {
+          g.globalAlpha = Math.max(0, 1 - lp / 0.72);
+          this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.4 + lp * 2.2, "#ffe66b", false);
+          this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.2 + lp * 1.4, "#fffef0", false);
+          g.globalAlpha = 1;
+        }
+      }
+      if (this.hurtFlash > 0 && Math.floor(this.hurtFlash * 30) % 2 === 0) g.globalAlpha = 0.55;
+      // Draw crisp cyan afterimage trails behind dash / thrust lunge!
+      for (const ai of this.afterimages) {
+        const bmp = this.seqSprites[ai.seq];
+        if (!bmp) continue;
+        const flip = (ai.dir >= 5 && ai.dir <= 7);
+        g.save();
+        g.globalAlpha = (ai.life / ai.maxLife) * 0.36;
+        if (flip) { g.translate(Math.round(ai.u), 0); g.scale(-1, 1); g.drawImage(bmp, ai.frame * 64, 0, 64, 64, -32, Math.round(ai.v) - 58, 64, 64); }
+        else g.drawImage(bmp, ai.frame * 64, 0, 64, 64, Math.round(ai.u) - 32, Math.round(ai.v) - 58, 64, 64);
+        g.restore();
+      }
+      // 48-frame multi-frame fox motion pack (slash 2-hit combo / 360° spin / charge+lunge thrust / living idle / dash / hurt / victory!)
+      const hasSeq = !this.baseWalkSheet.__isKnight && this.seqSprites.slash;
+      let seqBmp = null, seqCol = 0, seqFlip = (this.w.dir >= 5 && this.w.dir <= 7), drawnSeq = false;
+      if (hasSeq) {
+        if (this.action) {
+          const a = this.action, p = Math.min(0.999, a.t / a.dur);
+          if (a.kind === "slash") { seqBmp = this.seqSprites.slash; seqCol = (a.combo ? 4 : 0) + Math.floor(p * 4); }
+          else if (a.kind === "spin") { seqBmp = this.seqSprites.spin; seqCol = (a.dir + Math.floor(p * 8)) % 8; seqFlip = false; } // Full 360° body rotation!
+          else if (a.kind === "thrust") { seqBmp = this.seqSprites.thrust; seqCol = 4 + Math.floor(p * 4); }
+          else if (a.kind === "dodge") { seqBmp = this.seqSprites.dodge; seqCol = Math.floor(p * 4); }
+        } else if (this.charging) {
+          seqBmp = this.seqSprites.thrust;
+          seqCol = Math.min(3, Math.floor((this.chargeT / 0.65) * 4));
+        } else if (this.hurtFlash > 0 && this.seqSprites.hurt) {
+          seqBmp = this.seqSprites.hurt;
+          seqCol = this.hurtFlash > 0.11 ? 0 : 1;
+        } else if (this.victoryT > 0 && this.seqSprites.victory) {
+          seqBmp = this.seqSprites.victory;
+          seqCol = this.victoryT > 1.2 ? 0 : 1;
+        } else if (!this.w.seat && !this.w.gone && (this.w.dir === 0 || this.w.dir === 1 || this.w.dir === 7 || this.w.dir === 2 || this.w.dir === 6) && this.seqSprites.idle) {
+          const isFront = this.w.dir === 0;
+          seqBmp = this.seqSprites.idle;
+          seqCol = (isFront ? 0 : 4) + (Math.floor(this.t * 4.5) % 4);
+          seqFlip = (this.w.dir === 6 || this.w.dir === 7);
+        }
+      }
+      if (seqBmp) {
+        this.sg.clearRect(0, 0, 64, 64);
+        this.sg.save();
+        if (seqFlip) { this.sg.translate(64, 0); this.sg.scale(-1, 1); }
+        this.sg.drawImage(seqBmp, seqCol * 64, 0, 64, 64, 0, 0, 64, 64);
+        this.sg.restore();
+        this.blitClipped(g, Math.round(u) - 32, Math.round(v) - 58, this.w.p, 58, mood, 0.14, 64, false);
+        drawnSeq = true;
+      }
+      // Fallback for single-pose avatars (Wolf Archer / Cat Mage / Rabbit Support / Courier / Knight)
+      const actSpr = !drawnSeq && this.action ? this.actionSprites[this.action.kind] : (!drawnSeq && this.victoryT > 0 ? this.actionSprites.victory : null);
+      const sitSpr = !drawnSeq && this.w.seat ? this.actionSprites.sit : null;
+      if (actSpr && !this.baseWalkSheet.__isKnight) {
+        const flip = (this.w.dir >= 5 && this.w.dir <= 7);
+        this.sg.clearRect(0, 0, 64, 64);
+        this.sg.save();
+        if (flip) { this.sg.translate(64, 0); this.sg.scale(-1, 1); }
+        this.sg.drawImage(actSpr, 0, 0);
+        this.sg.restore();
+        this.blitClipped(g, Math.round(u) - 32, Math.round(v) - 58, this.w.p, 58, mood, 0.14, 64, false);
+      } else if (sitSpr && !this.baseWalkSheet.__isKnight) {
+        const flip = (this.w.dir >= 5 && this.w.dir <= 7);
+        this.sg.clearRect(0, 0, 64, 64);
+        this.sg.save();
+        if (flip) { this.sg.translate(64, 0); this.sg.scale(-1, 1); }
+        this.sg.drawImage(sitSpr, 0, 0);
+        this.sg.restore();
+        this.blitClipped(g, Math.round(u) - 32, Math.round(v) - 45, this.w.p, 45, mood, 0.22, 64, false);
+      } else if (!drawnSeq) {
+        this.w.paint(g, mood);
+      }
+      g.globalAlpha = 1;
+
+      if (this.action) {
+        const a = this.action, p = a.t / a.dur, wp = this.weapon;
+        const [sdx, sdy] = this.screenDirVec(a.dir);
+        const ang = Math.atan2(sdy, sdx);
+        const ox = Math.round(u), oy = Math.round(v - 13);
+        const wr = Math.round((wp.reachM + (this.upgrades.reach ? 0.15 : 0)) * 20);
+        if (a.kind === "slash" && a.t >= 0.08 && a.t <= 0.24) {
+          if (this.weaponKind === "bow" || this.weaponKind === "staff") {
+            // Bow fires arrow (射), Staff fires magic bolt (弾) — never draw a sword slash arc!
+          } else if (this.weaponKind === "chime") {
+            g.globalAlpha = 0.85;
+            pixelArc(g, ox, oy, 22 + wr * 0.5, 13 + wr * 0.3, ang - 0.65, ang + 0.65, 3, "#ffe878");
+            g.globalAlpha = 1;
+          } else if (drawnSeq) {
+            // Let the hand-painted combo smear in fox_slash_seq.png shine cleanly, adding only a faint icy tip sparkle.
+            const tipAng = a.combo ? (ang - 0.55 + p * 0.9) : (ang + 0.55 - p * 0.9);
+            const sx = Math.round(ox + Math.cos(tipAng) * (22 + wr * 0.6));
+            const sy = Math.round(oy + Math.sin(tipAng) * (13 + wr * 0.35));
+            g.globalAlpha = 0.72;
+            g.fillStyle = "#e8fdff";
+            g.fillRect(sx - 1, sy, 3, 1); g.fillRect(sx, sy - 1, 1, 3);
+            g.globalAlpha = 1;
+          } else {
+            pixelArc(g, ox, oy, 26 + wr, 16 + Math.round(wr * 0.5), ang - 0.98 + p * 0.45, ang + 0.88, 5, "#2b1c14");
+            pixelArc(g, ox, oy, 26 + wr, 16 + Math.round(wr * 0.5), ang - 0.95 + p * 0.45, ang + 0.85, 3, wp.core);
+            pixelArc(g, ox, oy, 30 + wr, 18 + Math.round(wr * 0.5), ang - 0.78 + p * 0.45, ang + 0.78, 2, wp.edge);
+          }
+        } else if (a.kind === "thrust" && a.t >= 0.08 && a.t <= 0.30) {
+          const stepX = Math.cos(ang), stepY = Math.sin(ang), nx = -stepY, ny = stepX;
+          const tp = Math.min(1, (a.t - 0.08) / 0.16);
+          if (drawnSeq) {
+            // Clean forward ice-lance shockwave ahead of the painted blade tip (never covering the face!)
+            const baseR = 20 + Math.round(Math.min(10, wr * 0.5));
+            const reachPx = Math.round(baseR + tp * (14 + a.charge * 12));
+            const tipX = ox + stepX * reachPx, tipY = oy + stepY * reachPx;
+            const spread = 5 + Math.round(a.charge * 4);
+            g.globalAlpha = 0.84;
+            drawLine(g, ox + stepX * baseR, oy + stepY * baseR, tipX, tipY, "#fffef8", 2);
+            drawLine(g, tipX + stepX * 3, tipY + stepY * 3, tipX - stepX * 11 + nx * spread, tipY - stepY * 11 + ny * spread, wp.core, 2);
+            drawLine(g, tipX + stepX * 3, tipY + stepY * 3, tipX - stepX * 11 - nx * spread, tipY - stepY * 11 - ny * spread, wp.core, 2);
+            drawLine(g, tipX + stepX * 2, tipY + stepY * 2, tipX - stepX * 8 + nx * (spread - 1), tipY - stepY * 8 + ny * (spread - 1), wp.edge, 1);
+            drawLine(g, tipX + stepX * 2, tipY + stepY * 2, tipX - stepX * 8 - nx * (spread - 1), tipY - stepY * 8 - ny * (spread - 1), wp.edge, 1);
+            g.fillStyle = "#fffef8"; g.fillRect(Math.round(tipX + stepX * 3) - 1, Math.round(tipY + stepY * 3) - 1, 3, 3);
+            g.globalAlpha = 1;
+          } else {
+            const reachPx = Math.round(14 + Math.min(14, wr) + tp * (10 + a.charge * 10));
+            for (let i = 6; i <= Math.min(18, reachPx); i++) {
+              const px = Math.round(ox + stepX * i), py = Math.round(oy + stepY * i);
+              g.fillStyle = "#2b1c14"; g.fillRect(px - 1, py - 1, 3, 3);
+              g.fillStyle = i > 14 ? "#fffef4" : wp.blade; g.fillRect(px, py, 2, 2);
+            }
+            const tipX = ox + stepX * reachPx, tipY = oy + stepY * reachPx;
+            const spread = 6 + Math.round(a.charge * 4);
+            drawLine(g, tipX + stepX * 4, tipY + stepY * 4, tipX - stepX * 12 + nx * spread, tipY - stepY * 12 + ny * spread, "#2b1c14", 2);
+            drawLine(g, tipX + stepX * 4, tipY + stepY * 4, tipX - stepX * 12 - nx * spread, tipY - stepY * 12 - ny * spread, "#2b1c14", 2);
+            drawLine(g, tipX + stepX * 3, tipY + stepY * 3, tipX - stepX * 10 + nx * (spread - 1), tipY - stepY * 10 + ny * (spread - 1), a.charge >= 0.65 ? wp.edge : wp.core, 2);
+            drawLine(g, tipX + stepX * 3, tipY + stepY * 3, tipX - stepX * 10 - nx * (spread - 1), tipY - stepY * 10 - ny * (spread - 1), a.charge >= 0.65 ? wp.edge : wp.core, 2);
+            drawLine(g, ox + stepX * 6 + nx * 4, oy + stepY * 6 + ny * 4, tipX - stepX * 4 + nx * 3, tipY - stepY * 4 + ny * 3, wp.edge, 1);
+            drawLine(g, ox + stepX * 6 - nx * 4, oy + stepY * 6 - ny * 4, tipX - stepX * 4 - nx * 3, tipY - stepY * 4 - ny * 3, wp.edge, 1);
+            g.fillStyle = "#fffef4"; g.fillRect(Math.round(tipX + stepX * 3) - 1, Math.round(tipY + stepY * 3) - 1, 3, 3);
+          }
+        } else if (a.kind === "spin") {
+          const aStart = -Math.PI + p * Math.PI * 0.6, aEnd = -Math.PI + p * Math.PI * 2.35;
+          if (drawnSeq) {
+            // Sleek luminous frost vortex ring matching the ice swordsman silhouette!
+            g.globalAlpha = 0.85;
+            pixelArc(g, ox, oy + 5, 33 + wr, 14 + Math.round(wr * 0.4), aStart, aEnd, 4, "#1e4b6e");
+            pixelArc(g, ox, oy + 5, 33 + wr, 14 + Math.round(wr * 0.4), aStart, aEnd, 2, wp.spin);
+            pixelArc(g, ox, oy + 6, 37 + wr, 16 + Math.round(wr * 0.4), aStart + 0.25, aEnd, 1, "#f0fdff");
+            g.globalAlpha = 1;
+          } else {
+            pixelArc(g, ox, oy + 4, 34 + wr, 15 + Math.round(wr * 0.4), aStart, aEnd, 6, "#24171c");
+            pixelArc(g, ox, oy + 4, 34 + wr, 15 + Math.round(wr * 0.4), aStart, aEnd, 3, wp.spin);
+            pixelArc(g, ox, oy + 6, 38 + wr, 17 + Math.round(wr * 0.4), aStart + 0.2, aEnd, 2, wp.edge);
+          }
+        }
+      }
+    }]);
+
+    for (const dr of this.drops) {
+      out.push([(dr.x - dr.y) * Math.SQRT1_2 + 0.04, (g) => {
+        const [u, v] = this.w.px([dr.x, dr.y, dr.z]);
+        const cx = Math.round(u), cy = Math.round(v - 4 + Math.sin(this.t * 6 + dr.x) * 1.5);
+        g.fillStyle = "rgba(24,18,22,0.30)";
+        g.beginPath(); g.ellipse(cx, Math.round(v), 4, 2, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#5c3b10";
+        g.beginPath(); g.arc(cx, cy, 4, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#ffd95a";
+        g.beginPath(); g.arc(cx, cy, 3, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#fffce0";
+        g.fillRect(cx - 1, cy - 2, 2, 2);
+      }]);
+    }
+    for (const tr of this.traps) {
+      out.push([(tr.x - tr.y) * Math.SQRT1_2 + 0.02, (g) => {
+        this.drawGroundCircle(g, tr.x, tr.y, tr.z, 0.55, "#e0b868", true);
+      }]);
+    }
+    for (const pr of this.playerProjectiles) {
+      out.push([(pr.x - pr.y) * Math.SQRT1_2 + 0.06, (g) => {
+        const [u, v] = this.w.px([pr.x, pr.y, pr.z]);
+        const [u2, v2] = this.w.px([pr.x + (pr.vx || 0) * 0.06, pr.y + (pr.vy || 0) * 0.06, pr.z]);
+        const ang = Math.atan2(v2 - v, u2 - u);
+        g.save();
+        g.translate(Math.round(u), Math.round(v - 9));
+        if (pr.kind === "arrow") {
+          g.rotate(ang);
+          // Crisp elongated glowing arrow shaft + bright tip + fletching!
+          g.fillStyle = "rgba(18, 22, 32, 0.85)"; g.fillRect(-10, -2, 20, 4);
+          g.fillStyle = "#d8c492"; g.fillRect(-8, -1, 14, 2);
+          g.fillStyle = "#b8f6ff"; g.fillRect(5, -2, 5, 4);
+          g.fillStyle = "#ffffff"; g.fillRect(7, -1, 3, 2);
+          g.fillStyle = "#78d8ff"; g.fillRect(-10, -3, 3, 6);
+        } else {
+          // Bright pulsing magic orb / fireball bolt with glowing trail!
+          const isFire = pr.elem === "fire";
+          const col = isFire ? "#ff8838" : "#78d8ff";
+          const rad = g.createRadialGradient(0, 0, 1, 0, 0, 10);
+          rad.addColorStop(0, "rgba(255,255,240,0.95)");
+          rad.addColorStop(0.45, isFire ? "rgba(255,140,56,0.75)" : "rgba(120,216,255,0.75)");
+          rad.addColorStop(1, "rgba(255,255,255,0)");
+          g.fillStyle = rad;
+          g.beginPath(); g.arc(0, 0, 10, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "#1d1424";
+          g.beginPath(); g.arc(0, 0, 4.5, 0, Math.PI * 2); g.fill();
+          g.fillStyle = col;
+          g.beginPath(); g.arc(0, 0, 3.5, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "#ffffff";
+          g.beginPath(); g.arc(-1, -1, 1.6, 0, Math.PI * 2); g.fill();
+        }
+        g.restore();
+      }]);
+    }
+    for (const pr of this.projectiles) {
+      out.push([(pr.x - pr.y) * Math.SQRT1_2 + 0.06, (g) => {
+        const [u, v] = this.w.px([pr.x, pr.y, pr.z]);
+        g.fillStyle = "#2b1e16"; g.fillRect(Math.round(u) - 3, Math.round(v) - 9, 6, 6);
+        g.fillStyle = "#e8f26a"; g.fillRect(Math.round(u) - 2, Math.round(v) - 8, 4, 4);
+      }]);
+    }
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      out.push([(e.x - e.y) * Math.SQRT1_2 + 0.05, (g) => {
+        const [u, v] = this.w.px([e.x, e.y, e.z]);
+        const ux = Math.round(u + e.rx), vy = Math.round(v + e.ry);
+        const sr = e.boss ? 12 : (e.kind === "shield" ? 9 : 7);
+        g.fillStyle = "rgba(24,18,22,0.38)"; g.fillRect(ux - sr, vy - 1, sr * 2, 3); g.fillRect(ux - sr + 2, vy - 2, sr * 2 - 4, 5);
+        if (e.telegraph > 0) {
+          const urgent = e.telegraph < 0.30;
+          const col = urgent ? "#ff4e42" : "#ffcb48";
+          if (e.teleKind === "line") {
+            for (let k = 1; k <= 12; k++) {
+              const [lu, lv] = this.w.px([e.x + Math.cos(e.teleAngle) * k * 0.42, e.y + Math.sin(e.teleAngle) * k * 0.42, e.z]);
+              g.fillStyle = "#221210"; g.fillRect(Math.round(lu) - 1, Math.round(lv) - 1, 4, 3);
+              g.fillStyle = col; g.fillRect(Math.round(lu), Math.round(lv), 2, 1);
+            }
+          } else if (e.teleKind === "cone") {
+            this.drawGroundCone(g, e.x, e.y, e.z, e.teleAngle, e.boss ? (60 * Math.PI) / 180 : (40 * Math.PI) / 180, e.boss ? 2.4 : 1.5, "#221210");
+            this.drawGroundCone(g, e.x, e.y, e.z, e.teleAngle, e.boss ? (60 * Math.PI) / 180 : (40 * Math.PI) / 180, (e.boss ? 2.4 : 1.5) - 0.06, col);
+          } else {
+            this.drawGroundCircle(g, e.x, e.y, e.z, (e.boss ? 1.55 : 1.1) + 0.06, "#221210", false);
+            this.drawGroundCircle(g, e.x, e.y, e.z, e.boss ? 1.55 : 1.1, col, false);
+          }
+        }
+        const hop = Math.sin(this.t * (e.boss ? 2.4 : 3.4) + e.phase) > 0.55 ? -1 : 0;
+        const sprKey = e.kind === "boss"
+          ? (e.telegraph > 0 ? (e.teleKind === "cone" ? "boss_sweep" : "boss_stomp") : "boss_idle")
+          : e.kind === "shooter" ? (e.telegraph > 0 ? "shooter_tele" : "shooter_idle")
+            : e.kind === "shield" ? ((e.vulnT > 0 || e.telegraph > 0) ? "shield_open" : "shield_closed")
+              : (e.telegraph > 0 ? "slime_tele" : "slime_idle");
+        const bmp = this.sprites[sprKey];
+        if (bmp) {
+          const sz = e.boss ? 64 : 48, fy = e.boss ? 58 : 42;
+          this.sg.clearRect(0, 0, sz, sz); this.sg.drawImage(bmp, 0, hop);
+          this.blitClipped(g, ux - Math.floor(sz / 2), vy - fy, [e.x, e.y, e.z], fy, mood, 0.14, sz, e.flash > 0);
+        }
+        if (e.hp < e.maxHp || e.boss) {
+          const bw = e.boss ? 38 : 26, bx = ux - Math.floor(bw / 2), by = vy - (e.boss ? 46 : 31);
+          g.fillStyle = "#1c1318"; g.fillRect(bx - 1, by - 1, bw + 2, 5);
+          g.fillStyle = e.boss ? "#f4a438" : (e.vulnT > 0 ? "#ff98aa" : "#ef5340");
+          g.fillRect(bx, by, Math.max(0, Math.round(bw * (e.hp / e.maxHp))), 3);
+        }
+        // Info passive: weak_sight (常時有効・防御値表示!)
+        if (this.p2?.unlockedPassives?.includes("weak_sight")) {
+          g.font = "bold 7px sans-serif"; g.textAlign = "center";
+          const eName = e.name || (e.boss ? "大苔スライム" : (e.kind === "shield" ? "盾蕾" : (e.kind === "shooter" ? "莢射ち虫" : "苔スライム")));
+          const lbl = `${eName} D${e.def || 0}`;
+          g.fillStyle = "rgba(20,16,26,0.78)";
+          const lw = Math.ceil(g.measureText(lbl).width) + 6;
+          g.fillRect(ux - Math.floor(lw / 2), vy - (e.boss ? 56 : 41), lw, 9);
+          g.fillStyle = "#b8f6ff";
+          g.fillText(lbl, ux, vy - (e.boss ? 49 : 34));
+        }
+      }]);
+    }
+    // Multi-point occlusion check (head, chest, hip) -> crisp animated translucent silhouette when behind roof/trees!
+    if (this.w.p) {
+      out.push([999, (g) => {
+        const [u, v] = this.w.px(this.w.p);
+        const ux = Math.round(u), vy = Math.round(v);
+        const W = this.w.meta.width, H = this.w.meta.height;
+        const own = (this.w.p[0] - this.w.p[1]) * S38 + this.w.p[2] * 0.5;
+        let occCount = 0;
+        for (const oy of [6, 16, 26]) {
+          const px = Math.max(0, Math.min(W - 1, ux)), py = Math.max(0, Math.min(H - 1, vy - oy));
+          const dVal = this.w.depth[py * W + px] || 0;
+          if (dVal && dVal / 100 - 64 > own + oy * 0.5 / (32 * S34) + 0.18) occCount++;
+        }
+        if (occCount >= 2) {
+          // Very faint cool-blue silhouette ONLY (no ring on roof!) so it clearly reads "behind roof"
+          g.save();
+          g.globalAlpha = 0.20;
+          const stepFrame = this.w.gone ? Math.floor(this.w.gone / 0.285) % 8 : 2;
+          g.drawImage(this.w.sheet, stepFrame * 64, this.w.dir * 64, 64, 64, ux - 32, vy - 58, 64, 64);
+          g.restore();
+        }
+      }]);
+    }
+    // Soft glowing directional breadcrumb sparkles (never blocky black-bordered squares!)
+    if ((this.areaId === "litna_town" || this.areaId === "mossvale_valley") && this.guidePath && this.guidePath.length >= 2) {
+      out.push([990, (g) => {
+        const pts = [];
+        for (let i = 0; i < this.guidePath.length - 1; i++) {
+          const a = this.guidePath[i], b = this.guidePath[i + 1];
+          const segD = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const n = Math.max(1, Math.floor(segD / 1.35));
+          for (let k = 1; k <= n; k++) {
+            const t = k / n;
+            pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+          }
+        }
+        const limit = Math.min(pts.length, 6);
+        const col = this.questStage === "carry" ? "#ffe484" : "#b8fff0";
+        for (let i = 0; i < limit; i++) {
+          const [du, dv] = this.w.px(pts[i]);
+          const rx = Math.round(du), ry = Math.round(dv - 2);
+          const pulse = 0.35 + 0.40 * Math.sin(this.t * 4.5 - i * 0.7);
+          g.globalAlpha = pulse * (1 - i / (limit + 2) * 0.5);
+          g.fillStyle = col;
+          g.beginPath();
+          g.moveTo(rx, ry - 3);
+          g.lineTo(rx + 4, ry);
+          g.lineTo(rx, ry + 3);
+          g.lineTo(rx - 4, ry);
+          g.closePath();
+          g.fill();
+          g.fillStyle = "#fffef2";
+          g.beginPath(); g.arc(rx, ry, 1.2, 0, Math.PI * 2); g.fill();
+        }
+        g.globalAlpha = 1;
+      }]);
+    }
+    // Click-to-walk destination ring
+    if (this.walkGoal) {
+      out.push([(this.walkGoal[0] - this.walkGoal[1]) * Math.SQRT1_2 + 0.01, (g) => {
+        this.drawGroundCircle(g, this.walkGoal[0], this.walkGoal[1], this.walkGoal[2], 0.35 + Math.sin(this.t * 7) * 0.06, "#fff2a8", true);
+      }]);
+    }
+    // Unreachable click feedback (crisp red X ripple!)
+    if (this.invalidClickFx) {
+      out.push([995, (g) => {
+        const fx = this.invalidClickFx;
+        const a = Math.max(0, Math.min(1, fx.t / 0.65));
+        const x = Math.round(fx.u), y = Math.round(fx.v);
+        g.save();
+        g.globalAlpha = a;
+        drawLine(g, x - 5, y - 5, x + 5, y + 5, "#261214", 3);
+        drawLine(g, x + 5, y - 5, x - 5, y + 5, "#261214", 3);
+        drawLine(g, x - 4, y - 4, x + 4, y + 4, "#ff685c", 2);
+        drawLine(g, x + 4, y - 4, x - 4, y + 4, "#ff685c", 2);
+        g.restore();
+      }]);
+    }
+    // High-depth X-ray silhouette drawn ONLY when occluded behind trees/buildings (keeps sprites crisp in open areas!)
+    out.push([99999, (g) => {
+      const dMap = this.w.depth, mw = this.w.meta?.width || 0, mh = this.w.meta?.height || 0;
+      const s38 = Math.sqrt(3 / 8), s34 = Math.sqrt(3 / 4);
+      const isOccluded = (sx, sy, own, dyOff) => {
+        if (!dMap || sx < 0 || sy < 0 || sx >= mw || sy >= mh) return false;
+        const d = dMap[sy * mw + sx];
+        return d && (d / 100 - 64 > own + dyOff * 0.5 / (32 * s34) + 0.14);
+      };
+      g.save();
+      const [hu, hv] = this.w.px(this.w.p);
+      const hx = Math.round(hu), hy = Math.round(hv);
+      const hOwn = (this.w.p[0] - this.w.p[1]) * s38 + this.w.p[2] * 0.5;
+      const heroHidden = isOccluded(hx, hy - 14, hOwn, 14) || isOccluded(hx, hy - 25, hOwn, 25);
+      if (heroHidden) {
+        g.globalAlpha = 0.72;
+        g.strokeStyle = "#183640";
+        g.lineWidth = 3;
+        g.beginPath(); g.ellipse(hx, hy, 8, 3.5, 0, 0, Math.PI * 2); g.stroke();
+        g.strokeStyle = "#9efaff";
+        g.lineWidth = 1.5;
+        g.beginPath(); g.ellipse(hx, hy, 8, 3.5, 0, 0, Math.PI * 2); g.stroke();
+        g.globalAlpha = 0.42;
+        g.fillStyle = "#b8fbff";
+        g.beginPath(); g.ellipse(hx, hy - 14, 5, 10, 0, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(hx, hy - 25, 4.5, 0, Math.PI * 2); g.fill();
+        g.globalAlpha = 0.85;
+        g.fillStyle = "#ffe896";
+        g.fillRect(hx - 1, hy - 34, 3, 1); g.fillRect(hx, hy - 35, 1, 3);
+      }
+      for (const e of this.enemies) {
+        if (e.dead) continue;
+        const [eu, ev] = this.w.px([e.x, e.y, e.z]);
+        const ex = Math.round(eu), ey = Math.round(ev);
+        const eOwn = (e.x - e.y) * s38 + e.z * 0.5;
+        if (!isOccluded(ex, ey - 10, eOwn, 10)) continue;
+        g.globalAlpha = 0.62;
+        g.strokeStyle = e.boss ? "#ffcb57" : "#ff867c";
+        g.lineWidth = e.boss ? 2 : 1.3;
+        g.beginPath();
+        g.ellipse(ex, ey, e.boss ? 13 : 7, e.boss ? 6 : 3.5, 0, 0, Math.PI * 2);
+        g.stroke();
+      }
+      g.restore();
+    }]);
+    return out;
+  }
+
+  paintFx(g) {
+    if (this.levelUpFx > 0) {
+      const lp = 1 - this.levelUpFx / 2.2, [hu, hv] = this.w.px(this.w.p);
+      const x = Math.round(hu), y = Math.round(hv);
+      if (lp < 0.78) {
+        const pa = lp < 0.14 ? lp / 0.14 : Math.max(0, 1 - (lp - 0.14) / 0.64);
+        const wo = Math.max(4, Math.round(28 * (1 - lp * 0.6))), wm = Math.max(2, Math.round(14 * (1 - lp * 0.6))), wc = Math.max(2, Math.round(5 * (1 - lp * 0.5)));
+        g.globalAlpha = pa * 0.16; g.fillStyle = "#ffd64a"; g.fillRect(x - Math.floor(wo / 2), 0, wo, Math.max(0, y - 42));
+        g.globalAlpha = pa * 0.26; g.fillStyle = "#fff098"; g.fillRect(x - Math.floor(wm / 2), 0, wm, Math.max(0, y - 42));
+        g.globalAlpha = pa * 0.42; g.fillStyle = "#fffef4"; g.fillRect(x - Math.floor(wc / 2), 0, wc, Math.max(0, y - 42));
+        g.globalAlpha = 1;
+      }
+      const ba = lp < 0.12 ? lp / 0.12 : (lp > 0.78 ? Math.max(0, 1 - (lp - 0.78) / 0.22) : 1);
+      // Float level-up banner well ABOVE hero sprite so job swap (Knight/Courier) stays 100% visible!
+      const by = Math.max(28, Math.round(y - 78 - Math.sin(Math.min(1, lp * 2.4) * Math.PI * 0.5) * 6));
+      g.globalAlpha = ba;
+      const titleTxt = this.bannerTitle || (this.questStage === "delivered" ? "★ DELIVERED ★" : "★ LEVEL UP ★");
+      const subTxt = this.bannerSub || `Lv.${this.lv}  HP+20  ATK+5`;
+      g.font = "bold 9px sans-serif";
+      const bw = Math.max(108, Math.ceil(g.measureText(titleTxt).width) + 20);
+      g.fillStyle = "rgba(24, 16, 28, 0.90)"; g.fillRect(x - Math.floor(bw / 2), by - 13, bw, 25);
+      g.fillStyle = "rgba(255, 226, 170, 0.65)"; g.fillRect(x - Math.floor(bw / 2), by - 13, bw, 1); g.fillRect(x - Math.floor(bw / 2), by + 11, bw, 1);
+      g.fillRect(x - Math.floor(bw / 2), by - 13, 1, 25); g.fillRect(x + Math.ceil(bw / 2) - 1, by - 13, 1, 25);
+      g.fillStyle = "#ffe278"; g.textAlign = "center";
+      g.fillText(titleTxt, x, by - 3);
+      g.fillStyle = "#f6eedc"; g.font = "bold 8px sans-serif";
+      g.fillText(subTxt, x, by + 7);
+      g.globalAlpha = 1;
+    }
+    for (const s of this.sparks) { g.fillStyle = s.color; g.fillRect(Math.round(s.x), Math.round(s.y), 2, 2); }
+    g.font = "bold 9px monospace"; g.textAlign = "center";
+    for (const pp of this.popups) {
+      g.globalAlpha = Math.max(0, Math.min(1, pp.life / pp.maxLife));
+      const x = Math.round(pp.x), y = Math.round(pp.y);
+      g.fillStyle = "#221814"; g.fillText(pp.text, x + 1, y + 1); g.fillText(pp.text, x - 1, y);
+      g.fillStyle = pp.color; g.fillText(pp.text, x, y);
+    }
+    g.globalAlpha = 1;
+  }
+}

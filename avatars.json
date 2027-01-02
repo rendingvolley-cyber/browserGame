@@ -1,0 +1,87 @@
+[
+    {
+        "id":  "courier",
+        "name":  "配達人",
+        "theme":  "classic",
+        "weaponKind":  "sword",
+        "attackLabel":  "斬",
+        "publicPreview":  true,
+        "walk":  "./chars/courier_walk.png",
+        "sit":  "./chars/courier_sit.png",
+        "actions":  {
+                        "slash":  "./chars/courier_slash.png",
+                        "spin":  "./chars/courier_spin.png",
+                        "thrust":  "./chars/courier_thrust.png"
+                    },
+        "seqs":  null
+    },
+    {
+        "id":  "wolf_archer",
+        "name":  "狼耳の弓使い",
+        "theme":  "forest",
+        "weaponKind":  "bow",
+        "attackLabel":  "射",
+        "publicPreview":  true,
+        "note":  "Muse生成・完全オリジナルアバター（avatars_pack_v1）",
+        "walk":  "./chars/wolf_archer_walk.png?v=w2",
+        "sit":  "./chars/wolf_archer_sit.png",
+        "actions":  {
+                        "slash":  "./chars/wolf_archer_slash.png",
+                        "spin":  "./chars/wolf_archer_spin.png",
+                        "thrust":  "./chars/wolf_archer_thrust.png",
+                        "dodge":  "./chars/wolf_archer_dodge.png",
+                        "victory":  "./chars/wolf_archer_victory.png"
+                    },
+        "seqs":  null
+    },
+    {
+        "id":  "cat_mage",
+        "name":  "黒猫の灯術師",
+        "theme":  "lantern",
+        "weaponKind":  "staff",
+        "attackLabel":  "弾",
+        "publicPreview":  true,
+        "note":  "Muse生成・完全オリジナルアバター（avatars_pack_v1）",
+        "walk":  "./chars/cat_mage_walk.png?v=w2",
+        "sit":  "./chars/cat_mage_sit.png",
+        "actions":  {
+                        "slash":  "./chars/cat_mage_slash.png",
+                        "spin":  "./chars/cat_mage_spin.png",
+                        "thrust":  "./chars/cat_mage_thrust.png",
+                        "dodge":  "./chars/cat_mage_dodge.png",
+                        "victory":  "./chars/cat_mage_victory.png"
+                    },
+        "seqs":  null
+    },
+    {
+        "id":  "rabbit_support",
+        "name":  "垂れ耳兎の支援役",
+        "theme":  "mint",
+        "weaponKind":  "chime",
+        "attackLabel":  "打",
+        "publicPreview":  true,
+        "note":  "Muse生成・完全オリジナルアバター（avatars_pack_v1）",
+        "walk":  "./chars/rabbit_support_walk.png?v=w2",
+        "sit":  "./chars/rabbit_support_sit.png",
+        "actions":  {
+                        "slash":  "./chars/rabbit_support_slash.png",
+                        "spin":  "./chars/rabbit_support_spin.png",
+                        "thrust":  "./chars/rabbit_support_thrust.png",
+                        "dodge":  "./chars/rabbit_support_dodge.png",
+                        "victory":  "./chars/rabbit_support_victory.png"
+                    },
+        "seqs":  null
+    },
+    {
+        "id":  "knight",
+        "name":  "騎士",
+        "theme":  "classic",
+        "weaponKind":  "sword",
+        "attackLabel":  "斬",
+        "publicPreview":  true,
+        "walk":  "./chars/knight_walk.png",
+        "sit":  "./chars/knight_sit.png",
+        "actions":  null,
+        "seqs":  null
+    }
+]

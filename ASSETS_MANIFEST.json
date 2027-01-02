@@ -1,0 +1,103 @@
+{
+  "manifestVersion": 1,
+  "updatedAt": "2027-01-02",
+  "policy": "distributionAllowed=true only for cleared/preview-approved assets; submissionAllowed remains false pending formal AI-policy check.",
+  "assets": [
+    {
+      "assetId": "nb3_pixel_scene_craft",
+      "paths": ["_kit/", "live/mossvale_valley/", "live/canal_ridge/", "live/sluice_gate/", "LICENSE_nb3_pixel_craft"],
+      "generator": "cayden970207/nb3-pixel-craft",
+      "license": "MIT (code) / CC0 1.0 (art & starter scenes)",
+      "distributionAllowed": true,
+      "submissionAllowed": true
+    },
+    {
+      "assetId": "courier_and_npcs",
+      "paths": ["hero_walk.png", "hero_sit.png", "chars/courier_*.png", "chars/knight_*.png", "chars/miel.png", "chars/mill_worker.png", "chars/parcel_clerk.png", "enemies/*.png"],
+      "generator": "Muse (MOSSVALE original requests) & CC0 knight starter",
+      "license": "Original project assets (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
+      "assetId": "original_cute_avatars_v1",
+      "paths": ["chars/wolf_archer_*.png", "chars/cat_mage_*.png", "chars/rabbit_support_*.png"],
+      "generator": "Muse (mossvale_avatars_pack_v1.zip, Drive 1v6GsERLDlzA9dGSMJALQJNHmztbt_I4t)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
+      "assetId": "original_cute_avatars_walk_v2",
+      "paths": ["chars/wolf_archer_walk.png", "chars/cat_mage_walk.png", "chars/rabbit_support_walk.png"],
+      "generator": "Muse (mossvale_avatars_walk_anim_v2.zip, Drive 1X1Hb68LPwsEb4X72C4sUyhdvWP3u27Yc, ZIP SHA256 b42fd83bffdfa4267d748b44314ebeaedc1edfe35afcf84957da6587fe754070; outer magenta halo defringed: 670/406/428px)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
+      "assetId": "litna_props_v1",
+      "paths": ["props/prop_wick_wet.png", "props/prop_wick_spare.png", "props/prop_drift_crate.png", "props/prop_guild_board.png"],
+      "generator": "Muse (mossvale_litna_residents_and_props_v1.zip, Drive 1whvBw-lQH7DOs9oK_lDS84WnruwIRlYO, SHA256 2bf296cd...)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
+      "assetId": "litna_cute_npcs_v2",
+      "paths": ["chars/npc_towa.png", "chars/npc_garo.png", "chars/npc_nii.png", "chars/npc_isa.png", "chars/npc_oru.png", "chars/npc_sena.png", "chars/npc_first_guest.png"],
+      "generator": "Muse (mossvale_litna_cute_npcs_v2.zip, Drive 1OAgj3UnKSO8VKJXEOWtWSeK45aeRg1K_, ZIP SHA256 8db139b5b421cb4230b1efcabca78e39d77bd987fb2c9cc90301891e26e9f841; designed against CHARACTER_CAST_ASTRA.md)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
+      "assetId": "litna_living_pack_v1",
+      "paths": ["litna_town_v3/living_props/*.png"],
+      "generator": "Muse (mossvale_litna_living_pack_v1.zip, Drive 11tN9eoNVhIR8qBPcUT1_FO198NstpYbA, SHA256 5b957b19...)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
+      "assetId": "wm_ch01_atlas_v1",
+      "paths": ["world_map/*.webp"],
+      "generator": "Muse (wm_ch01_atlas_v1.zip, Drive 1W20yJUR4MfhjsiNBFyTdeonXZWQFW7lb, ZIP SHA256 7ea5fc428ffa6986cccc2dcd5580609bad673255419f6ee16d56636efee22e16; designed against WORLD_MAP_DESIGN_ASTRA.md, WebP-optimized 0.75MB total)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
+      "assetId": "ui_cozy_kit_v1",
+      "paths": ["assets/ui/cozy_v1/*.png"],
+      "generator": "Muse (ui_cozy_kit_v1.zip, Drive 1BOxOUSaALqxXHC4VEmeHR9YDrXdSyKuA, ZIP SHA256 58e04c17078ac5e2c7efc6f4907b7b149a200c7f02e767a49aaa8c48b7bf0742; designed against UI_DESIGN_ASTRA.md, 40 transparent PNGs)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
+      "assetId": "ch01_blender_dioramas_v2",
+      "paths": ["live/litna_town_v3/", "live/riverside_meadow_v2/", "live/mist_forest_v2/", "live/old_mine_v2/", "litna_town_v3/*.py", "riverside_meadow_v2/*.py", "mist_forest_v2/*.py", "old_mine_v2/*.py"],
+      "generator": "Blender 5.3.1 + _kit/pixelize.py (original MOSSVALE Astra blueprints, using MIT/CC0 _kit library sprites)",
+      "license": "Original project assets (uses MIT/CC0 _kit components; see LICENSE_nb3_pixel_craft)",
+      "distributionAllowed": true,
+      "submissionAllowed": true
+    },
+    {
+      "assetId": "world_map_v2_blender",
+      "paths": ["world_map/v2/morning.webp", "world_map/v2/sunset.webp", "world_map/v2/night.webp", "world_map/v2/map.json", "world_map_v2/*.py"],
+      "generator": "Blender 5.3.1 + _kit/pixelize.py (original MOSSVALE WORLD_MAP_V2_ASTRA.md blueprint; replaces AI watercolor wm_ch01_atlas_v1)",
+      "license": "Original project assets (uses MIT/CC0 _kit components; see LICENSE_nb3_pixel_craft)",
+      "distributionAllowed": true,
+      "submissionAllowed": true
+    },
+    {
+      "assetId": "fox_ice_swordsman",
+      "paths": ["chars/fox_*.png"],
+      "generator": "Muse (mossvale_fox_hero_v1.zip / mossvale_fox_motion_pack_v2.zip)",
+      "license": "Private concept test — held out of public preview pending policy review",
+      "distributionAllowed": false,
+      "submissionAllowed": false
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+    "sourceBranch":  "feat/prototype-pixel-craft",
+    "sourceCommit":  "93771c01812591f29f521e8067e0d3545ad37c1f",
+    "shortSha":  "93771c0",
+    "previewBranch":  "preview/muse-pixel",
+    "builtAt":  "2027-01-02T09:04:07Z",
+    "avatars":  [
+                    "courier",
+                    "wolf_archer",
+                    "cat_mage",
+                    "rabbit_support",
+                    "knight"
+                ],
+    "excludedAssets":  [
+                           "chars/fox_*.png",
+                           "live/heron_mill",
+                           "Python/Blender tools",
+                           "*.md"
+                       ]
+}
