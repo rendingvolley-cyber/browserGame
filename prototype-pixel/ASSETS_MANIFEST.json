@@ -1,0 +1,39 @@
+{
+  "manifestVersion": 1,
+  "updatedAt": "2027-01-02",
+  "policy": "distributionAllowed=true only for cleared/preview-approved assets; submissionAllowed remains false pending formal AI-policy check.",
+  "assets": [
+    {
+      "assetId": "nb3_pixel_scene_craft",
+      "paths": ["_kit/", "live/mossvale_valley/", "live/canal_ridge/", "live/sluice_gate/", "LICENSE_nb3_pixel_craft"],
+      "generator": "cayden970207/nb3-pixel-craft",
+      "license": "MIT (code) / CC0 1.0 (art & starter scenes)",
+      "distributionAllowed": true,
+      "submissionAllowed": true
+    },
+    {
+      "assetId": "courier_and_npcs",
+      "paths": ["hero_walk.png", "hero_sit.png", "chars/courier_*.png", "chars/knight_*.png", "chars/miel.png", "chars/mill_worker.png", "chars/parcel_clerk.png", "enemies/*.png"],
+      "generator": "Muse (MOSSVALE original requests) & CC0 knight starter",
+      "license": "Original project assets (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
+      "assetId": "original_cute_avatars_v1",
+      "paths": ["chars/wolf_archer_*.png", "chars/cat_mage_*.png", "chars/rabbit_support_*.png"],
+      "generator": "Muse (mossvale_avatars_pack_v1.zip, Drive 1v6GsERLDlzA9dGSMJALQJNHmztbt_I4t)",
+      "license": "Original non-IP designs (AI-generated disclosure required if submitting)",
+      "distributionAllowed": true,
+      "submissionAllowed": false
+    },
+    {
+      "assetId": "fox_ice_swordsman",
+      "paths": ["chars/fox_*.png"],
+      "generator": "Muse (mossvale_fox_hero_v1.zip / mossvale_fox_motion_pack_v2.zip)",
+      "license": "Private concept test — held out of public preview pending policy review",
+      "distributionAllowed": false,
+      "submissionAllowed": false
+    }
+  ]
+}

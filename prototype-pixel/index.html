@@ -166,6 +166,28 @@
     color: #b8f6ff; border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
     backdrop-filter: blur(3px);
   }
+  /* P4-2 Mobile Landscape Virtual Controls (Astra spec: center 60% clear!) */
+  .touch-hud { display: none; pointer-events: none; position: fixed; inset: 0; z-index: 18; }
+  @media (pointer: coarse) and (orientation: landscape) { .touch-hud { display: block; } .keys { display: none; } }
+  .touch-stick {
+    position: fixed; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom));
+    width: 112px; height: 112px; border-radius: 50%; pointer-events: auto; touch-action: none;
+    background: rgba(24,18,30,0.42); border: 1.5px solid rgba(255,226,170,0.38);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .touch-knob { width: 42px; height: 42px; border-radius: 50%; background: rgba(158,250,230,0.58); border: 1px solid #fff8dc; }
+  .touch-btn {
+    position: fixed; border-radius: 50%; pointer-events: auto; touch-action: none;
+    background: rgba(24,18,30,0.68); border: 1.5px solid rgba(255,226,170,0.48); color: #fff8e0;
+    font: inherit; font-weight: 800; display: flex; align-items: center; justify-content: center; user-select: none;
+  }
+  .touch-btn:active { background: rgba(244,204,114,0.65); color: #22161c; }
+  .tb-atk { width: 64px; height: 64px; right: max(20px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); font-size: 13px; border-color: #ffe278; }
+  .tb-dodge { width: 56px; height: 56px; right: max(94px, calc(env(safe-area-inset-right) + 74px)); bottom: max(20px, env(safe-area-inset-bottom)); font-size: 11px; }
+  .tb-ctx { width: 48px; height: 48px; right: max(18px, env(safe-area-inset-right)); bottom: max(100px, calc(env(safe-area-inset-bottom) + 78px)); font-size: 11px; border-color: #9efae6; }
+  .tb-s1 { width: 46px; height: 46px; right: max(84px, calc(env(safe-area-inset-right) + 64px)); bottom: max(88px, calc(env(safe-area-inset-bottom) + 66px)); font-size: 10px; }
+  .tb-s2 { width: 46px; height: 46px; right: max(136px, calc(env(safe-area-inset-right) + 116px)); bottom: max(80px, calc(env(safe-area-inset-bottom) + 58px)); font-size: 10px; }
+  .tb-s3 { width: 46px; height: 46px; right: max(156px, calc(env(safe-area-inset-right) + 136px)); bottom: max(28px, calc(env(safe-area-inset-bottom) + 6px)); font-size: 10px; }
   @media (min-width: 1600px) {
     .hud-tl { padding: 6px 12px; gap: 9px; font-size: 13px; }
     .hud-tl .bar { width: 108px; height: 8px; }
@@ -294,17 +316,26 @@
   <div class="p1-dialog-line" id="p1-dialog-line"></div>
   <div class="p1-choices" id="p1-choices"></div>
 </div>
+<div class="touch-hud" id="touch-hud">
+  <div class="touch-stick" id="touch-stick"><div class="touch-knob" id="touch-knob"></div></div>
+  <button class="touch-btn tb-atk" id="tb-atk">斬</button>
+  <button class="touch-btn tb-dodge" id="tb-dodge">避</button>
+  <button class="touch-btn tb-ctx" id="tb-ctx">E</button>
+  <button class="touch-btn tb-s1" id="tb-s1">技2</button>
+  <button class="touch-btn tb-s2" id="tb-s2">技3</button>
+  <button class="touch-btn tb-s3" id="tb-s3">技4</button>
+</div>
 <div class="toast" id="toast"></div>
 <div class="keys" id="keys">[WASD/クリック] 移動　[1] 斬　[2〜5] 技4枠　[Space] 回避　[B] 寄せ鈴　[K] 育成・装備　[E] 会話　[P] 停止</div>
 
 <script type="module">
 import { Scene, LAMPS } from './_kit/page/scene.js';
 import { Walker } from './_kit/page/walk.js?v=v3';
-import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=p3v2';
-import { CharacterRoster } from './character-composer.js?v=p3v2';
-import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=p3v2';
-import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=p3v2';
-import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=p3v2';
+import { PixelCombat, AREAS, RELICS, SAVE_KEY, BACKUP_KEY } from './combat.js?v=p4v1';
+import { CharacterRoster } from './character-composer.js?v=p4v1';
+import { P1_PROPS, getP1PropEntries, paintInnAndPierOverlay, getRumorSummary } from './p1-story.js?v=p4v1';
+import { JOBS_P2, SKILLS_P2, PASSIVES_P2, GIFTS_P2, ITEMS_P2, ITEM_BY_ID, getActiveLoadout, getCombatStats, checkSpellbladeEligible, getSkillPoints } from './p2-progression.js?v=p4v1';
+import { ALLIES_P3, MASTERWORK_IDS, getGuildRanking, getTotalCerts, getSixJobsSummary } from './p3-chapter.js?v=p4v1';
 
 const view = document.getElementById('view');
 const out = view.getContext('2d');
@@ -422,10 +453,12 @@ async function setJob(idx) {
   }
   const { w, s, actBmps, seqBmps } = jobCache.get(jb.id);
   combat.swapBaseSheets(w, s);
+  combat.avatarId = jb.id;
   // Reset actionSprites cleanly so previous avatar's dodge/victory pose never leaks onto another job!
   combat.actionSprites = { sit: combat.actionSprites.sit, ...actBmps };
   combat.seqSprites = seqBmps || {};
   combat.notify(`姿: ${jb.name}`);
+  combat.saveNow();
   syncMenuLabels();
 }
 function syncMenuLabels() {
@@ -677,9 +710,9 @@ function renderP2Panel() {
   const fs = document.createElement('div'); fs.className = 'p2-sec';
   fs.innerHTML = '<div class="p2-sec-title">エリア移動・再遠征（初回記録は保持）</div>';
   const fr = document.createElement('div'); fr.className = 'p2-row';
-  fr.appendChild(mk('リトナ（宿場）', combat.areaId === 'mossvale_valley', combat.areaId === 'mossvale_valley', async () => { await switchArea('mossvale_valley', 'west'); }));
-  fr.appendChild(mk('霧杉の森（集団戦）', combat.areaId === 'mist_forest', combat.areaId === 'mist_forest', async () => { combat.p2.visitedForest = true; await switchArea('mist_forest', 'west'); }));
-  fr.appendChild(mk('旧鉱山（鐘喰い）', combat.areaId === 'old_mine', combat.areaId === 'old_mine', async () => { await switchArea('old_mine', 'west'); }));
+  fr.appendChild(mk('リトナ（宿場）', combat.areaId === 'mossvale_valley', combat.areaId === 'mossvale_valley', async () => { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); await switchArea('mossvale_valley', 'west'); }));
+  fr.appendChild(mk('霧杉の森（集団戦）', combat.areaId === 'mist_forest', combat.areaId === 'mist_forest', async () => { combat.p2.visitedForest = true; p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); await switchArea('mist_forest', 'west'); }));
+  fr.appendChild(mk('旧鉱山（鐘喰い）', combat.areaId === 'old_mine', combat.areaId === 'old_mine', async () => { p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', false); await switchArea('old_mine', 'west'); }));
   fr.appendChild(mk('再遠征（敵・ボス再配置）', null, false, () => combat.reExpedition()));
   fr.appendChild(mk('第2章の河港（未提供）', null, false, () => combat.notify('第2章「対岸の河港」は未提供です（セーブはそのまま継続可）', 3.0)));
   fs.appendChild(fr); p2Panel.appendChild(fs);
@@ -787,10 +820,18 @@ document.getElementById('btn-pause-menu').onclick = () => {
 };
 document.getElementById('btn-reset').onclick = async () => {
   if (!combat) return;
+  if (!confirm('セーブデータをすべて初期化して最初からやり直しますか？')) return;
+  closeDialog();
+  menuPanel.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false');
+  p2Panel.classList.remove('open'); buildBtn.setAttribute('aria-expanded', 'false');
   await switchArea('mossvale_valley', 'west', { keepState: true });
   combat.clearSave();
+  if (combat.senaRef) combat.senaRef.p = [...combat.senaRef.homeP];
+  window.__PIXEL_RPG_P1__ = combat.p1;
   [S.x, S.y] = walker.px(walker.p);
   syncMenuLabels();
+  syncIntroModal();
+  document.getElementById('btn-reset')?.blur();
 };
 
 async function boot() {
@@ -805,8 +846,10 @@ async function boot() {
   second = new OffscreenCanvas(scene.w, scene.h).getContext('2d');
   combat = new PixelCombat(walker, (mood, instant) => light(mood, instant));
   combat.onDialogOpen = openDialog;
+  combat.onDefeatToTown = () => { switchArea('mossvale_valley', 'west', { keepState: true }).then(() => { combat.areaId = 'mossvale_valley'; const sp = AREAS.mossvale_valley.spawn; const c = walker.ground.cell(sp, 0.9); if (c >= 0) walker.p = walker.ground.pos(c); [S.x, S.y] = walker.px(walker.p); combat.spawnAreaEnemies(); syncMenuLabels(); combat.saveNow(); }); };
   await Promise.all([combat.loadSprites(), loadAvatarRoster()]);
-  await setJob(0);
+  const savedAvIdx = combat.avatarId ? JOBS.findIndex(j => j.id === combat.avatarId) : -1;
+  await setJob(savedAvIdx >= 0 ? savedAvIdx : 0);
   roster = await CharacterRoster.load(walker, './characters.json');
   combat.senaRef = roster?.npcs.find(n => n.id === 'sena') || null;
   window.__PIXEL_RPG_P1__ = combat.p1;
@@ -992,6 +1035,34 @@ function put() {
   out.drawImage(canvas, x, y, view.width / z, view.height / z, 0, 0, view.width, view.height);
   view.at = (u, v) => [u * view.width / view.clientWidth / z + x, v * view.height / view.clientHeight / z + y];
 }
+let touchVec = [0, 0];
+const stick = document.getElementById('touch-stick');
+const knob = document.getElementById('touch-knob');
+if (stick && knob) {
+  let activeTid = null;
+  const updStick = (cx, cy) => {
+    const r = stick.getBoundingClientRect();
+    const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+    let dx = cx - ox, dy = cy - oy;
+    const d = Math.hypot(dx, dy), maxR = 38;
+    if (d > maxR) { dx = dx / d * maxR; dy = dy / d * maxR; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    touchVec = d > 10 ? [dx / maxR, -dy / maxR] : [0, 0];
+  };
+  stick.addEventListener('pointerdown', (e) => { activeTid = e.pointerId; stick.setPointerCapture(e.pointerId); updStick(e.clientX, e.clientY); });
+  stick.addEventListener('pointermove', (e) => { if (e.pointerId === activeTid) updStick(e.clientX, e.clientY); });
+  const endStick = (e) => { if (e.pointerId === activeTid) { activeTid = null; knob.style.transform = ''; touchVec = [0, 0]; } };
+  stick.addEventListener('pointerup', endStick);
+  stick.addEventListener('pointercancel', endStick);
+}
+const bindTB = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }); };
+bindTB('tb-atk', () => combat?.queueAction('slash'));
+bindTB('tb-dodge', () => combat?.queueAction('dodge'));
+bindTB('tb-ctx', () => tryInteract());
+bindTB('tb-s1', () => combat?.castSkillSlot(0));
+bindTB('tb-s2', () => combat?.castSkillSlot(1));
+bindTB('tb-s3', () => combat?.castSkillSlot(2));
+
 function tick(now) {
   const rawDt = now - last; last = now;
   if (rawDt > 0 && rawDt < 200) { frameTimes.push(rawDt); if (frameTimes.length > 90) frameTimes.shift(); }
@@ -1001,8 +1072,8 @@ function tick(now) {
     if (!combat.paused && !uiBlocking) {
       S.T += dt;
       const [px, py] = pollPad();
-      const kx = px || ((keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0));
-      const ky = py || ((keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0));
+      const kx = touchVec[0] || px || ((keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0));
+      const ky = touchVec[1] || py || ((keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0));
       combat.step(dt, [kx, ky]);
       if (roster && (combat.areaId === 'heron_mill' || combat.areaId === 'mossvale_valley')) roster.step(dt);
       const [u, v] = walker.px(walker.p);

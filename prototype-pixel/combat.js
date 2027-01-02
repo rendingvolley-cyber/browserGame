@@ -181,6 +181,12 @@ function drawLine(g, x0, y0, x1, y1, col, sz = 1) {
   for (let k = 0; k <= n; k++) g.fillRect(Math.round(x0 + (x1 - x0) * k / n), Math.round(y0 + (y1 - y0) * k / n), sz, sz);
 }
 
+function simpleChecksum(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16);
+}
+
 // Seeded Mulberry32 PRNG (deterministic state saved in schemaVersion:2!)
 function nextRand(state) {
   let t = (state.rngState += 0x6D2B79F5);
@@ -271,6 +277,8 @@ export class PixelCombat {
     this.p3 = createDefaultP3();
     this.playerProjectiles = []; this.traps = [];
     this.senaAtkCd = 0; this.bellPulseT = 0;
+    const baseSt = getCombatStats(1, this.p2, "melee");
+    this.maxHp = baseSt.maxHp; this.hp = this.maxHp; this.atk = baseSt.atk;
     const defSpawn = AREAS[this.areaId].spawn;
     const hc = this.w.ground.cell(defSpawn, 0.85);
     if (hc >= 0) { this.w.p = this.w.ground.pos(hc); this.w.dir = 2; }
@@ -864,8 +872,10 @@ export class PixelCombat {
 
   buildSnapshot() {
     this.revision++;
-    return {
+    const core = {
       schemaVersion: SAVE_SCHEMA, mapRev: 3, revision: this.revision,
+      savedAt: new Date().toISOString(),
+      avatarId: this.avatarId || null,
       areaId: this.areaId, questStage: this.questStage, route: this.route,
       relics: [...this.relics], activeRelic: this.activeRelic, upgrades: { ...this.upgrades },
       lastSummary: this.lastSummary, rngState: this.rngState,
@@ -883,9 +893,12 @@ export class PixelCombat {
       p2: normalizeP2(this.p2),
       p3: normalizeP3(this.p3),
     };
+    core.checksum = simpleChecksum(JSON.stringify({ lv: core.lv, gold: core.gold, rev: core.revision, area: core.areaId }));
+    return core;
   }
 
   saveNow() {
+    if (this.saveBlockedFuture) return false; // Never overwrite unknown newer schema!
     try {
       // Preserve pre-P1 legacy save whether it originated from SAVE_KEY OR BACKUP_KEY!
       if (this.loadedLegacyRaw && !localStorage.getItem(PRE_P1_BACKUP_KEY)) {
@@ -926,7 +939,13 @@ export class PixelCombat {
     if (!raw) return null;
     try {
       const s = JSON.parse(raw);
-      if (!s || (s.schemaVersion !== 1 && s.schemaVersion !== SAVE_SCHEMA)) return null;
+      // Refuse unknown future schema versions to protect player data!
+      if (!s || (s.schemaVersion !== 1 && s.schemaVersion !== SAVE_SCHEMA)) {
+        if (s && typeof s.schemaVersion === "number" && s.schemaVersion > SAVE_SCHEMA) {
+          this.saveBlockedFuture = true;
+        }
+        return null;
+      }
       return s;
     } catch { return null; }
   }
@@ -954,8 +973,11 @@ export class PixelCombat {
     this.p2 = s.p2 ? normalizeP2(s.p2) : createDefaultP2();
     this.p3 = s.p3 ? normalizeP3(s.p3) : createDefaultP3();
     syncP2History(this.p2, this.p1);
+    if (typeof s.avatarId === "string") this.avatarId = s.avatarId;
+    if (typeof window !== "undefined") window.__PIXEL_RPG_P1__ = this.p1;
     const cst = getCombatStats(this.lv, this.p2, "melee");
-    this.maxHp = Math.max(this.maxHp, cst.maxHp);
+    this.maxHp = cst.maxHp + (this.upgrades.hp ? 10 : 0);
+    this.hp = Math.min(this.maxHp, s.hp ?? this.maxHp);
     const hasLegacyProgress = !s.p1 && (
       (s.questStage && s.questStage !== "intro") ||
       (s.kills || 0) > 0 || (s.gold || 0) > 0 || (s.lv || 1) > 1 ||
@@ -991,7 +1013,15 @@ export class PixelCombat {
       if (c >= 0) this.w.p = this.w.ground.pos(c);
     }
     if (typeof s.dir === "number") this.w.dir = s.dir;
-    return !isLegacyRoom && Array.isArray(s.enemies) && s.enemies.length ? s.enemies.map(e => ({ ...e })) : null;
+    return !isLegacyRoom && Array.isArray(s.enemies) && s.enemies.length
+      ? s.enemies.map(e => ({
+          ...e,
+          name: e.name || (e.boss ? "大苔スライム" : (e.kind === "shield" ? "盾蕾" : (e.kind === "shooter" ? "莢射ち虫" : "苔スライム"))),
+          def: e.def ?? 0,
+          atk: e.atk ?? 8,
+          slowT: 0, snareT: 0,
+        }))
+      : null;
   }
 
   loadSave() {
@@ -1938,11 +1968,15 @@ export class PixelCombat {
       for (const e of this.enemies) {
         if (e.boss && !e.dead) { e.hp = e.maxHp; e.telegraph = 0; e.vulnT = 0; }
       }
-      const sp = AREAS[this.areaId].spawn;
-      const sc = this.w.ground.cell(sp, 0.9);
-      if (sc >= 0) this.w.p = this.w.ground.pos(sc);
       this.w.way = []; this.w.seat = null;
       this.invuln = 1.6;
+      if (this.areaId !== "mossvale_valley" && this.onDefeatToTown) {
+        this.onDefeatToTown();
+      } else {
+        const sp = AREAS[this.areaId].spawn;
+        const sc = this.w.ground.cell(sp, 0.9);
+        if (sc >= 0) this.w.p = this.w.ground.pos(sc);
+      }
       this.notify("倒れてしまった…宿場へ戻った（報酬保持・未討伐ボスのみ再配置）", 3.4);
       this.saveNow();
     }
@@ -2020,7 +2054,8 @@ export class PixelCombat {
       if (this.p2?.shieldHp > 0) {
         this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.58, "#ffe680", false);
       }
-      this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.42, "rgba(182, 248, 255, 0.72)", false);
+      this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.48, "rgba(18, 22, 32, 0.72)", false);
+      this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.42, "#9efaff", false);
       if (this.charging) {
         const ch = Math.min(1, this.chargeT / 0.65);
         this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.55 + ch * 0.25, ch >= 1 ? this.weapon.edge : "#f2c46a", false);
@@ -2254,7 +2289,8 @@ export class PixelCombat {
         // Info passive: weak_sight (常時有効・防御値表示!)
         if (this.p2?.unlockedPassives?.includes("weak_sight")) {
           g.font = "bold 7px sans-serif"; g.textAlign = "center";
-          const lbl = `${e.name} D${e.def || 0}`;
+          const eName = e.name || (e.boss ? "大苔スライム" : (e.kind === "shield" ? "盾蕾" : (e.kind === "shooter" ? "莢射ち虫" : "苔スライム")));
+          const lbl = `${eName} D${e.def || 0}`;
           g.fillStyle = "rgba(20,16,26,0.78)";
           const lw = Math.ceil(g.measureText(lbl).width) + 6;
           g.fillRect(ux - Math.floor(lw / 2), vy - (e.boss ? 56 : 41), lw, 9);
@@ -2277,10 +2313,9 @@ export class PixelCombat {
           if (dVal && dVal / 100 - 64 > own + oy * 0.5 / (32 * S34) + 0.18) occCount++;
         }
         if (occCount >= 2) {
-          // Subtle x-ray marker ring & faint silhouette so it clearly reads "BEHIND roof", NOT "standing on roof"!
+          // Very faint cool-blue silhouette ONLY (no ring on roof!) so it clearly reads "behind roof"
           g.save();
-          g.globalAlpha = 0.26;
-          this.drawGroundCircle(g, this.w.p[0], this.w.p[1], this.w.p[2], 0.45, "#8ef6ff", true);
+          g.globalAlpha = 0.20;
           const stepFrame = this.w.gone ? Math.floor(this.w.gone / 0.285) % 8 : 2;
           g.drawImage(this.w.sheet, stepFrame * 64, this.w.dir * 64, 64, 64, ux - 32, vy - 58, 64, 64);
           g.restore();
